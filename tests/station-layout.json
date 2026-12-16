@@ -1,0 +1,2949 @@
+{
+ "enabled": [
+  1,
+  2,
+  15,
+  16
+ ],
+ "placed": [
+  {
+   "ref": "C1",
+   "code": "C19666",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     411.4,
+     429.1
+    ],
+    [
+     "1",
+     356.3,
+     429.1
+    ]
+   ],
+   "at": [
+    383.85800000000006,
+    429.134,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "VBUS_5V"
+    ]
+   ]
+  },
+  {
+   "ref": "C2",
+   "code": "C19666",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     411.4,
+     673.2
+    ],
+    [
+     "1",
+     356.3,
+     673.2
+    ]
+   ],
+   "at": [
+    383.85800000000006,
+    673.2280000000001,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "C3",
+   "code": "C14663",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     1311,
+     836.6
+    ],
+    [
+     "1",
+     1255.9,
+     836.6
+    ]
+   ],
+   "at": [
+    1283.465,
+    836.614,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "C4",
+   "code": "C14663",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     970.5,
+     984.3
+    ],
+    [
+     "1",
+     915.4,
+     984.3
+    ]
+   ],
+   "at": [
+    942.913,
+    984.252,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "C5",
+   "code": "C14663",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     738.2,
+     620.1
+    ],
+    [
+     "1",
+     793.3,
+     620.1
+    ]
+   ],
+   "at": [
+    765.748,
+    620.079,
+    180
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "C6",
+   "code": "C19702",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     738.2,
+     535.4
+    ],
+    [
+     "1",
+     793.3,
+     535.4
+    ]
+   ],
+   "at": [
+    765.748,
+    535.433,
+    180
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "C7",
+   "code": "C14663",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     1137.8,
+     472.4
+    ],
+    [
+     "1",
+     1082.7,
+     472.4
+    ]
+   ],
+   "at": [
+    1110.236,
+    472.441,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "C8",
+   "code": "C15849",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     1137.8,
+     389.8
+    ],
+    [
+     "1",
+     1082.7,
+     389.8
+    ]
+   ],
+   "at": [
+    1110.236,
+    389.764,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "C9",
+   "code": "C14663",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     842.5,
+     472.4
+    ],
+    [
+     "1",
+     897.6,
+     472.4
+    ]
+   ],
+   "at": [
+    870.079,
+    472.441,
+    180
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "C10",
+   "code": "C14663",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     962.6,
+     472.4
+    ],
+    [
+     "1",
+     1017.7,
+     472.4
+    ]
+   ],
+   "at": [
+    990.1570000000002,
+    472.441,
+    180
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "NRST"
+    ]
+   ]
+  },
+  {
+   "ref": "J1",
+   "code": "C165948",
+   "side": 1,
+   "centers": [
+    [
+     "B8",
+     324.8,
+     250.9
+    ],
+    [
+     "A5",
+     344.5,
+     250.9
+    ],
+    [
+     "B7",
+     364.2,
+     250.9
+    ],
+    [
+     "A6",
+     383.9,
+     250.9
+    ],
+    [
+     "A7",
+     403.5,
+     250.9
+    ],
+    [
+     "B6",
+     423.2,
+     250.9
+    ],
+    [
+     "A8",
+     442.9,
+     250.9
+    ],
+    [
+     "B5",
+     462.6,
+     250.9
+    ],
+    [
+     "A1B12",
+     267.7,
+     250.9
+    ],
+    [
+     "B1A12",
+     519.7,
+     250.9
+    ],
+    [
+     "B4A9",
+     488.2,
+     250.9
+    ],
+    [
+     "A4B9",
+     299.2,
+     250.9
+    ],
+    [
+     "2",
+     564,
+     56.1
+    ],
+    [
+     "1",
+     564,
+     220.7
+    ],
+    [
+     "4",
+     223.4,
+     220.7
+    ],
+    [
+     "3",
+     223.4,
+     56.1
+    ]
+   ],
+   "at": [
+    393.701,
+    153.543,
+    0
+   ],
+   "pads": [
+    [
+     "B8",
+     ""
+    ],
+    [
+     "A5",
+     "CC1"
+    ],
+    [
+     "B7",
+     ""
+    ],
+    [
+     "A6",
+     ""
+    ],
+    [
+     "A7",
+     ""
+    ],
+    [
+     "B6",
+     ""
+    ],
+    [
+     "A8",
+     ""
+    ],
+    [
+     "B5",
+     "CC2"
+    ],
+    [
+     "A1B12",
+     "GND"
+    ],
+    [
+     "B1A12",
+     "GND"
+    ],
+    [
+     "B4A9",
+     "VBUS_5V"
+    ],
+    [
+     "A4B9",
+     "VBUS_5V"
+    ],
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "GND"
+    ],
+    [
+     "4",
+     "GND"
+    ],
+    [
+     "3",
+     "GND"
+    ]
+   ]
+  },
+  {
+   "ref": "J2",
+   "code": "C124379",
+   "side": 1,
+   "centers": [
+    [
+     "1",
+     193.7,
+     1259.8
+    ],
+    [
+     "2",
+     293.7,
+     1259.8
+    ],
+    [
+     "3",
+     393.7,
+     1259.8
+    ],
+    [
+     "4",
+     493.7,
+     1259.8
+    ],
+    [
+     "5",
+     593.7,
+     1259.8
+    ]
+   ],
+   "at": [
+    393.701,
+    1259.843,
+    0
+   ],
+   "pads": [
+    [
+     "1",
+     "VCC_3V3"
+    ],
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "3",
+     "SWDIO"
+    ],
+    [
+     "4",
+     "SWCLK"
+    ],
+    [
+     "5",
+     "NRST"
+    ]
+   ]
+  },
+  {
+   "ref": "J3",
+   "code": "C124378",
+   "side": 1,
+   "centers": [
+    [
+     "1",
+     1385.4,
+     1259.8
+    ],
+    [
+     "2",
+     1485.4,
+     1259.8
+    ],
+    [
+     "3",
+     1585.4,
+     1259.8
+    ],
+    [
+     "4",
+     1685.4,
+     1259.8
+    ]
+   ],
+   "at": [
+    1535.433,
+    1259.843,
+    0
+   ],
+   "pads": [
+    [
+     "1",
+     "VCC_3V3"
+    ],
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "3",
+     "I2C_SCL"
+    ],
+    [
+     "4",
+     "I2C_SDA"
+    ]
+   ]
+  },
+  {
+   "ref": "J4",
+   "code": "C124376",
+   "side": 1,
+   "centers": [
+    [
+     "3",
+     1123.6,
+     1259.8
+    ],
+    [
+     "2",
+     1023.6,
+     1259.8
+    ],
+    [
+     "1",
+     923.6,
+     1259.8
+    ]
+   ],
+   "at": [
+    1023.6220000000001,
+    1259.843,
+    0
+   ],
+   "pads": [
+    [
+     "3",
+     "UART_RX"
+    ],
+    [
+     "2",
+     "UART_TX"
+    ],
+    [
+     "1",
+     "GND"
+    ]
+   ]
+  },
+  {
+   "ref": "K1",
+   "code": "C318818",
+   "side": 1,
+   "centers": [
+    [
+     "A",
+     187,
+     925.2
+    ],
+    [
+     "B",
+     442.9,
+     925.2
+    ]
+   ],
+   "at": [
+    314.961,
+    925.197,
+    0
+   ],
+   "pads": [
+    [
+     "A",
+     "NRST"
+    ],
+    [
+     "B",
+     "GND"
+    ]
+   ]
+  },
+  {
+   "ref": "R1",
+   "code": "C23186",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     245.9,
+     354.3
+    ],
+    [
+     "1",
+     305.3,
+     354.3
+    ]
+   ],
+   "at": [
+    275.591,
+    354.331,
+    180
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "CC1"
+    ]
+   ]
+  },
+  {
+   "ref": "R2",
+   "code": "C23186",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     541.5,
+     354.3
+    ],
+    [
+     "1",
+     482.2,
+     354.3
+    ]
+   ],
+   "at": [
+    511.81100000000004,
+    354.331,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "CC2"
+    ]
+   ]
+  },
+  {
+   "ref": "R3",
+   "code": "C25804",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     736.1,
+     708.7
+    ],
+    [
+     "1",
+     795.4,
+     708.7
+    ]
+   ],
+   "at": [
+    765.748,
+    708.6609999999998,
+    180
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "BOOT0"
+    ]
+   ]
+  },
+  {
+   "ref": "R4",
+   "code": "C25804",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     1313.1,
+     724.4
+    ],
+    [
+     "1",
+     1253.8,
+     724.4
+    ]
+   ],
+   "at": [
+    1283.465,
+    724.409,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "1",
+     "BOOT1"
+    ]
+   ]
+  },
+  {
+   "ref": "R5",
+   "code": "C25900",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     1513.1,
+     1023.6
+    ],
+    [
+     "1",
+     1479,
+     1023.6
+    ]
+   ],
+   "at": [
+    1496.063,
+    1023.6220000000001,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "I2C_SCL"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "R6",
+   "code": "C25900",
+   "side": 1,
+   "centers": [
+    [
+     "2",
+     1631.2,
+     1023.6
+    ],
+    [
+     "1",
+     1597.1,
+     1023.6
+    ]
+   ],
+   "at": [
+    1614.1730000000002,
+    1023.6220000000001,
+    0
+   ],
+   "pads": [
+    [
+     "2",
+     "I2C_SDA"
+    ],
+    [
+     "1",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "U1",
+   "code": "C8734",
+   "side": 1,
+   "centers": [
+    [
+     "1",
+     915.4,
+     561
+    ],
+    [
+     "2",
+     935,
+     561
+    ],
+    [
+     "3",
+     954.7,
+     561
+    ],
+    [
+     "4",
+     974.4,
+     561
+    ],
+    [
+     "5",
+     994.1,
+     561
+    ],
+    [
+     "6",
+     1013.8,
+     561
+    ],
+    [
+     "7",
+     1033.5,
+     561
+    ],
+    [
+     "8",
+     1053.2,
+     561
+    ],
+    [
+     "9",
+     1072.8,
+     561
+    ],
+    [
+     "10",
+     1092.5,
+     561
+    ],
+    [
+     "11",
+     1112.2,
+     561
+    ],
+    [
+     "12",
+     1131.9,
+     561
+    ],
+    [
+     "13",
+     1190.9,
+     620.1
+    ],
+    [
+     "14",
+     1190.9,
+     639.8
+    ],
+    [
+     "15",
+     1190.9,
+     659.4
+    ],
+    [
+     "16",
+     1190.9,
+     679.1
+    ],
+    [
+     "17",
+     1190.9,
+     698.8
+    ],
+    [
+     "18",
+     1190.9,
+     718.5
+    ],
+    [
+     "19",
+     1190.9,
+     738.2
+    ],
+    [
+     "20",
+     1190.9,
+     757.9
+    ],
+    [
+     "21",
+     1190.9,
+     777.6
+    ],
+    [
+     "22",
+     1190.9,
+     797.2
+    ],
+    [
+     "23",
+     1190.9,
+     816.9
+    ],
+    [
+     "24",
+     1190.9,
+     836.6
+    ],
+    [
+     "25",
+     1131.9,
+     895.7
+    ],
+    [
+     "26",
+     1112.2,
+     895.7
+    ],
+    [
+     "27",
+     1092.5,
+     895.7
+    ],
+    [
+     "28",
+     1072.8,
+     895.7
+    ],
+    [
+     "29",
+     1053.2,
+     895.7
+    ],
+    [
+     "30",
+     1033.5,
+     895.7
+    ],
+    [
+     "31",
+     1013.8,
+     895.7
+    ],
+    [
+     "32",
+     994.1,
+     895.7
+    ],
+    [
+     "33",
+     974.4,
+     895.7
+    ],
+    [
+     "34",
+     954.7,
+     895.7
+    ],
+    [
+     "35",
+     935,
+     895.7
+    ],
+    [
+     "36",
+     915.4,
+     895.7
+    ],
+    [
+     "37",
+     856.3,
+     836.6
+    ],
+    [
+     "38",
+     856.3,
+     816.9
+    ],
+    [
+     "39",
+     856.3,
+     797.2
+    ],
+    [
+     "40",
+     856.3,
+     777.6
+    ],
+    [
+     "41",
+     856.3,
+     757.9
+    ],
+    [
+     "42",
+     856.3,
+     738.2
+    ],
+    [
+     "43",
+     856.3,
+     718.5
+    ],
+    [
+     "44",
+     856.3,
+     698.8
+    ],
+    [
+     "45",
+     856.3,
+     679.1
+    ],
+    [
+     "46",
+     856.3,
+     659.4
+    ],
+    [
+     "47",
+     856.3,
+     639.8
+    ],
+    [
+     "48",
+     856.3,
+     620.1
+    ]
+   ],
+   "at": [
+    1023.6220000000001,
+    728.346,
+    0
+   ],
+   "pads": [
+    [
+     "1",
+     "VCC_3V3"
+    ],
+    [
+     "2",
+     ""
+    ],
+    [
+     "3",
+     ""
+    ],
+    [
+     "4",
+     ""
+    ],
+    [
+     "5",
+     ""
+    ],
+    [
+     "6",
+     ""
+    ],
+    [
+     "7",
+     "NRST"
+    ],
+    [
+     "8",
+     "GND"
+    ],
+    [
+     "9",
+     "VCC_3V3"
+    ],
+    [
+     "10",
+     ""
+    ],
+    [
+     "11",
+     ""
+    ],
+    [
+     "12",
+     ""
+    ],
+    [
+     "13",
+     ""
+    ],
+    [
+     "14",
+     ""
+    ],
+    [
+     "15",
+     ""
+    ],
+    [
+     "16",
+     ""
+    ],
+    [
+     "17",
+     ""
+    ],
+    [
+     "18",
+     ""
+    ],
+    [
+     "19",
+     ""
+    ],
+    [
+     "20",
+     "BOOT1"
+    ],
+    [
+     "21",
+     "I2C_SCL"
+    ],
+    [
+     "22",
+     "I2C_SDA"
+    ],
+    [
+     "23",
+     "GND"
+    ],
+    [
+     "24",
+     "VCC_3V3"
+    ],
+    [
+     "25",
+     ""
+    ],
+    [
+     "26",
+     ""
+    ],
+    [
+     "27",
+     ""
+    ],
+    [
+     "28",
+     ""
+    ],
+    [
+     "29",
+     ""
+    ],
+    [
+     "30",
+     "UART_TX"
+    ],
+    [
+     "31",
+     "UART_RX"
+    ],
+    [
+     "32",
+     ""
+    ],
+    [
+     "33",
+     ""
+    ],
+    [
+     "34",
+     "SWDIO"
+    ],
+    [
+     "35",
+     "GND"
+    ],
+    [
+     "36",
+     "VCC_3V3"
+    ],
+    [
+     "37",
+     "SWCLK"
+    ],
+    [
+     "38",
+     ""
+    ],
+    [
+     "39",
+     ""
+    ],
+    [
+     "40",
+     ""
+    ],
+    [
+     "41",
+     ""
+    ],
+    [
+     "42",
+     ""
+    ],
+    [
+     "43",
+     ""
+    ],
+    [
+     "44",
+     "BOOT0"
+    ],
+    [
+     "45",
+     ""
+    ],
+    [
+     "46",
+     ""
+    ],
+    [
+     "47",
+     "GND"
+    ],
+    [
+     "48",
+     "VCC_3V3"
+    ]
+   ]
+  },
+  {
+   "ref": "U2",
+   "code": "C51118",
+   "side": 1,
+   "centers": [
+    [
+     "4",
+     431.1,
+     602.4
+    ],
+    [
+     "5",
+     356.3,
+     602.4
+    ],
+    [
+     "1",
+     356.3,
+     500
+    ],
+    [
+     "2",
+     393.7,
+     500
+    ],
+    [
+     "3",
+     431.1,
+     500
+    ]
+   ],
+   "at": [
+    393.701,
+    551.181,
+    0
+   ],
+   "pads": [
+    [
+     "4",
+     ""
+    ],
+    [
+     "5",
+     "VCC_3V3"
+    ],
+    [
+     "1",
+     "VBUS_5V"
+    ],
+    [
+     "2",
+     "GND"
+    ],
+    [
+     "3",
+     "VBUS_5V"
+    ]
+   ]
+  }
+ ],
+ "designators": {
+  "C1": [
+   "C1",
+   460.63,
+   415.3539999999999,
+   0,
+   true,
+   3
+  ],
+  "C2": [
+   "C2",
+   460.63,
+   659.4489999999998,
+   0,
+   true,
+   3
+  ],
+  "C3": [
+   "C3",
+   1358.268,
+   822.835,
+   0,
+   true,
+   3
+  ],
+  "C4": [
+   "C4",
+   915.354,
+   1035.433,
+   0,
+   true,
+   3
+  ],
+  "C5": [
+   "C5",
+   633.858,
+   606.299,
+   0,
+   true,
+   3
+  ],
+  "C6": [
+   "C6",
+   633.858,
+   521.654,
+   0,
+   true,
+   3
+  ],
+  "C7": [
+   "C7",
+   1185.039,
+   458.66100000000006,
+   0,
+   true,
+   3
+  ],
+  "C8": [
+   "C8",
+   1185.039,
+   375.984,
+   0,
+   true,
+   3
+  ],
+  "C9": [
+   "C9",
+   846.4570000000001,
+   401.575,
+   0,
+   true,
+   3
+  ],
+  "C10": [
+   "C10",
+   952.756,
+   401.575,
+   0,
+   true,
+   3
+  ],
+  "J1": [
+   "J1",
+   118.11,
+   255.906,
+   0,
+   true,
+   3
+  ],
+  "J2": [
+   "J2",
+   141.732,
+   1338.583,
+   0,
+   true,
+   3
+  ],
+  "J3": [
+   "J3",
+   1334.646,
+   1338.583,
+   0,
+   true,
+   3
+  ],
+  "J4": [
+   "J4",
+   874.0160000000001,
+   1338.583,
+   0,
+   true,
+   3
+  ],
+  "K1": [
+   "K1",
+   157.48,
+   1023.6220000000001,
+   0,
+   true,
+   3
+  ],
+  "R1": [
+   "R1",
+   157.48,
+   340.55099999999993,
+   0,
+   true,
+   3
+  ],
+  "R2": [
+   "R2",
+   586.614,
+   340.55099999999993,
+   0,
+   true,
+   3
+  ],
+  "R3": [
+   "R3",
+   633.858,
+   694.882,
+   0,
+   true,
+   3
+  ],
+  "R4": [
+   "R4",
+   1358.268,
+   710.63,
+   0,
+   true,
+   3
+  ],
+  "R5": [
+   "R5",
+   1468.504,
+   1066.929,
+   0,
+   true,
+   3
+  ],
+  "R6": [
+   "R6",
+   1586.614,
+   1066.929,
+   0,
+   true,
+   3
+  ],
+  "U1": [
+   "U1",
+   834.646,
+   970.472,
+   0,
+   true,
+   3
+  ],
+  "U2": [
+   "U2",
+   488.18899999999996,
+   537.402,
+   0,
+   true,
+   3
+  ]
+ },
+ "traces": 0,
+ "identity": {
+  "project": "station"
+ },
+ "pcb": {
+  "projectId": "station",
+  "components": {
+   "C1": {
+    "props": {
+     "Designator": "C1",
+     "Supplier Part": "C19666",
+     "Manufacturer Part": "CL10A475KO8NNNC",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VBUS_5V"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "C2": {
+    "props": {
+     "Designator": "C2",
+     "Supplier Part": "C19666",
+     "Manufacturer Part": "CL10A475KO8NNNC",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "C3": {
+    "props": {
+     "Designator": "C3",
+     "Supplier Part": "C14663",
+     "Manufacturer Part": "CC0603KRX7R9BB104",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "C4": {
+    "props": {
+     "Designator": "C4",
+     "Supplier Part": "C14663",
+     "Manufacturer Part": "CC0603KRX7R9BB104",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "C5": {
+    "props": {
+     "Designator": "C5",
+     "Supplier Part": "C14663",
+     "Manufacturer Part": "CC0603KRX7R9BB104",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "C6": {
+    "props": {
+     "Designator": "C6",
+     "Supplier Part": "C19702",
+     "Manufacturer Part": "CL10A106KP8NNNC",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "C7": {
+    "props": {
+     "Designator": "C7",
+     "Supplier Part": "C14663",
+     "Manufacturer Part": "CC0603KRX7R9BB104",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "C8": {
+    "props": {
+     "Designator": "C8",
+     "Supplier Part": "C15849",
+     "Manufacturer Part": "CL10A105KB8NNNC",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "C9": {
+    "props": {
+     "Designator": "C9",
+     "Supplier Part": "C14663",
+     "Manufacturer Part": "CC0603KRX7R9BB104",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "C10": {
+    "props": {
+     "Designator": "C10",
+     "Supplier Part": "C14663",
+     "Manufacturer Part": "CC0603KRX7R9BB104",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "NRST"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "J1": {
+    "props": {
+     "Designator": "J1",
+     "Supplier Part": "C165948",
+     "Manufacturer Part": "TYPE-C-31-M-12",
+     "Supplier Footprint": "SMD"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "GND"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     },
+     "3": {
+      "number": "3",
+      "net": "GND"
+     },
+     "4": {
+      "number": "4",
+      "net": "GND"
+     },
+     "B8": {
+      "number": "B8",
+      "net": ""
+     },
+     "A5": {
+      "number": "A5",
+      "net": "CC1"
+     },
+     "B7": {
+      "number": "B7",
+      "net": ""
+     },
+     "A6": {
+      "number": "A6",
+      "net": ""
+     },
+     "A7": {
+      "number": "A7",
+      "net": ""
+     },
+     "B6": {
+      "number": "B6",
+      "net": ""
+     },
+     "A8": {
+      "number": "A8",
+      "net": ""
+     },
+     "B5": {
+      "number": "B5",
+      "net": "CC2"
+     },
+     "A1B12": {
+      "number": "A1B12",
+      "net": "GND"
+     },
+     "B1A12": {
+      "number": "B1A12",
+      "net": "GND"
+     },
+     "B4A9": {
+      "number": "B4A9",
+      "net": "VBUS_5V"
+     },
+     "A4B9": {
+      "number": "A4B9",
+      "net": "VBUS_5V"
+     }
+    }
+   },
+   "J2": {
+    "props": {
+     "Designator": "J2",
+     "Supplier Part": "C124379",
+     "Manufacturer Part": "B-2100S05P-A110",
+     "Supplier Footprint": "插件,P=2.54mm"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     },
+     "3": {
+      "number": "3",
+      "net": "SWDIO"
+     },
+     "4": {
+      "number": "4",
+      "net": "SWCLK"
+     },
+     "5": {
+      "number": "5",
+      "net": "NRST"
+     }
+    }
+   },
+   "J3": {
+    "props": {
+     "Designator": "J3",
+     "Supplier Part": "C124378",
+     "Manufacturer Part": "B-2100S04P-A110",
+     "Supplier Footprint": "插件,P=2.54mm"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     },
+     "3": {
+      "number": "3",
+      "net": "I2C_SCL"
+     },
+     "4": {
+      "number": "4",
+      "net": "I2C_SDA"
+     }
+    }
+   },
+   "J4": {
+    "props": {
+     "Designator": "J4",
+     "Supplier Part": "C124376",
+     "Manufacturer Part": "B-2100S03P-A110",
+     "Supplier Footprint": "插件,P=2.54mm"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "GND"
+     },
+     "2": {
+      "number": "2",
+      "net": "UART_TX"
+     },
+     "3": {
+      "number": "3",
+      "net": "UART_RX"
+     }
+    }
+   },
+   "K1": {
+    "props": {
+     "Designator": "K1",
+     "Supplier Part": "C318818",
+     "Manufacturer Part": "1TS002A-2400-5000",
+     "Supplier Footprint": "插件,3.5x6mm"
+    },
+    "pinInfoMap": {
+     "A": {
+      "number": "A",
+      "net": "NRST"
+     },
+     "B": {
+      "number": "B",
+      "net": "GND"
+     }
+    }
+   },
+   "R1": {
+    "props": {
+     "Designator": "R1",
+     "Supplier Part": "C23186",
+     "Manufacturer Part": "0603WAF5101T5E",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "CC1"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "R2": {
+    "props": {
+     "Designator": "R2",
+     "Supplier Part": "C23186",
+     "Manufacturer Part": "0603WAF5101T5E",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "CC2"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "R3": {
+    "props": {
+     "Designator": "R3",
+     "Supplier Part": "C25804",
+     "Manufacturer Part": "0603WAF1002T5E",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "BOOT0"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "R4": {
+    "props": {
+     "Designator": "R4",
+     "Supplier Part": "C25804",
+     "Manufacturer Part": "0603WAF1002T5E",
+     "Supplier Footprint": "0603"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "BOOT1"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     }
+    }
+   },
+   "R5": {
+    "props": {
+     "Designator": "R5",
+     "Supplier Part": "C25900",
+     "Manufacturer Part": "0402WGF4701TCE",
+     "Supplier Footprint": "0402"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "I2C_SCL"
+     }
+    }
+   },
+   "R6": {
+    "props": {
+     "Designator": "R6",
+     "Supplier Part": "C25900",
+     "Manufacturer Part": "0402WGF4701TCE",
+     "Supplier Footprint": "0402"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": "I2C_SDA"
+     }
+    }
+   },
+   "U1": {
+    "props": {
+     "Designator": "U1",
+     "Supplier Part": "C8734",
+     "Manufacturer Part": "STM32F103C8T6",
+     "Supplier Footprint": "LQFP-48(7x7)"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VCC_3V3"
+     },
+     "2": {
+      "number": "2",
+      "net": ""
+     },
+     "3": {
+      "number": "3",
+      "net": ""
+     },
+     "4": {
+      "number": "4",
+      "net": ""
+     },
+     "5": {
+      "number": "5",
+      "net": ""
+     },
+     "6": {
+      "number": "6",
+      "net": ""
+     },
+     "7": {
+      "number": "7",
+      "net": "NRST"
+     },
+     "8": {
+      "number": "8",
+      "net": "GND"
+     },
+     "9": {
+      "number": "9",
+      "net": "VCC_3V3"
+     },
+     "10": {
+      "number": "10",
+      "net": ""
+     },
+     "11": {
+      "number": "11",
+      "net": ""
+     },
+     "12": {
+      "number": "12",
+      "net": ""
+     },
+     "13": {
+      "number": "13",
+      "net": ""
+     },
+     "14": {
+      "number": "14",
+      "net": ""
+     },
+     "15": {
+      "number": "15",
+      "net": ""
+     },
+     "16": {
+      "number": "16",
+      "net": ""
+     },
+     "17": {
+      "number": "17",
+      "net": ""
+     },
+     "18": {
+      "number": "18",
+      "net": ""
+     },
+     "19": {
+      "number": "19",
+      "net": ""
+     },
+     "20": {
+      "number": "20",
+      "net": "BOOT1"
+     },
+     "21": {
+      "number": "21",
+      "net": "I2C_SCL"
+     },
+     "22": {
+      "number": "22",
+      "net": "I2C_SDA"
+     },
+     "23": {
+      "number": "23",
+      "net": "GND"
+     },
+     "24": {
+      "number": "24",
+      "net": "VCC_3V3"
+     },
+     "25": {
+      "number": "25",
+      "net": ""
+     },
+     "26": {
+      "number": "26",
+      "net": ""
+     },
+     "27": {
+      "number": "27",
+      "net": ""
+     },
+     "28": {
+      "number": "28",
+      "net": ""
+     },
+     "29": {
+      "number": "29",
+      "net": ""
+     },
+     "30": {
+      "number": "30",
+      "net": "UART_TX"
+     },
+     "31": {
+      "number": "31",
+      "net": "UART_RX"
+     },
+     "32": {
+      "number": "32",
+      "net": ""
+     },
+     "33": {
+      "number": "33",
+      "net": ""
+     },
+     "34": {
+      "number": "34",
+      "net": "SWDIO"
+     },
+     "35": {
+      "number": "35",
+      "net": "GND"
+     },
+     "36": {
+      "number": "36",
+      "net": "VCC_3V3"
+     },
+     "37": {
+      "number": "37",
+      "net": "SWCLK"
+     },
+     "38": {
+      "number": "38",
+      "net": ""
+     },
+     "39": {
+      "number": "39",
+      "net": ""
+     },
+     "40": {
+      "number": "40",
+      "net": ""
+     },
+     "41": {
+      "number": "41",
+      "net": ""
+     },
+     "42": {
+      "number": "42",
+      "net": ""
+     },
+     "43": {
+      "number": "43",
+      "net": ""
+     },
+     "44": {
+      "number": "44",
+      "net": "BOOT0"
+     },
+     "45": {
+      "number": "45",
+      "net": ""
+     },
+     "46": {
+      "number": "46",
+      "net": ""
+     },
+     "47": {
+      "number": "47",
+      "net": "GND"
+     },
+     "48": {
+      "number": "48",
+      "net": "VCC_3V3"
+     }
+    }
+   },
+   "U2": {
+    "props": {
+     "Designator": "U2",
+     "Supplier Part": "C51118",
+     "Manufacturer Part": "AP2112K-3.3TRG1",
+     "Supplier Footprint": "SOT-25-5"
+    },
+    "pinInfoMap": {
+     "1": {
+      "number": "1",
+      "net": "VBUS_5V"
+     },
+     "2": {
+      "number": "2",
+      "net": "GND"
+     },
+     "3": {
+      "number": "3",
+      "net": "VBUS_5V"
+     },
+     "4": {
+      "number": "4",
+      "net": ""
+     },
+     "5": {
+      "number": "5",
+      "net": "VCC_3V3"
+     }
+    }
+   }
+  }
+ },
+ "stack": {
+  "layers": [
+   {
+    "kind": "other",
+    "layerId": 3,
+    "zIndex": 1,
+    "thickness": 0
+   },
+   {
+    "kind": "other",
+    "layerId": 7,
+    "zIndex": 2,
+    "thickness": 0
+   },
+   {
+    "kind": "other",
+    "layerId": 5,
+    "zIndex": 3,
+    "thickness": 0.394
+   },
+   {
+    "kind": "copper",
+    "layerId": 1,
+    "zIndex": 1000,
+    "thickness": 1.379
+   },
+   {
+    "kind": "dielectric",
+    "layerId": 361,
+    "zIndex": 1001,
+    "thickness": 59.449
+   },
+   {
+    "kind": "copper",
+    "layerId": 15,
+    "zIndex": 1001,
+    "thickness": 1.37795
+   },
+   {
+    "kind": "dielectric",
+    "layerId": 362,
+    "zIndex": 1002,
+    "thickness": 0.46528272727272724
+   },
+   {
+    "kind": "copper",
+    "layerId": 16,
+    "zIndex": 1003,
+    "thickness": 1.37795
+   },
+   {
+    "kind": "dielectric",
+    "layerId": 363,
+    "zIndex": 1004,
+    "thickness": 0.46528272727272724
+   },
+   {
+    "kind": "copper",
+    "layerId": 2,
+    "zIndex": 9000,
+    "thickness": 1.3779999999999997
+   },
+   {
+    "kind": "other",
+    "layerId": 6,
+    "zIndex": 10000,
+    "thickness": 0.394
+   },
+   {
+    "kind": "other",
+    "layerId": 8,
+    "zIndex": 10001,
+    "thickness": 0
+   },
+   {
+    "kind": "other",
+    "layerId": 4,
+    "zIndex": 10002,
+    "thickness": 0
+   }
+  ]
+ },
+ "outline": [
+  {
+   "layer": 11,
+   "polygon": {
+    "polygon": [
+     0,
+     0,
+     "L",
+     0,
+     1417.323,
+     1811.024,
+     1417.323,
+     1811.024,
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "rat": {
+  "total": 64,
+  "hasMore": false,
+  "items": [
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "GND"
+   },
+   {
+    "net": "VBUS_5V"
+   },
+   {
+    "net": "VBUS_5V"
+   },
+   {
+    "net": "VBUS_5V"
+   },
+   {
+    "net": "VBUS_5V"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "VCC_3V3"
+   },
+   {
+    "net": "NRST"
+   },
+   {
+    "net": "NRST"
+   },
+   {
+    "net": "NRST"
+   },
+   {
+    "net": "CC1"
+   },
+   {
+    "net": "CC2"
+   },
+   {
+    "net": "SWDIO"
+   },
+   {
+    "net": "SWCLK"
+   },
+   {
+    "net": "I2C_SCL"
+   },
+   {
+    "net": "I2C_SCL"
+   },
+   {
+    "net": "I2C_SDA"
+   },
+   {
+    "net": "I2C_SDA"
+   },
+   {
+    "net": "UART_RX"
+   },
+   {
+    "net": "UART_TX"
+   },
+   {
+    "net": "BOOT0"
+   },
+   {
+    "net": "BOOT1"
+   }
+  ]
+ },
+ "drc": {
+  "state": "failed",
+  "failedItems": 0,
+  "totalCount": 78,
+  "violations": [
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "0"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "1"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "2"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "3"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "4"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "5"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "6"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "7"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "8"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "9"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "10"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "11"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "12"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "13"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "14"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "15"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "16"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "17"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "18"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "19"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "20"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "21"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "22"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "23"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "24"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "25"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "26"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "27"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "28"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "29"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "30"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "31"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "32"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "33"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "34"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "35"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "36"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "37"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "38"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "39"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "40"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "41"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "42"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "43"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "44"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "45"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "46"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "47"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "48"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "49"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "50"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "51"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "52"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "53"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "54"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "55"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "56"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "57"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "58"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "59"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "60"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "61"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "62"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "63"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "64"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "65"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "66"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "67"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "68"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "69"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "70"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "71"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "TH Pad",
+    "obj1": "72"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "73"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "74"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "75"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "76"
+   },
+   {
+    "errorType": "No Connection",
+    "obj1Type": "SMD Pad",
+    "obj1": "77"
+   }
+  ]
+ }
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "i2c.fanout/1",
+  "host": {
+    "mv": 3300,
+    "pullups": "host",
+    "budget_ma": 100
+  },
+  "ports": [
+    {
+      "role": "显示屏",
+      "address": 60,
+      "peak_ma": 40,
+      "mv": 3300
+    },
+    {
+      "role": "环境传感器",
+      "address": 68,
+      "peak_ma": 10,
+      "mv": 3300
+    },
+    {
+      "role": "光照传感器",
+      "address": 35,
+      "peak_ma": 5,
+      "mv": 3300
+    }
+  ]
+}

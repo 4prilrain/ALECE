@@ -1,0 +1,401 @@
+{
+  "identity": {
+    "project": "fixture-project",
+    "board": "fixture-board",
+    "sch": "fixture-sch",
+    "page": "fixture-page",
+    "pcb": "fixture-pcb"
+  },
+  "schematic": {
+    "projectId": "fixture-project",
+    "components": {
+      "J1": {
+        "props": {
+          "Designator": "J1",
+          "Supplier Part": "C124378",
+          "Manufacturer Part": "B-2100S04P-A110",
+          "Supplier Footprint": "插件,P=2.54mm"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          },
+          "3": {
+            "number": "3",
+            "net": "I2C_SCL"
+          },
+          "4": {
+            "number": "4",
+            "net": "I2C_SDA"
+          }
+        }
+      },
+      "J2": {
+        "props": {
+          "Designator": "J2",
+          "Supplier Part": "C124378",
+          "Manufacturer Part": "B-2100S04P-A110",
+          "Supplier Footprint": "插件,P=2.54mm"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          },
+          "3": {
+            "number": "3",
+            "net": "I2C_SCL"
+          },
+          "4": {
+            "number": "4",
+            "net": "I2C_SDA"
+          }
+        }
+      },
+      "C1": {
+        "props": {
+          "Designator": "C1",
+          "Supplier Part": "C14663",
+          "Manufacturer Part": "CC0603KRX7R9BB104",
+          "Supplier Footprint": "0603"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "J3": {
+        "props": {
+          "Designator": "J3",
+          "Supplier Part": "C124378",
+          "Manufacturer Part": "B-2100S04P-A110",
+          "Supplier Footprint": "插件,P=2.54mm"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          },
+          "3": {
+            "number": "3",
+            "net": "I2C_SCL"
+          },
+          "4": {
+            "number": "4",
+            "net": "I2C_SDA"
+          }
+        }
+      },
+      "C2": {
+        "props": {
+          "Designator": "C2",
+          "Supplier Part": "C14663",
+          "Manufacturer Part": "CC0603KRX7R9BB104",
+          "Supplier Footprint": "0603"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      }
+    }
+  },
+  "pcb": {
+    "projectId": "fixture-project",
+    "components": {
+      "C1": {
+        "props": {
+          "Designator": "C1",
+          "Supplier Part": "C14663",
+          "Manufacturer Part": "CC0603KRX7R9BB104",
+          "Supplier Footprint": "0603"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "C2": {
+        "props": {
+          "Designator": "C2",
+          "Supplier Part": "C14663",
+          "Manufacturer Part": "CC0603KRX7R9BB104",
+          "Supplier Footprint": "0603"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "J1": {
+        "props": {
+          "Designator": "J1",
+          "Supplier Part": "C124378",
+          "Manufacturer Part": "B-2100S04P-A110",
+          "Supplier Footprint": "插件,P=2.54mm"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          },
+          "3": {
+            "number": "3",
+            "net": "I2C_SCL"
+          },
+          "4": {
+            "number": "4",
+            "net": "I2C_SDA"
+          }
+        }
+      },
+      "J2": {
+        "props": {
+          "Designator": "J2",
+          "Supplier Part": "C124378",
+          "Manufacturer Part": "B-2100S04P-A110",
+          "Supplier Footprint": "插件,P=2.54mm"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          },
+          "3": {
+            "number": "3",
+            "net": "I2C_SCL"
+          },
+          "4": {
+            "number": "4",
+            "net": "I2C_SDA"
+          }
+        }
+      },
+      "J3": {
+        "props": {
+          "Designator": "J3",
+          "Supplier Part": "C124378",
+          "Manufacturer Part": "B-2100S04P-A110",
+          "Supplier Footprint": "插件,P=2.54mm"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          },
+          "3": {
+            "number": "3",
+            "net": "I2C_SCL"
+          },
+          "4": {
+            "number": "4",
+            "net": "I2C_SDA"
+          }
+        }
+      }
+    }
+  },
+  "placed": [
+    {
+      "ref": "C1",
+      "code": "C14663",
+      "at": [
+        551.181,
+        590.551,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "1",
+          "VCC_3V3"
+        ]
+      ]
+    },
+    {
+      "ref": "C2",
+      "code": "C14663",
+      "at": [
+        1338.583,
+        590.551,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "1",
+          "VCC_3V3"
+        ]
+      ]
+    },
+    {
+      "ref": "J1",
+      "code": "C124378",
+      "at": [
+        944.882,
+        1023.6220000000001,
+        0
+      ],
+      "pads": [
+        [
+          "1",
+          "VCC_3V3"
+        ],
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "3",
+          "I2C_SCL"
+        ],
+        [
+          "4",
+          "I2C_SDA"
+        ]
+      ]
+    },
+    {
+      "ref": "J2",
+      "code": "C124378",
+      "at": [
+        551.181,
+        354.331,
+        0
+      ],
+      "pads": [
+        [
+          "1",
+          "VCC_3V3"
+        ],
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "3",
+          "I2C_SCL"
+        ],
+        [
+          "4",
+          "I2C_SDA"
+        ]
+      ]
+    },
+    {
+      "ref": "J3",
+      "code": "C124378",
+      "at": [
+        1338.583,
+        354.331,
+        0
+      ],
+      "pads": [
+        [
+          "1",
+          "VCC_3V3"
+        ],
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "3",
+          "I2C_SCL"
+        ],
+        [
+          "4",
+          "I2C_SDA"
+        ]
+      ]
+    }
+  ],
+  "erc": [],
+  "drc": {
+    "state": "passed",
+    "failedItems": 0,
+    "violations": [],
+    "totalCount": 0
+  },
+  "rat": {
+    "items": [],
+    "hasMore": false,
+    "total": 0
+  },
+  "traces": 47,
+  "outline": [
+    {
+      "layer": 11,
+      "polygon": {
+        "polygon": [
+          0,
+          0,
+          "L",
+          0,
+          1338.583,
+          1889.764,
+          1338.583,
+          1889.764,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "schema": "alece.pcb/1",
+  "units": "mm",
+  "name": "Mixed flex",
+  "material": "FPC",
+  "layers": 6,
+  "outer_oz": 0.5,
+  "thickness": 0.2,
+  "components": [
+    {
+      "ref": "X101",
+      "code": "EX-A",
+      "mpn": "MIXED",
+      "package": "CUSTOM",
+      "pads": [
+        {
+          "id": "A",
+          "kind": "pth",
+          "hole": 1,
+          "size": [
+            1.6,
+            1.6
+          ],
+          "centered": true,
+          "xy": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": "B",
+          "kind": "pth",
+          "hole": 1.4,
+          "size": [
+            2,
+            2
+          ],
+          "centered": true,
+          "xy": [
+            2.54,
+            0
+          ]
+        },
+        {
+          "id": "C",
+          "kind": "slot",
+          "slot": [
+            0.7,
+            2
+          ]
+        },
+        {
+          "id": "D",
+          "kind": "npth",
+          "hole": 2.4
+        },
+        {
+          "id": "E",
+          "kind": "smd",
+          "size": [
+            0.4,
+            0.7
+          ]
+        }
+      ]
+    }
+  ],
+  "tracks": [
+    0.15,
+    0.2
+  ],
+  "vias": [
+    [
+      0.3,
+      0.6
+    ]
+  ],
+  "mounts": [
+    2.4
+  ]
+}

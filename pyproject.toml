@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alece"
+version = "17.4.3.dev0"
+description = "Local, independently verified hardware design for LCEDA Pro"
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+alece = "alece.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["alece*"]
+
+[tool.setuptools.package-data]
+"alece" = ["*.html", "station_profiles.json", "desk/*", "skills/board_step.py", "skills/fit_step.py"]
+"alece.eda" = ["*.js"]

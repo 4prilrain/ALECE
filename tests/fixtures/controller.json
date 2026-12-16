@@ -1,0 +1,320 @@
+{
+  "case": {
+    "prompt": "设计一块ESP32最小系统板"
+  },
+  "trials": [
+    {
+      "group": "qwen",
+      "plan": {
+        "blocks": [
+          {
+            "name": "ESP32主控芯片",
+            "kind": "logic",
+            "incoming": "电源供电、外设信号接入",
+            "outgoing": "运行程序、控制外设、处理数据"
+          },
+          {
+            "name": "USB接口",
+            "kind": "link",
+            "incoming": "USB线缆接入",
+            "outgoing": "供电输入、程序烧录与串口通信"
+          },
+          {
+            "name": "3.3V稳压电路",
+            "kind": "power",
+            "incoming": "USB 5V供电",
+            "outgoing": "输出3.3V给ESP32及外设"
+          },
+          {
+            "name": "晶振与时钟电路",
+            "kind": "timing",
+            "incoming": "晶振接入",
+            "outgoing": "为主控提供工作时钟"
+          },
+          {
+            "name": "复位与启动按键电路",
+            "kind": "contact",
+            "incoming": "按键按下动作",
+            "outgoing": "主控复位或进入下载模式"
+          },
+          {
+            "name": "状态指示LED",
+            "kind": "other",
+            "incoming": "主控驱动信号",
+            "outgoing": "LED亮灭指示工作状态"
+          },
+          {
+            "name": "扩展排针",
+            "kind": "wiring",
+            "incoming": "ESP32各GPIO、电源、地引出",
+            "outgoing": "供外设接线或子板扩展"
+          }
+        ],
+        "questions": [
+          {
+            "topic": "无线能力",
+            "ask": "是否需要板载天线，还是只用PCB板载天线即可？",
+            "options": [
+              {
+                "answer": "PCB板载天线",
+                "why": "省成本省空间，适合固定安装"
+              },
+              {
+                "answer": "外接天线（IPEX座）",
+                "why": "信号更灵活，适合需要外置天线的场景"
+              }
+            ]
+          }
+        ],
+        "checks": [
+          "板卡上电后ESP32可通过USB正常烧录程序并运行，串口通信正常",
+          "3.3V稳压输出在额定负载下电压稳定在3.3V±5%以内",
+          "复位按键和Boot按键按下时主控响应正确，无抖动误触发",
+          "扩展排针各引脚定义清晰，与ESP32 GPIO对应关系可查"
+        ]
+      },
+      "reopened": true,
+      "same_provider": true,
+      "draw_ticket": false,
+      "calls": [
+        {
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "group": "deepseek",
+      "plan": {
+        "blocks": [
+          {
+            "name": "USB接口与供电输入",
+            "kind": "wiring",
+            "incoming": "USB线插入后提供5V电源与数据线",
+            "outgoing": "5V送往稳压模块，数据线送往USB转串口"
+          },
+          {
+            "name": "5V转3.3V稳压",
+            "kind": "power",
+            "incoming": "USB 5V电源输入",
+            "outgoing": "输出3.3V给ESP32、下载电路及外引排针"
+          },
+          {
+            "name": "USB转串口下载",
+            "kind": "conversion",
+            "incoming": "USB数据线与ESP32串口信号",
+            "outgoing": "实现USB与串口互转，供程序下载和调试"
+          },
+          {
+            "name": "自动复位与启动模式",
+            "kind": "logic",
+            "incoming": "下载时串口控制信号与手动按键",
+            "outgoing": "控制EN复位与IO0启动电平进入下载模式"
+          },
+          {
+            "name": "ESP32核心与时钟",
+            "kind": "other",
+            "incoming": "3.3V供电及USB串口、复位、启动信号",
+            "outgoing": "运行用户程序，通过GPIO、串口、WiFi和蓝牙对外交互"
+          },
+          {
+            "name": "启动模式按键",
+            "kind": "contact",
+            "incoming": "用户按下BOOT与复位按键",
+            "outgoing": "将IO0或EN拉低，实现手动进下载模式或复位"
+          },
+          {
+            "name": "外引IO与电源排针",
+            "kind": "wiring",
+            "incoming": "ESP32的GPIO、3.3V、5V和GND",
+            "outgoing": "用排针引出信号与电源，供外部电路连接"
+          },
+          {
+            "name": "板载状态指示",
+            "kind": "analog",
+            "incoming": "3.3V供电与ESP32控制信号",
+            "outgoing": "点亮指示灯，显示上电及程序运行状态"
+          }
+        ],
+        "questions": [
+          {
+            "topic": "供电方式",
+            "ask": "这块最小系统板想通过什么方式供电和烧录程序？",
+            "options": [
+              {
+                "answer": "只用USB口供电并烧录",
+                "why": "使用最方便，无需额外下载器"
+              },
+              {
+                "answer": "USB供电，另留串口排针烧录",
+                "why": "接口更灵活，但占用引脚"
+              },
+              {
+                "answer": "既用USB也支持外部5V输入",
+                "why": "适应更多场景，电路稍复杂"
+              }
+            ]
+          },
+          {
+            "topic": "外引引脚范围",
+            "ask": "希望把哪些接口引到排针上，方便自己接外设？",
+            "options": [
+              {
+                "answer": "常用GPIO加电源、地全部引出",
+                "why": "接线自由，但排针较多"
+              },
+              {
+                "answer": "只引部分常用GPIO",
+                "why": "板面简洁，扩展性稍弱"
+              },
+              {
+                "answer": "按ESP32模块引脚全引出",
+                "why": "兼容性强，但尺寸和排针多"
+              }
+            ]
+          },
+          {
+            "topic": "板子尺寸",
+            "ask": "这块板子更偏向小巧紧凑还是方便手工焊接？",
+            "options": [
+              {
+                "answer": "越小越好，贴片元件为主",
+                "why": "体积紧凑，但手工焊接较难"
+              },
+              {
+                "answer": "方便手工焊接，尺寸稍大",
+                "why": "易焊接调试，但占用面积大"
+              },
+              {
+                "answer": "折中尺寸，兼顾两者",
+                "why": "平衡体积与可操作"
+              }
+            ]
+          }
+        ],
+        "checks": [
+          "用USB线接电脑供电，板子上电后能通过ESP32开发环境完成程序下载并运行。",
+          "核对3.3V与5V排针电压，并确认GPIO、电源和地已按方案引出。",
+          "按复位键后程序重新启动；按BOOT键配合复位可进入下载模式。",
+          "确认板载指示灯上电点亮并随程序运行变化。"
+        ]
+      },
+      "reopened": true,
+      "same_provider": true,
+      "draw_ticket": false,
+      "calls": [
+        {
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "group": "micu",
+      "plan": {
+        "blocks": [
+          {
+            "incoming": "接入外部电源",
+            "kind": "power",
+            "name": "电源管理",
+            "outgoing": "提供稳定的3.3V电源，供ESP32及板载电路使用"
+          },
+          {
+            "incoming": "接收供电、用户程序和外部信号",
+            "kind": "logic",
+            "name": "ESP32核心模块",
+            "outgoing": "运行用户程序，处理信号并提供无线通信能力"
+          },
+          {
+            "incoming": "接收电脑发送的用户程序",
+            "kind": "link",
+            "name": "程序下载与调试接口",
+            "outgoing": "将程序写入ESP32，并向电脑返回调试信息"
+          },
+          {
+            "incoming": "接通电源或操作复位、下载按键",
+            "kind": "contact",
+            "name": "复位与启动控制按键",
+            "outgoing": "配合启动电路实现重新启动或进入程序下载模式"
+          },
+          {
+            "incoming": "接收上电变化和按键控制信号",
+            "kind": "rc",
+            "name": "上电复位与启动配置电路",
+            "outgoing": "保障上电复位，并设置正常启动所需的默认电平"
+          },
+          {
+            "incoming": "接入外部传感器、执行器等设备",
+            "kind": "wiring",
+            "name": "通用扩展排针",
+            "outgoing": "引出可用信号、电源和地线，方便连接外部设备"
+          }
+        ],
+        "checks": [
+          "给ESP32最小系统板通电，确认能正常启动并运行用户程序。",
+          "通过下载接口写入测试程序，断电重启后仍能正常运行。",
+          "操作复位和下载按键，检查能否进入对应工作状态。",
+          "检查扩展排针的供电、地线及信号连接是否正确。"
+        ],
+        "questions": [
+          {
+            "ask": "你希望这块板平时怎么供电？",
+            "options": [
+              {
+                "answer": "通过USB供电",
+                "why": "可以直接接电脑或充电器，使用方便。"
+              },
+              {
+                "answer": "通过外部直流电源供电",
+                "why": "方便装入其他设备，与整机共用电源。"
+              },
+              {
+                "answer": "通过可充电锂电池供电",
+                "why": "适合移动使用，但需要增加充电和保护电路。"
+              }
+            ],
+            "topic": "供电方式"
+          },
+          {
+            "ask": "你希望怎样把程序下载到板子上？",
+            "options": [
+              {
+                "answer": "直接用USB线连接电脑下载",
+                "why": "不需要额外下载器，适合日常开发。"
+              },
+              {
+                "answer": "使用外置下载器下载",
+                "why": "板上电路更精简，但需要额外的下载设备。"
+              }
+            ],
+            "topic": "程序下载方式"
+          },
+          {
+            "ask": "你更希望这块板方便实验，还是尽量小巧？",
+            "options": [
+              {
+                "answer": "方便插在面包板上做实验",
+                "why": "方便接线和反复调试，适合学习开发。"
+              },
+              {
+                "answer": "尽量缩小尺寸，嵌入其他设备",
+                "why": "节省安装空间，但接线和调试不如实验板方便。"
+              },
+              {
+                "answer": "尽量引出所有可用接口",
+                "why": "扩展能力更强，但可能增加板子尺寸。"
+              }
+            ],
+            "topic": "尺寸与扩展"
+          }
+        ]
+      },
+      "reopened": true,
+      "same_provider": true,
+      "draw_ticket": false,
+      "calls": [
+        {
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}

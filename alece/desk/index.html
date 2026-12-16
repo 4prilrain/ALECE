@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ALECE · 本地硬件工作台</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/desk.css" />
+    <script defer src="/board.js"></script>
+    <script defer src="/changes.js"></script>
+    <script defer src="/projects.js"></script>
+    <script defer src="/guide.js"></script>
+    <script defer src="/wiring.js"></script>
+    <script defer src="/pads.js"></script>
+    <script defer src="/settings.js"></script>
+    <script defer src="/modes.js"></script>
+    <script defer src="/desk.js"></script>
+  </head>
+  <body>
+    <svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="desk" viewBox="0 0 24 24">
+          <path d="M3 4h18v12H3zM7 21h10m-5-5v5M8 9h2l2-2 3 3h2" />
+        </symbol>
+        <symbol id="folder" viewBox="0 0 24 24">
+          <path
+            d="M2.5 19V5a1 1 0 0 1 1-1H9l2.5 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1ZM3 10h18"
+          />
+        </symbol>
+        <symbol id="learn" viewBox="0 0 24 24">
+          <path
+            d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14M6 9l3 1m-3 3 3 1"
+          />
+        </symbol>
+        <symbol id="scope" viewBox="0 0 24 24">
+          <rect x="2" y="4" width="20" height="15" rx="2" />
+          <path d="M5 12h3l2-5 4 9 2-5h3M8 22h8" />
+        </symbol>
+        <symbol id="bolt" viewBox="0 0 24 24">
+          <path d="M14.5 2 4 14h7l-1.5 8L20 10h-7Z" />
+        </symbol>
+        <symbol id="cube" viewBox="0 0 24 24">
+          <path d="m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10" />
+        </symbol>
+        <symbol id="settings" viewBox="0 0 24 24">
+          <path
+            d="m5.3 6.5.5-2.1 2.5-1.5 2 1h3.4l2-1 2.5 1.5.5 2.1 1.7 2.8 1.6 1.3v2.8l-1.6 1.3-1.7 2.8-.5 2.1-2.5 1.5-2-1h-3.4l-2 1-2.5-1.5-.5-2.1-1.7-2.8L2 13.4v-2.8l1.6-1.3Z"
+          />
+          <circle cx="12" cy="12" r="3.5" />
+        </symbol>
+        <symbol id="chip" viewBox="0 0 24 24">
+          <rect x="5" y="5" width="14" height="14" rx="2" />
+          <path
+            d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"
+          />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24">
+          <path d="M3 12h17m-7-7 7 7-7 7" />
+        </symbol>
+        <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+
+        <symbol id="close" viewBox="0 0 24 24">
+          <path d="m5 5 14 14M5 19 19 5" />
+        </symbol>
+        <symbol id="trace" viewBox="0 0 24 24">
+          <path d="M3 17h5l9-10h3M3 7h4l10 10h4" />
+          <circle cx="3" cy="7" r="1.5" />
+          <circle cx="21" cy="17" r="1.5" />
+          <circle cx="21" cy="7" r="1.5" />
+          <circle cx="3" cy="17" r="1.5" />
+        </symbol>
+        <symbol id="expand" viewBox="0 0 24 24">
+          <path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6" />
+        </symbol>
+        <symbol id="sun" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"
+          />
+        </symbol>
+        <symbol id="cable" viewBox="0 0 24 24">
+          <path
+            d="M7 6V2m5 4V2m-8 4h11v3a5.5 5.5 0 0 1-11 0ZM9.5 15v2a4 4 0 0 0 8 0v-2m-2 0h4v-4h-4z"
+          />
+        </symbol>
+        <symbol id="pen" viewBox="0 0 24 24">
+          <path d="M4 16 16 4l4 4L8 20l-5 1ZM13 7l4 4" />
+        </symbol>
+        <symbol id="clock" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 6v6l4 2" />
+        </symbol>
+
+        <symbol id="board" viewBox="0 0 24 24">
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="M2 14h5l5-5h3m-4 6h7" />
+          <circle cx="17" cy="9" r="1.6" />
+          <circle cx="10" cy="15" r="1.6" />
+        </symbol>
+        <symbol id="example" viewBox="0 0 24 24">
+          <path d="M5 5v7c0 2 1 3 3 3h12m-5-5 5 5-5 5" />
+        </symbol>
+        <symbol id="note" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v6m0-10v.5" />
+        </symbol>
+        <symbol id="plus" viewBox="0 0 24 24">
+          <path d="M5 12h14M12 5v14" />
+        </symbol>
+        <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+        <symbol id="panel" viewBox="0 0 24 24">
+          <path d="M3 4h18v16H3zM10 4v16" />
+        </symbol>
+        <symbol id="conversation" viewBox="0 0 24 24">
+          <path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5" />
+        </symbol>
+        <symbol id="check" viewBox="0 0 24 24">
+          <path d="m5 12 4 4L19 6" />
+        </symbol>
+        <symbol id="inspect" viewBox="0 0 24 24">
+          <path
+            d="M12 2 3.5 6v6C4 17 8 20 12 22c4-2 8-5 8.5-10V6zM8.5 11.5l2.5 2.5 4.5-5"
+          />
+        </symbol>
+        <symbol id="fit" viewBox="0 0 24 24">
+          <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M9 10h6v4H9z" />
+        </symbol>
+        <symbol id="refresh" viewBox="0 0 24 24">
+          <path
+            d="M4 10a8 8 0 0 1 14-3l2 3m0-6v6h-6m6 4a8 8 0 0 1-14 3l-2-3m0 6v-6h6"
+          />
+        </symbol>
+        <symbol id="stack" viewBox="0 0 24 24">
+          <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
+        </symbol>
+        <symbol id="send" viewBox="0 0 24 24">
+          <path d="M12 20V4M5 11l7-7 7 7" />
+        </symbol>
+        <symbol id="table" viewBox="0 0 24 24">
+          <path d="M3 4h18v16H3zM3 9h18m-18 5h18M9 9v11" />
+        </symbol>
+        <symbol id="schematic" viewBox="0 0 24 24">
+          <path d="M3 6h6v7m6 0V6h6M6 13h12M8 17h8m-6 4h4" />
+        </symbol>
+        <symbol id="jumpmark" viewBox="0 0 24 24">
+          <path d="M4 20 19 5M6 5h13v13" />
+        </symbol>
+        <symbol id="branch" viewBox="0 0 24 24">
+          <path
+            d="M6 8v8m3 2a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 1a3 3 0 1 0 6 0 3 3 0 1 0-6 0ZM6 15c2-4 12 0 12-6"
+          />
+        </symbol>
+        <symbol id="ground" viewBox="0 0 24 24">
+          <path d="M12 2v11M3 13h18M6 17h12M9 21h6" />
+        </symbol>
+
+        <symbol id="command" viewBox="0 0 24 24">
+          <path d="M4 6l6 6-6 6m8 0h8" />
+        </symbol>
+        <symbol id="device" viewBox="0 0 190 128">
+          <path d="M13 96 73 53l103 21-62 48Z" fill="#0b433f" opacity=".15" />
+          <g stroke="#063e46" stroke-linejoin="round" stroke-width="2.2">
+            <path fill="#1c6563" d="m17 79 64-45 90 22v9l-62 46-92-23Z" />
+            <path fill="var(--pcb,#2aa995)" d="M17 79 78 34l93 22-62 46Z" />
+            <g fill="#ffdf78" stroke-width="1.4">
+              <ellipse cx="30" cy="77" rx="4" ry="2.4" />
+              <ellipse cx="108" cy="95" rx="4" ry="2.4" />
+              <ellipse cx="157" cy="58" rx="4" ry="2.4" />
+            </g>
+            <path
+              d="m103 89 20-15 13 3 16-12m-94 13 27 7 25-19"
+              fill="none"
+              stroke="#dcf6cd"
+              stroke-width="1.2"
+            />
+            <path d="m39 87 11-8 21 5-10 9v9l-22-5Z" fill="#fffceb" />
+            <path d="m39 87 22 6 10-9v8l-10 10M43 92l14 4" fill="none" />
+            <path fill="#14464a" d="M47 64V16l8-5 79 18v46l-7 6Z" />
+            <path fill="#edfcf2" d="M47 16l80 18v47L47 64Z" />
+            <path fill="#093e46" d="M52 22 122 38v36L52 59Z" />
+          </g>
+          <g
+            transform="matrix(1 .22 0 1 57 29)"
+            fill="#8ff3d9"
+            font-family="monospace"
+            font-weight="bold"
+          >
+            <text x="0" y="14" font-size="16">24.6°</text>
+            <text x="1" y="25" font-size="9" letter-spacing="1">RH 52%</text>
+            <path d="M45 20h12m-12 3h9m-9 3h6" stroke="#8ff3d9" />
+          </g>
+          <g stroke="#073e46" stroke-width="1.4" fill="#ffcb78">
+            <path d="m74 84 8-6 15 4-9 6Z" />
+            <path d="m80 84 4-3m1 4 4-3M136 69l12-9m-7 11 12-9" />
+          </g>
+        </symbol>
+        <symbol id="sensor" viewBox="0 0 190 128">
+          <path
+            d="M134 80c15 10 29 3 29-10V47"
+            stroke="#05434b"
+            stroke-width="3"
+            fill="none"
+          />
+          <g
+            transform="translate(140,24) skewY(13)"
+            stroke="#063e46"
+            stroke-width="2"
+            stroke-linejoin="round"
+          >
+            <path fill="#df5d1e" d="M0 0 5-4h34v30l-5 4H0Z" />
+            <path fill="#ff994e" d="M0 0h34v30H0Z" />
+            <circle fill="#fff4c4" cx="17" cy="15" r="6" />
+            <path
+              d="M17 4v3m0 16v3M6 15h3m16 0h3M9 7l2 2m12 12 2 2M9 23l2-2M23 9l2-2"
+            />
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+
+    <header class="topbar">
+      <img src="/wordmark.svg" alt="ALECE" class="brand" />
+      <button
+        type="button"
+        class="icon"
+        title="工程侧栏"
+        aria-label="工程侧栏"
+        data-act="library"
+      >
+        <svg class="ic" aria-hidden="true"><use href="#panel" /></svg>
+      </button>
+      <span class="divider"></span>
+      <div id="crumb">正在打开本地工作区…</div>
+      <div class="spacer"></div>
+      <button
+        data-act="folder"
+        title="打开工程目录"
+        aria-label="打开工程目录"
+        id="directory"
+        hidden
+      >
+        <svg class="ic" aria-hidden="true"><use href="#folder" /></svg>
+        <span>工程目录</span>
+      </button>
+      <button
+        type="button"
+        class="icon"
+        title="设计助手"
+        aria-label="设计助手"
+        data-act="assistant"
+      >
+        <svg class="ic" aria-hidden="true"><use href="#conversation" /></svg>
+      </button>
+      <button
+        type="button"
+        class="icon"
+        title="工作台设置"
+        aria-label="工作台设置"
+        data-act="settings"
+      >
+        <svg class="ic" aria-hidden="true"><use href="#settings" /></svg>
+      </button>
+    </header>
+    <div class="workspace">
+      <button
+        id="shade"
+        aria-label="收起工程侧栏"
+        data-act="library"
+        hidden
+      ></button>
+      <aside id="library" aria-label="工程侧栏">
+        <div class="sidebar-head">
+          <strong>工程</strong
+          ><button
+            type="button"
+            class="icon"
+            title="重新读取版本列表"
+            aria-label="重新读取版本列表"
+            data-act="refresh"
+          >
+            <svg class="ic" aria-hidden="true">
+              <use href="#refresh" />
+            </svg></button
+          ><button
+            type="button"
+            class="icon narrow"
+            title="收起侧栏"
+            aria-label="收起侧栏"
+            data-act="library"
+          >
+            <svg class="ic" aria-hidden="true"><use href="#close" /></svg>
+          </button>
+        </div>
+        <button data-act="new" class="new">
+          <svg class="ic" aria-hidden="true"><use href="#plus" /></svg>新建工程
+        </button>
+        <nav id="projects" aria-label="切换工程"></nav>
+        <section id="spec"></section>
+      </aside>
+      <main id="stage" aria-label="工程画布">
+        <nav id="tabs" aria-label="工程视图"></nav>
+        <section id="canvas" tabindex="-1"></section>
+      </main>
+      <aside id="agent" aria-label="ALECE 设计助手">
+        <div class="agent-head">
+          <img src="/avatar.webp" alt="" /><strong>ALECE</strong
+          ><span>设计助手</span>
+          <div class="spacer"></div>
+          <button
+            type="button"
+            class="icon"
+            title="清空本版临时对话"
+            aria-label="清空本版临时对话"
+            data-act="reset"
+          >
+            <svg class="ic" aria-hidden="true">
+              <use href="#refresh" />
+            </svg></button
+          ><button
+            type="button"
+            class="icon wide"
+            title="收起助手"
+            aria-label="收起助手"
+            data-act="assistant"
+          >
+            <svg class="ic" aria-hidden="true"><use href="#close" /></svg>
+          </button>
+        </div>
+        <section
+          id="log"
+          aria-label="工程对话"
+          tabindex="0"
+          aria-live="polite"
+        ></section>
+        <section id="compose">
+          <div id="presets"></div>
+          <div id="autoPermit" hidden>
+            <label
+              ><input type="checkbox" id="autoDraw" autocomplete="off" />
+              仅本次：通过检查后自动绘制新副本</label
+            >
+          </div>
+          <div class="editor">
+            <textarea
+              id="words"
+              rows="2"
+              aria-label="设计需求"
+              spellcheck="false"
+            ></textarea>
+            <div class="controls">
+              <button
+                type="button"
+                data-act="modes"
+                id="workMode"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="modeList"
+              ></button>
+              <div
+                id="modeList"
+                role="menu"
+                aria-label="选择工作模式"
+                hidden
+              ></div>
+              <div class="spacer"></div>
+              <button id="openPcbReview" type="button" class="icon" data-act="inspectPcb" title="首板核对 · 导入 PCB 或检查当前版本" aria-label="首板核对">
+                <svg class="ic" aria-hidden="true"><use href="#inspect" /></svg>
+              </button>
+              <button
+                type="button"
+                class="icon"
+                title="查看本地指令"
+                aria-label="查看本地指令"
+                data-act="tools"
+              >
+                <svg class="ic" aria-hidden="true">
+                  <use href="#command" />
+                </svg></button
+              ><button
+                type="button"
+                class="icon send"
+                title="发送并预览方案（Enter）"
+                aria-label="发送并预览方案（Enter）"
+                data-act="preview"
+              >
+                <svg class="ic" aria-hidden="true"><use href="#send" /></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <footer id="statusbar" aria-label="工作区状态"></footer>
+    <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+    <div role="alert" id="error" hidden></div>
+  </body>
+</html>

@@ -1,0 +1,254 @@
+[
+  {
+    "schema": "station.core/5",
+    "host_sha256": "6b213cd61b0043a5dba1628256d91e5e3e6a07d4a517574b75b231be98a27b7e",
+    "constraints": {
+      "keys": [],
+      "bus": true,
+      "usb": false,
+      "encoder": false,
+      "serial": false,
+      "reserve": [
+        "PB6"
+      ],
+      "bind": {}
+    },
+    "assignments": {
+      "SWDIO": {
+        "resource": "SWD",
+        "pin": "PA13",
+        "pad": 34
+      },
+      "SWCLK": {
+        "resource": "SWD",
+        "pin": "PA14",
+        "pad": 37
+      },
+      "I2C_SCL": {
+        "resource": "I2C2",
+        "pin": "PB10",
+        "pad": 21
+      },
+      "I2C_SDA": {
+        "resource": "I2C2",
+        "pin": "PB11",
+        "pad": 22
+      }
+    },
+    "external_bus": {
+      "limit_ma": 100,
+      "declared_peak_ma": 50,
+      "ports": [
+        {
+          "role": "显示屏",
+          "address": 60,
+          "peak_ma": 40,
+          "mv": 3300
+        },
+        {
+          "role": "环境传感器",
+          "address": 68,
+          "peak_ma": 10,
+          "mv": 3300
+        }
+      ]
+    }
+  },
+  {
+    "schema": "station.core/5",
+    "host_sha256": "ddf56830d981708db732a9f25114229b5df70c8235dbbca212382960bbf9d2db",
+    "constraints": {
+      "keys": [],
+      "bus": true,
+      "usb": false,
+      "encoder": false,
+      "serial": true,
+      "reserve": [
+        "PB6"
+      ],
+      "bind": {}
+    },
+    "assignments": {
+      "SWDIO": {
+        "resource": "SWD",
+        "pin": "PA13",
+        "pad": 34
+      },
+      "SWCLK": {
+        "resource": "SWD",
+        "pin": "PA14",
+        "pad": 37
+      },
+      "I2C_SCL": {
+        "resource": "I2C2",
+        "pin": "PB10",
+        "pad": 21
+      },
+      "I2C_SDA": {
+        "resource": "I2C2",
+        "pin": "PB11",
+        "pad": 22
+      },
+      "UART_TX": {
+        "resource": "USART1",
+        "pin": "PA9",
+        "pad": 30
+      },
+      "UART_RX": {
+        "resource": "USART1",
+        "pin": "PA10",
+        "pad": 31
+      }
+    },
+    "external_bus": {
+      "limit_ma": 100,
+      "declared_peak_ma": 50,
+      "ports": [
+        {
+          "role": "显示屏",
+          "address": 60,
+          "peak_ma": 40,
+          "mv": 3300
+        },
+        {
+          "role": "环境传感器",
+          "address": 68,
+          "peak_ma": 10,
+          "mv": 3300
+        }
+      ]
+    }
+  },
+  {
+    "schema": "station.core/5",
+    "host_sha256": "61ee711c259758578f92620278262941b8266c26e6b6b864c5e07cdd51568063",
+    "constraints": {
+      "keys": [],
+      "bus": true,
+      "usb": false,
+      "encoder": false,
+      "serial": false,
+      "reserve": [
+        "PB6"
+      ],
+      "bind": {}
+    },
+    "assignments": {
+      "SWDIO": {
+        "resource": "SWD",
+        "pin": "PA13",
+        "pad": 34
+      },
+      "SWCLK": {
+        "resource": "SWD",
+        "pin": "PA14",
+        "pad": 37
+      },
+      "I2C_SCL": {
+        "resource": "I2C2",
+        "pin": "PB10",
+        "pad": 21
+      },
+      "I2C_SDA": {
+        "resource": "I2C2",
+        "pin": "PB11",
+        "pad": 22
+      }
+    },
+    "external_bus": {
+      "limit_ma": 100,
+      "declared_peak_ma": 55,
+      "ports": [
+        {
+          "role": "显示屏",
+          "address": 60,
+          "peak_ma": 40,
+          "mv": 3300
+        },
+        {
+          "role": "环境传感器",
+          "address": 68,
+          "peak_ma": 10,
+          "mv": 3300
+        },
+        {
+          "role": "光照传感器",
+          "address": 35,
+          "peak_ma": 5,
+          "mv": 3300
+        }
+      ]
+    }
+  },
+  {
+    "schema": "station.core/5",
+    "host_sha256": "c9a9e9e47717f89fb1adb971dc8258ea05fd262765a9638e60e9fd8088cf9895",
+    "constraints": {
+      "keys": [],
+      "bus": true,
+      "usb": false,
+      "encoder": false,
+      "serial": true,
+      "reserve": [
+        "PB6"
+      ],
+      "bind": {}
+    },
+    "assignments": {
+      "SWDIO": {
+        "resource": "SWD",
+        "pin": "PA13",
+        "pad": 34
+      },
+      "SWCLK": {
+        "resource": "SWD",
+        "pin": "PA14",
+        "pad": 37
+      },
+      "I2C_SCL": {
+        "resource": "I2C2",
+        "pin": "PB10",
+        "pad": 21
+      },
+      "I2C_SDA": {
+        "resource": "I2C2",
+        "pin": "PB11",
+        "pad": 22
+      },
+      "UART_TX": {
+        "resource": "USART1",
+        "pin": "PA9",
+        "pad": 30
+      },
+      "UART_RX": {
+        "resource": "USART1",
+        "pin": "PA10",
+        "pad": 31
+      }
+    },
+    "external_bus": {
+      "limit_ma": 100,
+      "declared_peak_ma": 55,
+      "ports": [
+        {
+          "role": "显示屏",
+          "address": 60,
+          "peak_ma": 40,
+          "mv": 3300
+        },
+        {
+          "role": "环境传感器",
+          "address": 68,
+          "peak_ma": 10,
+          "mv": 3300
+        },
+        {
+          "role": "光照传感器",
+          "address": 35,
+          "peak_ma": 5,
+          "mv": 3300
+        }
+      ]
+    }
+  }
+]

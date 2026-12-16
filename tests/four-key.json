@@ -1,0 +1,1042 @@
+{
+  "identity": {
+    "project": "fixture-project",
+    "board": "fixture-board",
+    "sch": "fixture-sch",
+    "page": "fixture-page",
+    "pcb": "fixture-pcb"
+  },
+  "schematic": {
+    "projectId": "fixture-project",
+    "components": {
+      "SW1": {
+        "props": {
+          "Designator": "SW1",
+          "Supplier Part": "C318818",
+          "Supplier Footprint": "插件,3.5x6mm",
+          "Manufacturer Part": "1TS002A-2400-5000"
+        },
+        "pinInfoMap": {
+          "A": {
+            "number": "A",
+            "net": "RAW_1"
+          },
+          "B": {
+            "number": "B",
+            "net": "GND"
+          }
+        }
+      },
+      "R1": {
+        "props": {
+          "Designator": "R1",
+          "Supplier Part": "C25804",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1002T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "RAW_1"
+          }
+        }
+      },
+      "R2": {
+        "props": {
+          "Designator": "R2",
+          "Supplier Part": "C21190",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1001T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "RAW_1"
+          },
+          "2": {
+            "number": "2",
+            "net": "KEY_UNDO"
+          }
+        }
+      },
+      "C1": {
+        "props": {
+          "Designator": "C1",
+          "Supplier Part": "C14663",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "CC0603KRX7R9BB104"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "KEY_UNDO"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "SW2": {
+        "props": {
+          "Designator": "SW2",
+          "Supplier Part": "C318818",
+          "Supplier Footprint": "插件,3.5x6mm",
+          "Manufacturer Part": "1TS002A-2400-5000"
+        },
+        "pinInfoMap": {
+          "A": {
+            "number": "A",
+            "net": "RAW_2"
+          },
+          "B": {
+            "number": "B",
+            "net": "GND"
+          }
+        }
+      },
+      "R3": {
+        "props": {
+          "Designator": "R3",
+          "Supplier Part": "C25804",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1002T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "RAW_2"
+          }
+        }
+      },
+      "R4": {
+        "props": {
+          "Designator": "R4",
+          "Supplier Part": "C21190",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1001T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "RAW_2"
+          },
+          "2": {
+            "number": "2",
+            "net": "KEY_REDO"
+          }
+        }
+      },
+      "C2": {
+        "props": {
+          "Designator": "C2",
+          "Supplier Part": "C14663",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "CC0603KRX7R9BB104"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "KEY_REDO"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "SW3": {
+        "props": {
+          "Designator": "SW3",
+          "Supplier Part": "C318818",
+          "Supplier Footprint": "插件,3.5x6mm",
+          "Manufacturer Part": "1TS002A-2400-5000"
+        },
+        "pinInfoMap": {
+          "A": {
+            "number": "A",
+            "net": "RAW_3"
+          },
+          "B": {
+            "number": "B",
+            "net": "GND"
+          }
+        }
+      },
+      "R5": {
+        "props": {
+          "Designator": "R5",
+          "Supplier Part": "C25804",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1002T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "RAW_3"
+          }
+        }
+      },
+      "R6": {
+        "props": {
+          "Designator": "R6",
+          "Supplier Part": "C21190",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1001T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "RAW_3"
+          },
+          "2": {
+            "number": "2",
+            "net": "KEY_PLAY"
+          }
+        }
+      },
+      "C3": {
+        "props": {
+          "Designator": "C3",
+          "Supplier Part": "C14663",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "CC0603KRX7R9BB104"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "KEY_PLAY"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "SW4": {
+        "props": {
+          "Designator": "SW4",
+          "Supplier Part": "C318818",
+          "Supplier Footprint": "插件,3.5x6mm",
+          "Manufacturer Part": "1TS002A-2400-5000"
+        },
+        "pinInfoMap": {
+          "A": {
+            "number": "A",
+            "net": "RAW_4"
+          },
+          "B": {
+            "number": "B",
+            "net": "GND"
+          }
+        }
+      },
+      "R7": {
+        "props": {
+          "Designator": "R7",
+          "Supplier Part": "C25804",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1002T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "RAW_4"
+          }
+        }
+      },
+      "R8": {
+        "props": {
+          "Designator": "R8",
+          "Supplier Part": "C21190",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1001T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "RAW_4"
+          },
+          "2": {
+            "number": "2",
+            "net": "KEY_MUTE"
+          }
+        }
+      },
+      "C4": {
+        "props": {
+          "Designator": "C4",
+          "Supplier Part": "C14663",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "CC0603KRX7R9BB104"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "KEY_MUTE"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "J1": {
+        "props": {
+          "Designator": "J1",
+          "Supplier Part": "C124380",
+          "Supplier Footprint": "插件,P=2.54mm",
+          "Manufacturer Part": "B-2100S06P-A110"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          },
+          "3": {
+            "number": "3",
+            "net": "KEY_UNDO"
+          },
+          "4": {
+            "number": "4",
+            "net": "KEY_REDO"
+          },
+          "5": {
+            "number": "5",
+            "net": "KEY_PLAY"
+          },
+          "6": {
+            "number": "6",
+            "net": "KEY_MUTE"
+          }
+        }
+      }
+    }
+  },
+  "pcb": {
+    "projectId": "fixture-project",
+    "components": {
+      "C1": {
+        "props": {
+          "Designator": "C1",
+          "Supplier Part": "C14663",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "CC0603KRX7R9BB104"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "KEY_UNDO"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "C2": {
+        "props": {
+          "Designator": "C2",
+          "Supplier Part": "C14663",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "CC0603KRX7R9BB104"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "KEY_REDO"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "C3": {
+        "props": {
+          "Designator": "C3",
+          "Supplier Part": "C14663",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "CC0603KRX7R9BB104"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "KEY_PLAY"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "C4": {
+        "props": {
+          "Designator": "C4",
+          "Supplier Part": "C14663",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "CC0603KRX7R9BB104"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "KEY_MUTE"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          }
+        }
+      },
+      "J1": {
+        "props": {
+          "Designator": "J1",
+          "Supplier Part": "C124380",
+          "Supplier Footprint": "插件,P=2.54mm",
+          "Manufacturer Part": "B-2100S06P-A110"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "GND"
+          },
+          "3": {
+            "number": "3",
+            "net": "KEY_UNDO"
+          },
+          "4": {
+            "number": "4",
+            "net": "KEY_REDO"
+          },
+          "5": {
+            "number": "5",
+            "net": "KEY_PLAY"
+          },
+          "6": {
+            "number": "6",
+            "net": "KEY_MUTE"
+          }
+        }
+      },
+      "R1": {
+        "props": {
+          "Designator": "R1",
+          "Supplier Part": "C25804",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1002T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "RAW_1"
+          }
+        }
+      },
+      "R2": {
+        "props": {
+          "Designator": "R2",
+          "Supplier Part": "C21190",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1001T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "RAW_1"
+          },
+          "2": {
+            "number": "2",
+            "net": "KEY_UNDO"
+          }
+        }
+      },
+      "R3": {
+        "props": {
+          "Designator": "R3",
+          "Supplier Part": "C25804",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1002T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "RAW_2"
+          }
+        }
+      },
+      "R4": {
+        "props": {
+          "Designator": "R4",
+          "Supplier Part": "C21190",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1001T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "RAW_2"
+          },
+          "2": {
+            "number": "2",
+            "net": "KEY_REDO"
+          }
+        }
+      },
+      "R5": {
+        "props": {
+          "Designator": "R5",
+          "Supplier Part": "C25804",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1002T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "RAW_3"
+          }
+        }
+      },
+      "R6": {
+        "props": {
+          "Designator": "R6",
+          "Supplier Part": "C21190",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1001T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "RAW_3"
+          },
+          "2": {
+            "number": "2",
+            "net": "KEY_PLAY"
+          }
+        }
+      },
+      "R7": {
+        "props": {
+          "Designator": "R7",
+          "Supplier Part": "C25804",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1002T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "VCC_3V3"
+          },
+          "2": {
+            "number": "2",
+            "net": "RAW_4"
+          }
+        }
+      },
+      "R8": {
+        "props": {
+          "Designator": "R8",
+          "Supplier Part": "C21190",
+          "Supplier Footprint": "0603",
+          "Manufacturer Part": "0603WAF1001T5E"
+        },
+        "pinInfoMap": {
+          "1": {
+            "number": "1",
+            "net": "RAW_4"
+          },
+          "2": {
+            "number": "2",
+            "net": "KEY_MUTE"
+          }
+        }
+      },
+      "SW1": {
+        "props": {
+          "Designator": "SW1",
+          "Supplier Part": "C318818",
+          "Supplier Footprint": "插件,3.5x6mm",
+          "Manufacturer Part": "1TS002A-2400-5000"
+        },
+        "pinInfoMap": {
+          "A": {
+            "number": "A",
+            "net": "RAW_1"
+          },
+          "B": {
+            "number": "B",
+            "net": "GND"
+          }
+        }
+      },
+      "SW2": {
+        "props": {
+          "Designator": "SW2",
+          "Supplier Part": "C318818",
+          "Supplier Footprint": "插件,3.5x6mm",
+          "Manufacturer Part": "1TS002A-2400-5000"
+        },
+        "pinInfoMap": {
+          "A": {
+            "number": "A",
+            "net": "RAW_2"
+          },
+          "B": {
+            "number": "B",
+            "net": "GND"
+          }
+        }
+      },
+      "SW3": {
+        "props": {
+          "Designator": "SW3",
+          "Supplier Part": "C318818",
+          "Supplier Footprint": "插件,3.5x6mm",
+          "Manufacturer Part": "1TS002A-2400-5000"
+        },
+        "pinInfoMap": {
+          "A": {
+            "number": "A",
+            "net": "RAW_3"
+          },
+          "B": {
+            "number": "B",
+            "net": "GND"
+          }
+        }
+      },
+      "SW4": {
+        "props": {
+          "Designator": "SW4",
+          "Supplier Part": "C318818",
+          "Supplier Footprint": "插件,3.5x6mm",
+          "Manufacturer Part": "1TS002A-2400-5000"
+        },
+        "pinInfoMap": {
+          "A": {
+            "number": "A",
+            "net": "RAW_4"
+          },
+          "B": {
+            "number": "B",
+            "net": "GND"
+          }
+        }
+      }
+    }
+  },
+  "placed": [
+    {
+      "ref": "C1",
+      "code": "C14663",
+      "at": [
+        748.031,
+        669.291,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "1",
+          "KEY_UNDO"
+        ]
+      ]
+    },
+    {
+      "ref": "C2",
+      "code": "C14663",
+      "at": [
+        1456.693,
+        669.291,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "1",
+          "KEY_REDO"
+        ]
+      ]
+    },
+    {
+      "ref": "C3",
+      "code": "C14663",
+      "at": [
+        2165.354,
+        669.291,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "1",
+          "KEY_PLAY"
+        ]
+      ]
+    },
+    {
+      "ref": "C4",
+      "code": "C14663",
+      "at": [
+        2874.0160000000005,
+        669.291,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "1",
+          "KEY_MUTE"
+        ]
+      ]
+    },
+    {
+      "ref": "J1",
+      "code": "C124380",
+      "at": [
+        1653.543,
+        1102.362,
+        0
+      ],
+      "pads": [
+        [
+          "1",
+          "VCC_3V3"
+        ],
+        [
+          "2",
+          "GND"
+        ],
+        [
+          "3",
+          "KEY_UNDO"
+        ],
+        [
+          "4",
+          "KEY_REDO"
+        ],
+        [
+          "5",
+          "KEY_PLAY"
+        ],
+        [
+          "6",
+          "KEY_MUTE"
+        ]
+      ]
+    },
+    {
+      "ref": "R1",
+      "code": "C25804",
+      "at": [
+        433.071,
+        669.291,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "RAW_1"
+        ],
+        [
+          "1",
+          "VCC_3V3"
+        ]
+      ]
+    },
+    {
+      "ref": "R2",
+      "code": "C21190",
+      "at": [
+        590.551,
+        787.402,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "KEY_UNDO"
+        ],
+        [
+          "1",
+          "RAW_1"
+        ]
+      ]
+    },
+    {
+      "ref": "R3",
+      "code": "C25804",
+      "at": [
+        1141.732,
+        669.291,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "RAW_2"
+        ],
+        [
+          "1",
+          "VCC_3V3"
+        ]
+      ]
+    },
+    {
+      "ref": "R4",
+      "code": "C21190",
+      "at": [
+        1299.213,
+        787.402,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "KEY_REDO"
+        ],
+        [
+          "1",
+          "RAW_2"
+        ]
+      ]
+    },
+    {
+      "ref": "R5",
+      "code": "C25804",
+      "at": [
+        1850.394,
+        669.291,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "RAW_3"
+        ],
+        [
+          "1",
+          "VCC_3V3"
+        ]
+      ]
+    },
+    {
+      "ref": "R6",
+      "code": "C21190",
+      "at": [
+        2007.8739999999998,
+        787.402,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "KEY_PLAY"
+        ],
+        [
+          "1",
+          "RAW_3"
+        ]
+      ]
+    },
+    {
+      "ref": "R7",
+      "code": "C25804",
+      "at": [
+        2559.055,
+        669.291,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "RAW_4"
+        ],
+        [
+          "1",
+          "VCC_3V3"
+        ]
+      ]
+    },
+    {
+      "ref": "R8",
+      "code": "C21190",
+      "at": [
+        2716.535,
+        787.402,
+        0
+      ],
+      "pads": [
+        [
+          "2",
+          "KEY_MUTE"
+        ],
+        [
+          "1",
+          "RAW_4"
+        ]
+      ]
+    },
+    {
+      "ref": "SW1",
+      "code": "C318818",
+      "at": [
+        590.551,
+        354.331,
+        0
+      ],
+      "pads": [
+        [
+          "A",
+          "RAW_1"
+        ],
+        [
+          "B",
+          "GND"
+        ]
+      ]
+    },
+    {
+      "ref": "SW2",
+      "code": "C318818",
+      "at": [
+        1299.213,
+        354.331,
+        0
+      ],
+      "pads": [
+        [
+          "A",
+          "RAW_2"
+        ],
+        [
+          "B",
+          "GND"
+        ]
+      ]
+    },
+    {
+      "ref": "SW3",
+      "code": "C318818",
+      "at": [
+        2007.8739999999998,
+        354.331,
+        0
+      ],
+      "pads": [
+        [
+          "A",
+          "RAW_3"
+        ],
+        [
+          "B",
+          "GND"
+        ]
+      ]
+    },
+    {
+      "ref": "SW4",
+      "code": "C318818",
+      "at": [
+        2716.535,
+        354.331,
+        0
+      ],
+      "pads": [
+        [
+          "A",
+          "RAW_4"
+        ],
+        [
+          "B",
+          "GND"
+        ]
+      ]
+    }
+  ],
+  "erc": [],
+  "drc": {
+    "state": "passed",
+    "totalCount": 0,
+    "failedItems": 0,
+    "violations": []
+  },
+  "rat": {
+    "items": [],
+    "hasMore": false,
+    "total": 0
+  },
+  "traces": 88,
+  "outline": [
+    {
+      "async": true,
+      "primitiveType": "Polyline",
+      "net": null,
+      "layer": 11,
+      "polygon": {
+        "polygon": [
+          0,
+          0,
+          "L",
+          0,
+          1338.583,
+          3307.087,
+          1338.583,
+          3307.087,
+          0,
+          0,
+          0
+        ]
+      },
+      "lineWidth": 6,
+      "primitiveLock": false
+    }
+  ]
+}

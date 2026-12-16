@@ -1,0 +1,2327 @@
+"""ALECE local workbench. Project roots and approval receipts stay on the Python side."""
+
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import threading
+import time
+import webbrowser
+from base64 import b64encode
+from contextlib import contextmanager, nullcontext
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from . import (
+    active_sheet,
+    architecture,
+    board_intent,
+    board_review,
+    design_agent,
+    design_intent,
+    fabrication,
+    first_article,
+    fragment,
+    intake,
+    io_route,
+    io_sheet,
+    io_trial,
+    measurement,
+    mechanical,
+    modes,
+    modules,
+    parts,
+    pcb_import,
+    pcb_review,
+    placement,
+    providers,
+    signal_bank,
+    station,
+    station_diff,
+)
+from . import board_study as native_design
+from .eda.client import write
+from .intent import clean
+from .operating_point import explain
+from .settings import ConfigError, Settings
+from .station_intent import local
+from .workflow import fingerprint, read
+
+ASSETS = Path(__file__).with_name("desk")
+FILES = {
+    "": ("index.html", "text/html; charset=utf-8"),
+    "settings.js": ("settings.js", "text/javascript; charset=utf-8"),
+    "modes.js": ("modes.js", "text/javascript; charset=utf-8"),
+    "desk.js": ("desk.js", "text/javascript; charset=utf-8"),
+    "desk.css": ("desk.css", "text/css; charset=utf-8"),
+    "logo.svg": ("logo.svg", "image/svg+xml"),
+    "wordmark.svg": ("wordmark.svg", "image/svg+xml"),
+    "avatar.webp": ("avatar.webp", "image/webp"),
+    "projects.js": ("projects.js", "text/javascript; charset=utf-8"),
+    "guide.js": ("guide.js", "text/javascript; charset=utf-8"),
+    "pads.js": ("pads.js", "text/javascript; charset=utf-8"),
+    "wiring.js": ("wiring.js", "text/javascript; charset=utf-8"),
+    "changes.js": ("changes.js", "text/javascript; charset=utf-8"),
+    "board.js": ("board.js", "text/javascript; charset=utf-8"),
+    "favicon.ico": ("alece.ico", "image/x-icon"),
+}
+RUN = re.compile(
+    r"(?:station|chain|bus|keys|circuit|interface|study|idea|sheet|pads|layout|route|fab)-\d{8}-\d{6}-[a-f0-9]{8}"
+)
+SAMPLES = {"sample1": "v1", "sample2": "v2"}
+EXAMPLES = ("keys-demo", "circuit-demo", "chain-demo", "bus-demo")
+
+
+def saved_outline(name):
+    return name.startswith(("idea-", "sheet-", "pads-")) and RUN.fullmatch(name)
+
+
+PROVIDER_NOTICES = {
+    "length": "模型已用完本轮输出额度，没能返回完整方案。请缩短需求，或选用非推理模型。",
+    "schema": "已收到模型回复，但字段或条数未通过校验。你的原话没有改动。",
+    "empty": "模型服务没有返回正文，请稍后再试。",
+    "timeout": "等待模型超时，请稍后再试。",
+    "auth": "渠道未授权，请检查所选模型的密钥和权限。",
+    "limited": "渠道请求过于频繁，请稍后再试。",
+    "balance": "渠道拒绝计费，请检查账户额度。",
+    "http": "渠道返回异常状态，请检查服务状态。",
+    "network": "无法连接模型服务，请检查网络。",
+    "model": "渠道返回的模型与所选型号不符。",
+    "format": "已收到回复，但内容不完整或未通过格式校验。",
+}
+
+
+class Notice(Exception):
+    """Only authored, actionable messages may be displayed to a user."""
+
+    partial = None
+    intake = None
+
+
+def alignment(card):
+    return architecture.review(card["description"], card["architecture"]["plan"])
+
+
+def require_alignment(card):
+    if alignment(card)["blocked"]:
+        raise Notice("方案和原话还没对上。请先修正方案，再继续。")
+
+
+def study_for(card):
+    if card.get("io_trial") or card.get("wiring") or card.get("parts", {}).get("path"):
+        return None
+    return native_design.descriptor(
+        card["description"], card.get("parts", {}).get("results", ())
+    )
+
+
+def delivery(card):
+    """Derive options from user text only. Do not change durable, signed outlines."""
+    text = card["description"]
+    spec = signal_bank.offer(text)
+    return {
+        "question_slots": architecture.question_slots(text, card["architecture"]),
+        "context": intake.context(text, card["architecture"]["plan"]),
+        "signals": spec["signals"] if spec else [],
+        "study": study_for(card),
+        "budget": signal_bank.load_check(text),
+        "hint": signal_bank.next_fact(text) if not spec else None,
+        "partial_only": card.get("provider") is None and bool(spec),
+    }
+
+
+def has_eda():
+    return bool(shutil.which("lceda-pro.exe") or shutil.which("lceda-pro"))
+
+
+@contextmanager
+def writer(root):
+    """An OS lock is released even if the local app exits unexpectedly."""
+    root.mkdir(exist_ok=True, parents=True)
+    with (root / ".writer").open("a+b") as handle:
+        handle.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Notice("另一窗口正在绘制，请先到该窗口查看进度。") from None
+        yield
+
+
+def board_view(observed, report):
+    """Bounded projection of the re-opened station. Coordinates stay in EDA mil."""
+    layout, routing = report["layout"], report["routing"]
+    copper = observed["copper"]
+    return {
+        "checks": {
+            "drc": layout["drc_count"],
+            "ratlines": layout["ratlines"],
+            "nets": routing["nets"],
+            "traces": layout["traces"],
+            "vias": routing["vias"],
+        },
+        "parts": [
+            {
+                "ref": part["ref"],
+                "at": part["at"][:2],
+                "label": observed["designators"][part["ref"]][1:3],
+                "pins": [center[1:3] for center in part["centers"]],
+                "nets": sorted({net for _, net in part["pads"] if net}),
+            }
+            for part in observed["placed"]
+        ],
+        "holes": [[m["x"], m["y"], m["hole"][1]] for m in observed.get("mounts", [])],
+        "lines": [
+            [r[k] for k in ("layer", "startX", "startY", "endX", "endY", "lineWidth")]
+            for r in copper["lines"]
+        ],
+        "vias": [
+            [v[k] for k in ("x", "y", "diameter", "holeDiameter")]
+            for v in copper["vias"]
+        ],
+    }
+
+
+class Desk:
+    def __init__(self, runs, settings_root=None):
+        self.settings = Settings(settings_root or runs.resolve() / ".settings")
+        self.tasks = {}
+        self.projects = runs.resolve() / "workbench"
+        self.examples = runs.resolve() / "station-13a"
+        self.boards = runs.resolve() / "examples"
+        self.lock = threading.Lock()
+        self.drafts = {}
+        self.job = None
+        self.concepts = {}
+
+    def resolve(self, name):
+        if not isinstance(name, str):
+            raise Notice("请从工程列表里选择一个版本。")
+        if name in SAMPLES:
+            path = self.examples / SAMPLES[name]
+        elif name in EXAMPLES:
+            path = self.boards / name
+        elif RUN.fullmatch(name):
+            path = self.projects / name
+        else:
+            raise Notice("请从工程列表里选择一个版本。")
+        if not path.is_dir() or path.resolve() != path:
+            raise Notice("找不到这个版本，请返回工作台刷新工程列表。")
+        return path
+
+    def ping(self):
+        return {"ok": True}
+
+    def home(self):
+        items = []
+        if self.projects.is_dir():
+            for path in sorted(
+                self.projects.iterdir(),
+                key=lambda p: p.name.partition("-")[2],
+                reverse=True,
+            ):
+                if (
+                    not RUN.fullmatch(path.name)
+                    or not path.is_dir()
+                    or path.resolve() != path
+                ):
+                    continue
+                # Listing metadata is only a hint. Opening a version always re-audits it.
+                item = {"id": path.name, "label": "待检查的版本"}
+                try:
+                    card = read(path / "decision.json")
+                    item.update(
+                        label=clean(card["description"]),
+                        revision=card.get("source") is not None,
+                        kind=path.name.partition("-")[0]
+                        if path.name.startswith(
+                            ("sheet-", "pads-", "layout-", "route-", "fab-")
+                        )
+                        else card.get("kind", "station"),
+                    )
+                except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                    pass
+                items.append(item)
+        with self.lock:
+            active = self.job if self.job and self.job["state"] == "building" else None
+        try:
+            preferences = self.settings.public()
+        except ConfigError as err:
+            preferences = {
+                "mode": modes.DEFAULT,
+                "startup": None,
+                "profiles": [],
+                "warning": str(err),
+            }
+        return {
+            "settings": preferences,
+            "freecad": bool(mechanical.executable()),
+            "thicknesses": mechanical.THICKNESSES,
+            "eda": has_eda(),
+            "execution_pattern": architecture.EXECUTION,
+            "providers": {
+                k: bool(os.getenv(v.env)) for k, v in providers.TARGETS.items()
+            },
+            "samples": [k for k in EXAMPLES if (self.boards / k).is_dir()]
+            + [k for k, v in SAMPLES.items() if (self.examples / v).is_dir()],
+            "items": items,
+            "active": active,
+        }
+
+    def configure(self, mode, provider, remember, form=None, remove=None, discard=None):
+        try:
+            prefs = self.settings.update(mode, provider, remember, form, remove)
+        except ConfigError as err:
+            raise Notice(str(err)) from None
+        except OSError:
+            raise Notice("未能保存设置，请检查本机设置目录的写入权限。") from None
+        if isinstance(discard, str):
+            with self.lock:
+                self.drafts.pop(discard, None)
+        return prefs
+
+    def _connection(self, provider, form=None):
+        try:
+            return providers.bind(*self.settings.connect(provider, form))
+        except ConfigError as err:
+            raise Notice(str(err)) from None
+
+    def probe(self, provider, form=None):
+        def parse(value):
+            if (
+                not isinstance(value, dict)
+                or set(value) != {"ok"}
+                or value["ok"] is not True
+            ):
+                raise ValueError
+            return True
+
+        with self._connection(provider, form) as name:
+            try:
+                _, meta = providers.request(
+                    name,
+                    {"test": True},
+                    providers.credential(name),
+                    parse=parse,
+                    name="connection_check",
+                    prompt='只输出 JSON 对象 {"ok":true}。',
+                    schema={
+                        "type": "object",
+                        "properties": {"ok": {"type": "boolean"}},
+                        "required": ["ok"],
+                        "additionalProperties": False,
+                    },
+                )
+            except providers.ProviderError as err:
+                raise Notice(
+                    PROVIDER_NOTICES.get(
+                        err.reason, "未取得有效的 JSON 回复，请检查 API 格式。"
+                    )
+                ) from None
+        return {"model": meta["returned"], "elapsed_ms": meta["elapsed_ms"]}
+
+    def board_step(self, name, expected_version, thickness, work_mode):
+        if work_mode not in ("pro", "super") or not isinstance(expected_version, str):
+            raise Notice("请在专业或超能模式中打开已核对的 PCB。")
+        board = self.result(name, expected_version)
+        if (
+            board.get("state") != "review"
+            or not board.get("board")
+            or board["version"] != expected_version
+        ):
+            raise Notice("请先打开已核对的 PCB 版本。")
+        if not mechanical.executable():
+            raise Notice("未配置 FreeCAD 的 Python，请在工作台设置中查看接入说明。")
+        try:
+            return mechanical.export_step(board, thickness)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            raise Notice(
+                "FreeCAD 执行或 STEP 回读失败。请检查板厚、安装孔和运行环境。未修改源工程。"
+            ) from None
+
+    def pilot(self, task, stop=False):
+        if not isinstance(task, str) or type(stop) is not bool:
+            raise Notice("无效的任务。")
+        with self.lock:
+            run = self.tasks.get(task)
+            if not run:
+                return {"state": "idle"}
+            if stop:
+                run["stop"] = True
+            return {
+                "state": "stopping" if run["stop"] else "running",
+                "stages": list(run["stages"]),
+            }
+
+    @contextmanager
+    def _track(self, task, work_mode):
+        run = {"stop": False, "stages": []}
+        if task is not None:
+            if (
+                work_mode != "super"
+                or not isinstance(task, str)
+                or not re.fullmatch(r"[a-f0-9-]{32,36}", task)
+            ):
+                raise Notice("无效的超能任务。")
+            with self.lock:
+                if task in self.tasks:
+                    raise Notice("该任务正在执行，请勿重复发送。")
+                self.tasks[task] = run
+
+        def step(stage=None):
+            with self.lock:
+                if run["stop"]:
+                    raise Notice("已停止，未发起绘图。已发送的模型请求可能计费。")
+                if stage:
+                    if len(run["stages"]) >= (
+                        modes.MAX_CALLS if work_mode == "super" else 4
+                    ):
+                        raise Notice("已达到单次请求上限，未发起绘图。")
+                    run["stages"].append(stage)
+
+        handle = providers.on_request.set(step)
+        try:
+            yield
+            step()
+        finally:
+            providers.on_request.reset(handle)
+            if task is not None:
+                with self.lock:
+                    self.tasks.pop(task, None)
+
+    def preview(
+        self,
+        text,
+        base=None,
+        answer=None,
+        provider=None,
+        expected_version=None,
+        continuation=None,
+        replies=None,
+        recheck=False,
+        work_mode=modes.DEFAULT,
+        task=None,
+        auto_draw=False,
+    ):
+        if work_mode not in modes.CHOICES:
+            raise Notice("请选择可用的工作模式。")
+        if (
+            type(auto_draw) is not bool
+            or auto_draw
+            and (
+                work_mode != "super"
+                or task is None
+                or any(v is not None for v in (base, answer, continuation, replies))
+                or recheck
+            )
+        ):
+            raise Notice("自动绘制仅限超能模式下本次授权的独立新工程。")
+        if not isinstance(provider, str) or not provider:
+            raise Notice("请先在工作台设置中选择或添加模型。")
+        if not isinstance(text, str):
+            raise Notice("请检查需求文字。")
+        src = None if base is None else self.resolve(base)
+        previous_questions = None
+        deferred = None
+        revise = None
+        if type(recheck) is not bool or (
+            recheck and (not continuation or replies is not None)
+        ):
+            raise Notice("请在原方案中核对需求。")
+        if replies is not None and continuation is None:
+            raise Notice("请在原方案中逐项回答。")
+        if continuation is not None:
+            if not isinstance(continuation, str) or answer is not None:
+                raise Notice("请重新打开方案再补充。")
+            if saved_outline(continuation):
+                earlier = self.result(continuation)
+            else:
+                with self.lock:
+                    earlier = self.concepts.get(continuation)
+            if not earlier or not earlier.get("architecture"):
+                raise Notice("方案已变化或过期，请重新打开方案再补充。")
+            questions = earlier["architecture"]["plan"]["questions"]
+            previous_questions = architecture.question_texts(questions)
+            if recheck:
+                issues = alignment(earlier)["issues"]
+                if (
+                    not issues
+                    or text != earlier["description"]
+                    or any(r["state"] == "unclear" for r in issues)
+                ):
+                    raise Notice("请检查原话，直接补充你希望的做法。")
+                # Restart from the facts, not the model's erroneous proposal or options.
+                revise = [r["label"] for r in issues][:8]
+                previous_questions = []
+                if "；补充：" in text and questions:
+                    deferred = questions
+            elif replies is not None:
+                if text != earlier["description"]:
+                    raise Notice("需求已变化，请重新打开方案再回答。")
+                try:
+                    text, deferred = architecture.apply_replies(
+                        text, questions, replies
+                    )
+                except ValueError as err:
+                    raise Notice(str(err)) from None
+            elif not text.startswith(earlier["description"] + "；补充："):
+                raise Notice("方案已变化或过期，请重新打开方案再补充。")
+            elif architecture.unsure(
+                text[len(earlier["description"]) + len("；补充：") :]
+            ):
+                deferred = questions
+        if isinstance(text, str) and architecture.is_execution(
+            text.rsplit("；补充：", 1)[-1]
+        ):
+            raise Notice(
+                "这是执行指令，不是新需求。请使用当前方案的预览或确认按钮。未请求模型。"
+            )
+        timer = providers.deadline.set(time.monotonic() + 85)
+        evidence, corrections, calls = [], [], []
+        selection = auto_proposal = design_note = None
+        try:
+            with (
+                self._connection(provider),
+                self._track(task, work_mode),
+                providers.measure() as calls,
+            ):
+                try:
+                    card = design_intent.route(
+                        text,
+                        base=src,
+                        answer=answer,
+                        provider=provider,
+                        expected_version=expected_version,
+                        previous_questions=previous_questions,
+                        deferred=deferred,
+                        revise=revise,
+                        evidence=evidence,
+                        work_mode=work_mode,
+                        corrections=corrections,
+                    )
+                except providers.ProviderError as exc:
+                    # A rejected outline is not a circuit. For a one-shot blank
+                    # project only, allow the independent parts designer to work
+                    # from clean user text. Do not retry a failed transport,
+                    # refusal, identity mismatch, prior edit or circuit review.
+                    if not (
+                        auto_draw
+                        and has_eda()
+                        and (
+                            exc.reason == "schema"
+                            or getattr(exc, "invalid_json", False)
+                        )
+                        and len(calls) == 1
+                        and calls[0]["stage"] == "system_outline"
+                        and calls[0]["status"] == exc.reason
+                    ):
+                        raise
+                    card = self._word_card(text)
+                    corrections.append("规划格式有误，已丢弃回复，改用原话单独设计")
+                # One explicit new-project grant covers the same lookup and netlist
+                # steps as the manual button. Never issue a ticket for placement.
+                if (
+                    auto_draw
+                    and card.get("architecture")
+                    and card["state"] == "concept"
+                    and not alignment(card)["blocked"]
+                    and not study_for(card)
+                    and not io_trial.offer(card)
+                    and not measurement.options(card)
+                    and has_eda()
+                ):
+                    try:
+                        selection = self.find_parts(
+                            self._remember(card), provider=provider, for_design=True
+                        )
+                        if selection["delivery"]["study"]:
+                            candidate = self.prepare_study(
+                                selection["save_key"], provider=provider
+                            )
+                            if (
+                                candidate["type"] == "graph"
+                                and not candidate["off_target"]
+                            ):
+                                auto_proposal = candidate
+                            else:
+                                design_note = "电路已接好，标称计算与目标有偏差。请查看计算或重新选型。"
+                        else:
+                            design_note = (
+                                "已保存器件检索结果。可以让模型重新选一组器件。"
+                            )
+                    except Notice as exc:
+                        design_note = str(exc)
+        except providers.ProviderError as err:
+            message = PROVIDER_NOTICES.get(
+                err.reason, "模型未返回可用方案，请检查渠道配置。"
+            )
+            failure = Notice(message + " 未创建工程，未自动重发。")
+            # Keep the last valid plan separate from the new user text. No stale CAD rights.
+            if (
+                continuation is not None
+                and base is None
+                and answer is None
+                and not recheck
+                and not auto_draw
+                and not revise
+                and err.reason in ("format", "schema", "empty", "length")
+                and len(calls) == 1
+                and calls[0]["stage"] == "system_outline"
+                and calls[0]["status"] == err.reason
+                and text.startswith(earlier["description"] + "；补充：")
+            ):
+                failure.intake = {
+                    **intake.clarify(text, message),
+                    "text": text,
+                    "continued_intake": True,
+                }
+            if (
+                auto_draw
+                and err.reason in ("format", "schema", "empty", "length")
+                and calls
+                and calls[-1]["stage"] in ("system_outline", "circuit_plan")
+            ):
+                # A malformed reply consumes the original grant. Offer a new,
+                # explicitly requested parts search without reusing its output.
+                failure.intake = intake.clarify(text, message)
+            # Keep the request failed. Only a fresh, manual outline may offer a
+            # separate bench experiment directly from the user's own words.
+            # Never reuse a rejected response, supersede a draft or retry a call.
+            if (
+                err.reason
+                in ("format", "schema", "empty", "length", "network", "timeout")
+                and len(calls) == 1
+                and calls[0]["stage"] == "system_outline"
+                and calls[0]["status"] == err.reason
+                and not auto_draw
+                and base is continuation is answer is None
+            ):
+                if err.reason in ("format", "schema") and work_mode != "super":
+                    failure.partial = self._partial_offer(text)
+                if not failure.partial:
+                    # The model call is still a failure. The desk can make useful
+                    # progress from user facts without substituting a CAD plan.
+                    failure.intake = intake.clarify(text, message)
+            raise failure from None
+        except ValueError as err:
+            if str(err).startswith(
+                ("当前工程已变化", "每轮请", "输入疑似", "这条需求", "请选择", "请回答")
+            ):
+                raise Notice(str(err)) from None
+            raise Notice("无法核对原版或答复，请返回原版重新检查。") from None
+        finally:
+            providers.deadline.reset(timer)
+        out = {
+            k: card[k]
+            for k in (
+                "state",
+                "message",
+                "question",
+                "proposal",
+                "changes",
+                "kind",
+                "brief",
+                "architecture",
+                "provider",
+                "advice",
+            )
+            if k in card
+        }
+        if work_mode in ("pro", "super"):
+            out["run"] = {
+                "corrections": corrections,
+                "calls": [
+                    {
+                        k: c[k]
+                        for k in (
+                            "stage",
+                            "input_tokens",
+                            "output_tokens",
+                            "elapsed_ms",
+                        )
+                    }
+                    for c in calls
+                ],
+            }
+        if replies is not None:
+            out["text"] = text
+        if card.get("architecture"):
+            # Do not mutate the signed message used to reopen older drafts.
+            out["message"] = "已整理需求。可以从原话直接选型接线，或补充使用要求。"
+            out["alignment"] = alignment(card)
+            brief = intake.worksheet(text)
+            if brief["supply_question"]:
+                out["focus"] = brief
+            if not out["alignment"]["blocked"]:
+                out["delivery"] = delivery(card)
+                if candidate := io_trial.offer(card):
+                    out["io_trial"] = candidate
+                    out["message"] = (
+                        "操作板的接法有条件需要核对。"
+                        if candidate["problems"]
+                        else "可以先核对按键、灯和控制板的接线，暂不绘图。"
+                    )
+                out["measurement"] = measurement.options(card)
+                if out["measurement"]:
+                    out["message"] = (
+                        "可以先比较测量部分的接法。确认后，我会查库并试算，不会直接绘图。"
+                        if out["measurement"]["paths"]
+                        else "测量部分有条件需要核对，先看草案中的提示。"
+                    )
+            else:
+                out["message"] = (
+                    "前后提到的数量不同，请告诉我最后要多少。"
+                    if any(r["state"] == "unclear" for r in out["alignment"]["issues"])
+                    else "我发现方案和原话有出入，先停在这里。可以按原意重做，或直接告诉我哪里要改。"
+                )
+        if card.get("kind") == "circuit" and card["state"] == "confirm":
+            out["analysis"] = explain(card["spec"])
+            if evidence:
+                out["analysis"]["tests"] = evidence
+        if card.get("kind") == "idea" and card.get("candidate"):
+            out["candidate"] = card["candidate"]
+        if answer and card.get("model") and card["state"] == "clarify":
+            out["answered_question"] = local(text, src is not None)["message"]
+        if card["state"] == "concept":
+            if selection:
+                out.update(selection)
+            else:
+                out["save_key"] = self._remember(card)
+            if design_note:
+                out["design_note"] = design_note
+            if (
+                not card.get("architecture")
+                and not card.get("candidate")
+                and card.get("brief")
+                and src is None
+            ):
+                out["message"] = "已保留需求和待核对项，可以直接按原话查库设计。"
+            study = out.get("delivery", {}).get("study")
+            if (
+                auto_draw
+                and study
+                and study["type"] == "bridge"
+                and has_eda()
+                and not out.get("io_trial")
+            ):
+                auto_proposal = self.prepare_study(out["save_key"])
+            if auto_proposal:
+                manual = auto_proposal["ticket"]
+                out["auto_study"] = auto_proposal["type"]
+                with self.lock:
+                    self.drafts["auto." + manual] = self.drafts.pop(manual)
+                out.update(ticket="auto." + manual, auto_draw=True)
+        if card["state"] == "confirm":
+            if src is not None and card.get("kind") in modules.TITLES:
+                out["previous"] = card["source"]["functions"]
+            elif src is not None:
+                out["impact"] = station_diff.preview(card)
+            ticket = ("auto." if auto_draw else "") + secrets.token_urlsafe(24)
+            if auto_draw:
+                out["auto_draw"] = True
+            with self.lock:
+                if len(self.drafts) >= 16:
+                    self.drafts.pop(next(iter(self.drafts)))
+                # Advisory notes are neither design inputs nor durable approval fields.
+                card.pop("advice", None)
+                self.drafts[ticket] = (card, src, time.monotonic())
+            out["ticket"] = ticket
+        return out
+
+    def outline_from_words(self, text):
+        card = self._word_card(text)
+        info = delivery(card)
+        return {
+            **card,
+            "text": card["description"],
+            "alignment": alignment(card),
+            "delivery": info,
+            "save_key": self._remember(card),
+        }
+
+    @staticmethod
+    def _word_card(text):
+        """Explicit recovery after a malformed outline. No rejected answer or stale parts."""
+        try:
+            text = clean(text)
+            if architecture.is_execution(text.rsplit("；补充：", 1)[-1]):
+                raise ValueError
+            chunks = [text[i : i + 90].strip() for i in range(0, len(text), 90)]
+            # Keep literal excerpts, not invented user choices or a reused model plan.
+            # Naming quoted controllers lets alignment distinguish a missing part
+            # from a requirement that was carried through to the parts search.
+            controllers = list(architecture.requirements.controller_specs(text))
+            card = architecture.outline(
+                text,
+                None,
+                {
+                    "blocks": [
+                        {
+                            "name": ("原话 · " + " / ".join(controllers))[:90]
+                            if i == 0 and controllers
+                            else f"原话 · 第 {i + 1} 段",
+                            "kind": "other",
+                            "incoming": chunk,
+                            "outgoing": "按此要求选型和设计接线",
+                        }
+                        for i, chunk in enumerate(chunks)
+                        if chunk
+                    ],
+                    "questions": [],
+                    "checks": ["核对每项要求与实际元件、接口及网络的对应关系。"],
+                },
+            )
+        except (ValueError, TypeError):
+            raise Notice("请检查硬件需求文字。") from None
+        require_alignment(card)
+        return card
+
+    def _partial_offer(self, text):
+        spec = signal_bank.offer(text)
+        if not spec:
+            return None
+        plan = {
+            "blocks": [
+                {
+                    "name": "独立信号缓冲试验，不含整机设计",
+                    "kind": "logic",
+                    "incoming": "、".join(spec["signals"]),
+                    "outgoing": "仅同相逻辑输出，不能驱动负载",
+                }
+            ],
+            "questions": [],
+            "checks": ["逐路核对输入与输出的对应关系。电平、极性和时序仍需实测。"],
+        }
+        card = architecture.outline(spec["description"], None, plan)
+        if not card or alignment(card)["blocked"]:
+            return None
+        return {
+            **card,
+            "alignment": alignment(card),
+            "delivery": delivery(card),
+            "save_key": self._remember(card),
+        }
+
+    def _remember(self, card):
+        key = secrets.token_urlsafe(24)
+        with self.lock:
+            if len(self.concepts) >= 16:
+                self.concepts.pop(next(iter(self.concepts)))
+            self.concepts[key] = card
+        return key
+
+    def check_io(self, source, peer=None):
+        """First click queries the library. Later comparisons only replay that evidence."""
+        if not isinstance(source, str):
+            raise Notice("请重新打开系统方案。")
+        if saved_outline(source):
+            raw = self._read_idea(self.resolve(source))
+        else:
+            with self.lock:
+                raw = self.concepts.get(source)
+        if not raw or not raw.get("architecture") or "part_record" in raw:
+            raise Notice("请先打开未查其他器件的操作板方案。")
+        verified = self._verified_outline(raw)
+        info = verified.get("io_trial")
+        if not info or info["problems"]:
+            raise Notice("请先核对板上按键、指示灯和外接控制板的条件。")
+        card = dict(raw)
+        assignments = card.pop("io_labels", None)
+        prior = card.pop("io_record", None)
+        try:
+            if prior is None:
+                if peer is not None or not has_eda():
+                    raise Notice("请先连接嘉立创 EDA，核对器件库。")
+                with writer(self.projects):
+                    record = io_trial.lookup(
+                        self.projects.parent / "part-lookups", card, info
+                    )
+            else:
+                record = {**prior, "peer": peer}
+            result = io_trial.restore(card, record)
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError):
+            raise Notice(
+                "未能核对器件、引脚或控制板资料。原方案未变，未自动重试。"
+            ) from None
+        if assignments is not None:
+            result["assignments"] = list(assignments)
+            card["io_labels"] = list(assignments)
+        return {
+            "io_trial": result,
+            "save_key": self._remember({**card, "io_record": record}),
+        }
+
+    def find_parts(
+        self, source, query="", focus=0, provider=None, path=None, for_design=False
+    ):
+        if type(for_design) is not bool or (
+            for_design and (query or focus or path is not None)
+        ):
+            raise Notice("整板选型请使用当前需求，手选型号时请单独查库。")
+        if not isinstance(source, str):
+            raise Notice("请重新打开系统方案。")
+        if saved_outline(source):
+            original = self.result(source)
+        else:
+            with self.lock:
+                original = self.concepts.get(source)
+        if not original or not original.get("architecture"):
+            raise Notice("请先生成系统方案，或重新打开已保存的方案。")
+        require_alignment(original)
+        if not has_eda():
+            raise Notice(
+                "未找到嘉立创 EDA 专业版 CLI，未请求模型。请先安装并检查连接。"
+            )
+        if path is not None and (
+            type(path) is not str
+            or query != ""
+            or type(focus) is not int
+            or focus
+            or provider is not None
+        ):
+            raise Notice("请单独确认测量方式。")
+        if not isinstance(query, str) or (
+            path is None and not query.strip() and not provider
+        ):
+            raise Notice("请先选择已配置的模型，或手动输入完整型号。")
+        card = architecture.outline(
+            original["description"],
+            original["provider"],
+            original["architecture"]["plan"],
+        )
+        if card is None:
+            raise Notice("请重新打开系统方案。")
+        try:
+            if path is not None:
+                items = measurement.selected(card, path)
+                suggested = len(items)
+            else:
+                with nullcontext() if query.strip() else self._connection(provider):
+                    items, suggested = parts.propose(
+                        card, query, focus, provider, for_design=for_design
+                    )
+        except providers.ProviderError as exc:
+            raise Notice(
+                PROVIDER_NOTICES.get(exc.reason, "未取得有效的型号建议。")
+                + " 尚未查库，未自动重发。"
+            ) from None
+        except ValueError:
+            if path is not None:
+                raise Notice("测量条件不符，请重新确认方案。") from None
+            if for_design:
+                raise Notice(
+                    "零件清单没有整理完整。已保留需求，可以换个方案。"
+                ) from None
+            raise Notice(
+                "请检查模块，输入 1–4 个不同的型号或立创编号，用空格隔开。"
+            ) from None
+        if not items:
+            if for_design:
+                raise Notice("我还没找到合适的零件。已保留需求，可以换个方案。")
+            raise Notice("暂时没有可信候选。请补充条件，或输入具体型号再查。")
+        try:
+            with writer(self.projects):
+                snapshot = parts.lookup(self.projects.parent / "part-lookups", items)
+            record = {
+                "owner": fingerprint(card),
+                "provider": "measurement"
+                if path is not None
+                else "manual"
+                if query.strip()
+                else provider,
+                **({"path": path} if path is not None else {}),
+                "items": items,
+                "suggested": suggested,
+                "snapshot": snapshot,
+            }
+            report = parts.restore(card, record)
+            raw = {**card, "part_record": record}
+            update = {"parts": report}
+            if path is not None:
+                wiring, gaps = measurement.trial(card, report, path)
+                report["gaps"] = gaps
+                if wiring:
+                    raw["wiring_recipe"] = {
+                        "schema": fragment.SCHEMA,
+                        "owner": fingerprint(record),
+                        "settings": wiring["settings"],
+                    }
+                    update["wiring"] = wiring
+                    if link := io_trial.bus_link(wiring):
+                        update["bus_link"] = link
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+        ):
+            raise Notice(
+                "未能核对器件库回读。请检查嘉立创 EDA 的登录、连接和独立会话状态。未自动重试。"
+            ) from None
+        update["delivery"] = delivery({**card, **update})
+        # New unsaved draft. Never change a saved version or issue a drawing ticket.
+        return {**update, "save_key": self._remember(raw)}
+
+    @staticmethod
+    def _read_idea(path):
+        card = read(path / "decision.json")
+        if (
+            fingerprint(card) != read(path / "brief.json")["digest"]
+            or card["kind"] != "idea"
+            or card["state"] != "concept"
+        ):
+            raise Notice("草案记录不完整，请检查原始文件。")
+        return card
+
+    @staticmethod
+    def _verified_outline(raw):
+        # Cached and saved versions share the same path; never trust a prior graph.
+        card = dict(raw)
+        assignments = card.pop("io_labels", None)
+        io_record = card.pop("io_record", None)
+        if assignments is not None and not io_record:
+            raise Notice("按键用途缺少接线依据。")
+        record = card.pop("part_record", None)
+        recipe = card.pop("wiring_recipe", None)
+        if recipe is not None and record is None:
+            raise Notice("接线缺少器件依据。")
+        try:
+            verified = architecture.outline(
+                card["description"], card["provider"], card["architecture"]["plan"]
+            )
+            if not verified or fingerprint(verified) != fingerprint(card):
+                raise Notice("系统方案记录不一致。")
+            if io_record is not None:
+                if record is not None:
+                    raise ValueError("不能混用器件记录。")
+                verified["io_trial"] = io_trial.restore(verified, io_record)
+                if assignments is not None:
+                    verified["io_trial"]["assignments"] = io_sheet.labels_for(
+                        verified["io_trial"], assignments
+                    )
+            elif record is None and (candidate := io_trial.offer(verified)):
+                verified["io_trial"] = candidate
+            if record is not None:
+                verified["parts"] = parts.restore(verified, record)
+                if "path" in record:
+                    w, gaps = measurement.trial(
+                        verified, verified["parts"], record["path"]
+                    )
+                    verified["parts"]["gaps"] = gaps
+                    if bool(w) != (recipe is not None):
+                        raise ValueError("接线记录不完整。")
+                if recipe is not None:
+                    verified["wiring"] = fragment.restore(
+                        verified["parts"], record, recipe
+                    )
+                    measurement.check_scope(verified, verified["wiring"])
+                    if "path" in record and (
+                        link := io_trial.bus_link(verified["wiring"])
+                    ):
+                        verified["bus_link"] = link
+            verified["measurement"] = measurement.options(verified)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise Notice("器件记录与系统方案不符，请重新查库。") from None
+        return verified
+
+    def plan_wiring(self, source, settings):
+        if not isinstance(source, str):
+            raise Notice("请重新打开带器件记录的方案。")
+        if saved_outline(source):
+            raw = self._read_idea(self.resolve(source))
+        else:
+            with self.lock:
+                raw = self.concepts.get(source)
+        if not raw or not raw.get("part_record") or not raw.get("architecture"):
+            raise Notice("请先查库，再选择要接线的器件。")
+        card = self._verified_outline(raw)
+        require_alignment(card)
+        report = card["parts"]
+        recipe = {
+            "schema": fragment.SCHEMA,
+            "owner": fingerprint(raw["part_record"]),
+            "settings": settings,
+        }
+        try:
+            result = fragment.restore(report, raw["part_record"], recipe)
+            measurement.check_scope(card, result)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise Notice(
+                "调整不能删改已选测量点、供电或读数方式。请重新比较接法，或另外手动查库。"
+                if "path" in report
+                else "无法匹配器件、脚名或试算条件。请核对数值和器件，旧记录需要重新查库。"
+            ) from None
+        key = self._remember({**raw, "wiring_recipe": recipe})
+        update = {"wiring": result, "save_key": key}
+        if "path" in report:
+            update["bus_link"] = io_trial.bus_link(result)
+        return update
+
+    def prepare_study(self, source, provider=None):
+        """One new editable project. Reconstruct all inputs from verified local evidence."""
+        if not isinstance(source, str) or not has_eda():
+            raise Notice("请先连接嘉立创 EDA 专业版。")
+        if saved_outline(source) and source.startswith("idea-"):
+            raw = self._read_idea(self.resolve(source))
+        else:
+            with self.lock:
+                raw = self.concepts.get(source)
+        if (
+            not raw
+            or not raw.get("architecture")
+            or any(k in raw for k in ("io_record", "wiring_recipe"))
+        ):
+            raise Notice("请重新打开设计草案。")
+        verified = self._verified_outline(raw)
+        require_alignment(verified)
+        spec = study_for(verified)
+        if not spec:
+            raise Notice("请确认原需求或查库结果后再生成。")
+        if provider is not None:
+            if (
+                not isinstance(provider, str)
+                or not provider
+                or spec["type"] != "placement"
+            ):
+                raise Notice("请先确认候选器件并选择模型。")
+            timer = providers.deadline.set(time.monotonic() + 80)
+            try:
+                with self._connection(provider):
+                    spec = design_agent.design(
+                        verified["description"], verified["parts"]["results"], provider
+                    )
+            except providers.ProviderError as exc:
+                raise Notice(
+                    PROVIDER_NOTICES.get(exc.reason, "未取得接线建议。")
+                    + " 已保留原方案和器件。"
+                ) from None
+            except ValueError:
+                raise Notice(
+                    "这组零件还没能按你的要求连好。我已保留原需求，可以换一组零件重新设计。"
+                ) from None
+            finally:
+                providers.deadline.reset(timer)
+        proposal = native_design.compose(spec)
+        card = {
+            "kind": "study",
+            "description": verified["description"],
+            "spec": spec,
+            "context": raw,
+        }
+        ticket = secrets.token_urlsafe(24)
+        with self.lock:
+            if len(self.drafts) >= 16:
+                self.drafts.pop(next(iter(self.drafts)))
+            self.drafts[ticket] = (card, None, time.monotonic())
+        return {
+            "ticket": ticket,
+            "title": spec["title"],
+            "type": spec["type"],
+            "connections": [
+                f"{p['ref']} · {p['mpn']}："
+                + "，".join(n + "→" + net for n, net in p["pins"].items() if net)
+                for p in spec.get("items", [])
+                if "pins" in p
+            ],
+            "parts": len(proposal["parts"]),
+            "board_mm": proposal["board_mm"],
+            "notes": native_design.notes(spec),
+            "usage": design_agent.usage(spec),
+            "off_target": any(
+                x["deviation"] > 0.1 for x in spec.get("calculations", [])
+            ),
+        }
+
+    def prepare_interface(self, source):
+        """Prepare a manually approved standalone stage; never approve the system."""
+        if not isinstance(source, str) or not has_eda():
+            raise Notice("请打开设计草案并检查嘉立创 EDA 专业版 CLI。")
+        if saved_outline(source) and source.startswith("idea-"):
+            raw = self._read_idea(self.resolve(source))
+        else:
+            with self.lock:
+                raw = self.concepts.get(source)
+        if (
+            not raw
+            or not raw.get("architecture")
+            or any(k in raw for k in ("wiring_recipe", "io_record"))
+            or (
+                "part_record" in raw
+                and (
+                    not isinstance(raw["part_record"], dict)
+                    or "path" in raw["part_record"]
+                )
+            )
+        ):
+            raise Notice("请打开未改动的需求草案，当前接线不会被替换。")
+        # A plain candidate lookup is evidence for the parent, not a competing
+        # design. Validate and retain it in the signed context, never as a BOM.
+        verified = self._verified_outline(raw)
+        require_alignment(verified)
+        text = verified["description"]
+        spec = signal_bank.offer(text)
+        if not spec:
+            raise Notice("没有明确的独立输入信号，未创建工程。")
+        card = modules.card_for(text, "interface", spec, context=raw)
+        ticket = secrets.token_urlsafe(24)
+        with self.lock:
+            if len(self.drafts) >= 16:
+                self.drafts.pop(next(iter(self.drafts)))
+            self.drafts[ticket] = (card, None, time.monotonic())
+        return {"ticket": ticket, "proposal": card["proposal"]}
+
+    def resume_idea(self, name, expected_version):
+        """Resume the reviewed system independently of its partial board, with no LLM."""
+        if isinstance(name, str) and name.startswith("study-"):
+            path = self.resolve(name)
+            if not expected_version or not self.result(name, expected_version).get(
+                "study"
+            ):
+                raise Notice("请先重开 PCB 初版。")
+            raw = read(path / "decision.json")["context"]
+            verified = self._verified_outline(raw)
+            require_alignment(verified)
+            return {
+                **verified,
+                "alignment": alignment(verified),
+                "delivery": delivery(verified),
+                "save_key": self._remember(raw),
+            }
+        if not isinstance(name, str) or not name.startswith("interface-"):
+            raise Notice("请从已核对的信号子板恢复整机草案。")
+        path = self.resolve(name)
+        status = modules.status(path)
+        saved = read(path / "decision.json")
+        if (
+            status["state"] != "review"
+            or status["version"] != expected_version
+            or not saved.get("context")
+        ):
+            raise Notice("工程或原始草案已变化，请先重新打开。")
+        modules.validate(saved)
+        raw = saved["context"]
+        verified = self._verified_outline(raw)
+        require_alignment(verified)
+        return {
+            **verified,
+            "alignment": alignment(verified),
+            "delivery": delivery(verified),
+            "save_key": self._remember(raw),
+        }
+
+    def prepare_sheet(self, source, assignments=None):
+        """No EDA action until a separate, expiring approval is consumed by start()."""
+        if not isinstance(source, str) or not has_eda():
+            raise Notice("请先安装嘉立创 EDA 专业版并选择已试算的草案。")
+        if saved_outline(source):
+            if source.startswith("sheet-") and not self.result(source).get(
+                "active_sheet"
+            ):
+                raise Notice("原图已变化，请先核对已保存的版本。")
+            raw = self._read_idea(self.resolve(source))
+            if not source.startswith("idea-") and not (
+                source.startswith("sheet-") and raw.get("io_record")
+            ):
+                raise Notice("请从已试算的草案开始。")
+        else:
+            with self.lock:
+                raw = self.concepts.get(source)
+        if not raw or not (raw.get("wiring_recipe") or raw.get("io_record")):
+            raise Notice("请先试算接线。")
+        card = self._verified_outline(raw)
+        if any(isinstance(q, dict) for q in card["architecture"]["plan"]["questions"]):
+            raise Notice("还有使用细节没定，请先逐项回答并重新核对接线。")
+        require_alignment(card)
+        io = card.get("io_trial") if raw.get("io_record") else None
+        if not io and (assignments is not None or card["wiring"]["state"] != "review"):
+            raise Notice("接线仍有冲突，请先调整。")
+        try:
+            if io:
+                labels = io_sheet.labels_for(io, assignments)
+                raw = {**raw, "io_labels": labels}
+                io["assignments"] = labels
+            design = active_sheet.compile_card(card)
+        except ValueError as exc:
+            raise Notice(
+                str(exc)
+                if io
+                else "当前组合超出单页原理图的能力，请减少器件或分开绘制。"
+            ) from None
+        ticket = secrets.token_urlsafe(24)
+        proposal = {
+            "description": card["description"],
+            "kind": "sheet",
+            "approval": fingerprint(design),
+            "original": raw,
+        }
+        with self.lock:
+            if len(self.drafts) >= 16:
+                self.drafts.pop(next(iter(self.drafts)))
+            self.drafts[ticket] = (proposal, None, time.monotonic())
+        return {**active_sheet.summary(design), "ticket": ticket}
+
+    def prepare_pads(self, source):
+        if (
+            not isinstance(source, str)
+            or not source.startswith("sheet-")
+            or not RUN.fullmatch(source)
+        ):
+            raise Notice("请从已重开核对的局部原理图开始。")
+        if not has_eda():
+            raise Notice("请先配置嘉立创 EDA 专业版 CLI。")
+        path = self.resolve(source)
+        try:
+            raw = self._read_idea(path)
+            outline = self._verified_outline(raw)
+            require_alignment(outline)
+            brief = {
+                "digest": fingerprint(raw),
+                "source": source,
+                "approval": read(path / "brief.json")["approval"],
+            }
+            plan = pcb_import.proposal(path / "core", outline, brief)
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError):
+            raise Notice(
+                "原版已变化、存在警告或封装暂不支持。请核对原始版本，未开始导入。"
+            ) from None
+        ticket = secrets.token_urlsafe(24)
+        brief["pad_approval"] = plan.pop("approval")
+        card = {"kind": "pads", "description": raw["description"], "brief": brief}
+        with self.lock:
+            if len(self.drafts) >= 16:
+                self.drafts.pop(next(iter(self.drafts)))
+            self.drafts[ticket] = (card, None, time.monotonic())
+        return {**plan, "ticket": ticket}
+
+    def board_study(self, source, options, approval=None):
+        """Preview a footprint-based study or save the exact preview, never the board."""
+        if not isinstance(source, str) or not source.startswith("pads-"):
+            raise Notice("请先打开已核对的 PCB 副本。")
+        path = self.resolve(source)
+        try:
+            with writer(self.projects) if approval is not None else nullcontext():
+                card = self._sheet_result(path, source)
+                if not card.get("pad_review") or not card.get("io_trial"):
+                    raise Notice("原版未通过复核或不支持此预排，未保存。")
+                record = board_intent.study(path, card, options)
+                digest = fingerprint(record)
+                if approval is not None:
+                    if approval != digest:
+                        raise Notice("尺寸、选项或原件已改变，请重新预览。")
+                    board_intent.store(path, record)
+                return {
+                    "study": record,
+                    "approval": digest,
+                    "saved": approval is not None,
+                }
+        except ValueError as exc:
+            raise Notice(str(exc)) from None
+        except (OSError, TypeError, KeyError, IndexError, AttributeError):
+            raise Notice("无法读取封装或保存预排记录，请核对路径和源工程。") from None
+
+    def review_board(self, source, plan_id, answers, approval=None):
+        """Recheck the source on preview and on explicit confirmation."""
+        if not isinstance(source, str) or not source.startswith("pads-"):
+            raise Notice("请从已保存的 PCB 预排开始。")
+        path = self.resolve(source)
+        try:
+            with writer(self.projects) if approval is not None else nullcontext():
+                card = self._sheet_result(path, source)
+                sheet = card.get("active_sheet", {})
+                if (
+                    not card.get("board_plans")
+                    or sheet.get("state") != "review"
+                    or sheet.get("errors")
+                ):
+                    raise Notice("原工程未通过复核，请重新检查图纸与焊盘。")
+                record = board_review.review(card, plan_id, answers)
+                digest = fingerprint(record)
+                if approval is not None:
+                    if approval != digest:
+                        raise Notice("原工程、预排或条件已变化，请重新核对。")
+                    board_intent.store_record(board_review.directory(path), record)
+                return {
+                    "review": record,
+                    "approval": digest,
+                    "saved": approval is not None,
+                }
+        except ValueError as exc:
+            raise Notice(str(exc)) from None
+        except (OSError, KeyError, TypeError, IndexError, AttributeError):
+            raise Notice("无法核对，请检查预排和控制板资料。") from None
+
+    def prepare_layout(self, source, review_id):
+        if (
+            not isinstance(source, str)
+            or not source.startswith("pads-")
+            or not RUN.fullmatch(source)
+        ):
+            raise Notice("请从已核对安装条件的焊盘副本开始。")
+        if not has_eda():
+            raise Notice("请先配置嘉立创 EDA 专业版 CLI。")
+        path = self.resolve(source)
+        try:
+            original = self._sheet_result(path, source)
+            plan = placement.proposal(path, original, review_id)
+        except ValueError as exc:
+            raise Notice(str(exc)) from None
+        except (
+            OSError,
+            TypeError,
+            KeyError,
+            IndexError,
+            AttributeError,
+            StopIteration,
+        ):
+            raise Notice("无法复核预排和图纸。") from None
+        ticket = secrets.token_urlsafe(24)
+        record = {
+            "kind": "layout",
+            "description": original["description"],
+            "source": source,
+            "review_id": review_id,
+            "approval": plan["approval"],
+        }
+        with self.lock:
+            if len(self.drafts) >= 16:
+                self.drafts.pop(next(iter(self.drafts)))
+            self.drafts[ticket] = (record, None, time.monotonic())
+        return {
+            "ticket": ticket,
+            "choices": plan["plan"]["choices"],
+            "holes": plan["layout"]["holes"],
+            "order": plan["review"]["mechanical"]["order"],
+            "missing": plan["review"]["missing"],
+            "parts": len(plan["layout"]["boxes"]),
+        }
+
+    def _layout_plan(self, path, record):
+        if (
+            path.resolve() != path
+            or record.get("kind") != "layout"
+            or path.name != record["source"]
+            or not path.name.startswith("pads-")
+            or not RUN.fullmatch(path.name)
+        ):
+            raise Notice("布局依据异常。")
+        source = self._sheet_result(path, path.name)
+        plan = placement.proposal(path, source, record["review_id"])
+        if (
+            plan["approval"] != record["approval"]
+            or source["description"] != record["description"]
+        ):
+            raise Notice("布局确认已失效，原版或安装条件已变化。")
+        return plan, source
+
+    def _place(self, path, record, update):
+        source = self.resolve(record["source"])
+        try:
+            plan, _ = self._layout_plan(source, record)
+            path.mkdir(exist_ok=False)
+            write(path / "decision.json", record)
+            base = placement.snapshot(path, source, plan)
+            plan, _ = self._layout_plan(base, record)
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            IndexError,
+            TypeError,
+            StopIteration,
+            AttributeError,
+        ):
+            raise Notice("原版或预排已变化，已停止，未写入 EDA。") from None
+        placement.create(
+            path,
+            base,
+            plan,
+            lambda stage, message: update(
+                {"state": "building", "stage": stage, "message": message}
+            ),
+        )
+        return {"state": "review", "message": "布局已重开核对，尚未布线，不能下单。"}
+
+    def _route_plan(self, parent):
+        if (
+            not parent.name.startswith("layout-")
+            or not RUN.fullmatch(parent.name)
+            or parent.resolve() != parent
+        ):
+            raise Notice("请指定已核对的独立布局。")
+        record = read(parent / "decision.json")
+        if not isinstance(record["source"], str) or not RUN.fullmatch(record["source"]):
+            raise Notice("布局依据无效。")
+        base = parent / "basis" / record["source"]
+        layout, card = self._layout_plan(base, record)
+        return base, card, io_route.proposal(parent, base, layout)
+
+    def prepare_route(self, source):
+        if (
+            not isinstance(source, str)
+            or not source.startswith("layout-")
+            or not RUN.fullmatch(source)
+        ):
+            raise Notice("请从已核对的布局副本开始。")
+        if not has_eda():
+            raise Notice("请先配置嘉立创 EDA 专业版 CLI。")
+        try:
+            _, card, plan = self._route_plan(self.resolve(source))
+        except ValueError as exc:
+            raise Notice(str(exc)) from None
+        except (
+            OSError,
+            KeyError,
+            TypeError,
+            IndexError,
+            AttributeError,
+            StopIteration,
+        ):
+            raise Notice("无法回读布局，请检查原件。") from None
+        record = {
+            "kind": "route",
+            "description": card["description"],
+            "source": source,
+            "approval": plan["approval"],
+        }
+        ticket = secrets.token_urlsafe(24)
+        with self.lock:
+            if len(self.drafts) >= 16:
+                self.drafts.pop(next(iter(self.drafts)))
+            self.drafts[ticket] = (record, None, time.monotonic())
+        return {
+            "ticket": ticket,
+            "segments": len(plan["paths"]["lines"]),
+            "ratlines": plan["before"]["ratlines"],
+            "missing": plan["before"]["missing"],
+            "choices": plan["before"]["choices"],
+        }
+
+    def _route(self, path, record, update):
+        try:
+            source = self.resolve(record["source"])
+            base, _, plan = self._route_plan(source)
+            if plan["approval"] != record["approval"]:
+                raise Notice("布线确认已过期。")
+            path.mkdir(exist_ok=False)
+            write(path / "decision.json", record)
+            parent = io_route.snapshot(path, source, base, plan)
+            base, _, plan = self._route_plan(parent)
+            if plan["approval"] != record["approval"]:
+                raise Notice("复制过程中布局发生变化。")
+        except (
+            ValueError,
+            OSError,
+            KeyError,
+            TypeError,
+            IndexError,
+            AttributeError,
+            StopIteration,
+        ):
+            raise Notice("布局或方案已变化，未启动布线。") from None
+        try:
+            io_route.create(path, parent, base, plan, update)
+        except ValueError as exc:
+            raise Notice("布线副本未通过核对：" + str(exc)) from None
+        return {"state": "review", "message": "布线副本重开核对通过，仍需制造检查。"}
+
+    def _verified_route(self, path, record):
+        source = record["source"]
+        if not isinstance(source, str) or not RUN.fullmatch(source):
+            raise Notice("布线依据异常。")
+        base, card, plan = self._route_plan(path / "layout" / source)
+        if (
+            record.get("kind") != "route"
+            or plan["approval"] != record["approval"]
+            or card["description"] != record["description"]
+        ):
+            raise Notice("布线依据变化。")
+        return base, card, plan, io_route.restore(path, base, plan)
+
+    def prepare_fab(self, source):
+        path = self.resolve(source)
+        if not source.startswith("route-") or not has_eda():
+            raise Notice("请从已核对的布线副本开始，并配置嘉立创 EDA 专业版 CLI。")
+        try:
+            decision = read(path / "decision.json")
+            _, _, _, report = self._verified_route(path, decision)
+            record = fabrication.proposal(path, source, decision, report)
+        except (
+            ValueError,
+            OSError,
+            KeyError,
+            IndexError,
+            TypeError,
+            StopIteration,
+            AttributeError,
+        ):
+            raise Notice("原工程或布线记录未通过复核，不能导出。") from None
+        ticket = secrets.token_urlsafe(24)
+        with self.lock:
+            if len(self.drafts) >= 16:
+                self.drafts.pop(next(iter(self.drafts)))
+            self.drafts[ticket] = (record, None, time.monotonic())
+        return {
+            "ticket": ticket,
+            "choices": report["choices"],
+            "mounts": len(report["holes"]),
+            "parts": report["parts"],
+            "missing": report["missing"],
+        }
+
+    def _fab_basis(self, path, record):
+        source = record["source"]
+        if not source.startswith("route-") or not RUN.fullmatch(source):
+            raise Notice("制造来源不符。")
+        decision = read(path / "route-decision.json")
+        base, card, _, report = self._verified_route(path, decision)
+        if record != fabrication.proposal(path, source, decision, report):
+            raise Notice("制造确认与当前布线不匹配。")
+        return base, card, report
+
+    def _fab(self, path, record, update):
+        try:
+            source = self.resolve(record["source"])
+            decision = read(source / "decision.json")
+            base, _, plan, report = self._verified_route(source, decision)
+            if record != fabrication.proposal(source, source.name, decision, report):
+                raise Notice("确认后布线或安装条件已变化，未启动导出。")
+            path.mkdir(exist_ok=False)
+            write(path / "decision.json", record)
+            fabrication.snapshot(path, source, decision, base, plan)
+            base, _, report = self._fab_basis(path, record)
+        except (
+            ValueError,
+            OSError,
+            KeyError,
+            IndexError,
+            TypeError,
+            StopIteration,
+            AttributeError,
+        ):
+            raise Notice("布线副本或确认条件发生变化，未启动制造导出。") from None
+        try:
+            fabrication.create(path, base, report, record, update)
+            if not self._layout_result(path, path.name).get("fabrication"):
+                raise Notice("制造记录未通过保存后复核，不能使用。")
+        except ValueError as exc:
+            raise Notice("制造文件未通过复核：" + str(exc)[:180]) from None
+        except (
+            OSError,
+            KeyError,
+            IndexError,
+            TypeError,
+            StopIteration,
+            AttributeError,
+            RuntimeError,
+        ):
+            raise Notice(
+                "未能确认导出完成。请检查独立副本和嘉立创会话，勿重复提交。"
+            ) from None
+        return {
+            "state": "review",
+            "message": "制造文件一致，仍需确认安装、装配和板厂工艺。",
+        }
+
+    def _layout_result(self, path, name):
+        try:
+            record = read(path / "decision.json")
+            if not isinstance(record["source"], str) or not RUN.fullmatch(
+                record["source"]
+            ):
+                raise Notice("来源异常。")
+            if name.startswith("fab-"):
+                base, card, report = self._fab_basis(path, record)
+                card["fabrication"] = fabrication.restore(path, base, report, record)
+                try:
+                    card["first_article"] = first_article.screen(path, card, report)
+                except (
+                    OSError,
+                    ValueError,
+                    KeyError,
+                    IndexError,
+                    TypeError,
+                    AttributeError,
+                    OverflowError,
+                ):
+                    card["first_article"] = {
+                        "unavailable": True,
+                        "production_ready": False,
+                    }
+            elif name.startswith("route-"):
+                _, card, _, report = self._verified_route(path, record)
+            else:
+                base = path / "basis" / record["source"]
+                plan, card = self._layout_plan(base, record)
+                report = placement.restore(path, base, plan)
+            png = path / "core/pcb.png"
+            if png.is_file():
+                data = png.read_bytes()
+                if data.startswith(b"\x89PNG\r\n\x1a\n"):
+                    report["image"] = "data:image/png;base64," + b64encode(data).decode(
+                        "ascii"
+                    )
+            card.pop("board_plans", None)
+            card.pop("pad_review", None)
+            return {
+                **card,
+                "id": name,
+                "placement": report,
+                "message": "制造文件与布线一致，尚未通过板厂审核，不能下单。"
+                if "fabrication" in card
+                else "布线已核对，尚未完成制造检查，不能下单。"
+                if report["routed"]
+                else "布局已核对，尚未布线，不能下单。",
+            }
+        except (
+            Notice,
+            ValueError,
+            OSError,
+            KeyError,
+            IndexError,
+            TypeError,
+            StopIteration,
+            AttributeError,
+        ):
+            return {
+                "id": name,
+                "state": "failed",
+                "kind": name.partition("-")[0],
+                "message": (
+                    "制造预检未通过或文件已变化，不能下单。请检查此版本目录，勿重复提交。"
+                    if name.startswith("fab-")
+                    else "PCB 副本或回读记录不完整，不能沿用。请检查目录，勿重复提交。"
+                ),
+            }
+
+    def _import_pads(self, path, card, update):
+        brief = card["brief"]
+        src = self.resolve(brief["source"])
+        raw = self._read_idea(src)
+        if (
+            fingerprint(raw) != brief["digest"]
+            or read(src / "brief.json")["approval"] != brief["approval"]
+        ):
+            raise Notice("原版在确认后已变化，未执行导入。")
+        outline = self._verified_outline(raw)
+        try:
+            plan = pcb_import.proposal(src / "core", outline, brief)
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError):
+            raise Notice("无法复核原理图，已停止，未导入 PCB。") from None
+        if plan["approval"] != brief["pad_approval"]:
+            raise Notice("原版在确认后已变化，未执行导入。")
+        path.mkdir(exist_ok=False)
+        write(path / "decision.json", raw)
+        write(path / "brief.json", brief)
+        report = pcb_import.create(
+            path,
+            src / "core",
+            outline,
+            brief,
+            lambda stage, message: update(
+                {"state": "building", "stage": stage, "message": message}
+            ),
+        )
+        return {
+            "state": report["state"],
+            "message": "焊盘和网络已核对，尚未布局。"
+            if not report["errors"]
+            else "导入核对不符，请检查副本。",
+        }
+
+    def _draw_sheet(self, path, card, update):
+        raw = card["original"]
+        outline = self._verified_outline(raw)
+        path.mkdir(exist_ok=False)
+        write(path / "decision.json", raw)
+        write(
+            path / "brief.json",
+            {"digest": fingerprint(raw), "approval": card["approval"]},
+        )
+        report = active_sheet.create(
+            path / "core",
+            outline,
+            card["approval"],
+            lambda message: update(
+                {"stage": "design", "state": "building", "message": message}
+            ),
+        )
+        if report["errors"]:
+            return {
+                "state": "failed",
+                "message": "回读不一致，请检查原理图和验收记录。",
+            }
+        return {"state": "review", "message": "原理图已重开核对，未生成 PCB。"}
+
+    def _sheet_result(self, path, name):
+        imported = name.startswith("pads-")
+        extra = {}
+        try:
+            card = self._verified_outline(self._read_idea(path))
+            brief = read(path / "brief.json")
+            root = path / ("origin" if imported else "core")
+            if imported:
+                pads = pcb_import.restore(path, card, brief)
+                if pads["errors"]:
+                    ep = "、".join(
+                        dict.fromkeys(str(e["object"]) for e in pads["errors"][:5])
+                    )
+                    return {
+                        "id": name,
+                        "state": "failed",
+                        "kind": "pads",
+                        "message": f"焊盘核对不符：{ep}。请检查该版本的 core/review.json。",
+                    }
+                extra["pad_review"] = pads
+                if card.get("io_trial"):
+                    context = {**card, "pad_review": pads, "alignment": alignment(card)}
+                    try:
+                        extra["board_plans"] = board_intent.saved(path, context)
+                    except (OSError, ValueError):
+                        extra["board_plans"] = {"records": [], "rejected": 1}
+                report = read(root / "review.json")
+                if (
+                    "board_plans" in extra
+                    and report.get("state") == "review"
+                    and not report["errors"]
+                ):
+                    board_review.attach(
+                        path, {**context, "board_plans": extra["board_plans"]}
+                    )
+            else:
+                report = active_sheet.restore(root, card, brief["approval"])
+            png = (root / "schematic.png").read_bytes()
+            if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError("Invalid preview")
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            IndexError,
+            TypeError,
+            AttributeError,
+            Notice,
+        ):
+            return {
+                "id": name,
+                "state": "failed",
+                "kind": "pads" if imported else "sheet",
+                "message": "工程已变化、保存中断或回读不符。请打开目录检查工程与验收记录，勿重复提交。",
+            }
+        return {
+            **card,
+            "id": name,
+            "alignment": alignment(card),
+            "message": "副本焊盘与原理图已核对，尚未布局布线。"
+            if imported
+            else "原理图已重开核对，未导入 PCB。",
+            **extra,
+            "active_sheet": {
+                **report,
+                "image": "data:image/png;base64," + b64encode(png).decode("ascii"),
+            },
+        }
+
+    def save_note(self, text):
+        try:
+            card = design_intent.note(text)
+        except ValueError as err:
+            raise Notice(str(err)) from None
+        return self.save_brief(self._remember(card))
+
+    def save_brief(self, save_key):
+        with self.lock:
+            card = (
+                self.concepts.pop(save_key, None) if isinstance(save_key, str) else None
+            )
+            if not card or self.projects.resolve() != self.projects:
+                raise Notice("请重新整理草案后保存。")
+            name = datetime.now().strftime("idea-%Y%m%d-%H%M%S-") + secrets.token_hex(4)
+            dest = self.projects / name
+            dest.mkdir(exist_ok=False, parents=True)
+            write(dest / "decision.json", card)
+            write(dest / "brief.json", {"digest": fingerprint(card)})
+            return {"id": name}
+
+    def cancel_draw(self, ticket):
+        # Preserve the preview but retire its single-use automatic authorization.
+        with self.lock:
+            if (
+                not isinstance(ticket, str)
+                or not ticket.startswith("auto.")
+                or ticket not in self.drafts
+            ):
+                raise Notice("本次授权已失效，请重新预览。")
+            replacement = secrets.token_urlsafe(24)
+            self.drafts[replacement] = self.drafts.pop(ticket)
+        return {"ticket": replacement}
+
+    def start(self, ticket, automatic=False):
+        if type(automatic) is not bool or (
+            automatic and not (isinstance(ticket, str) and ticket.startswith("auto."))
+        ):
+            raise Notice("这份方案没有本次自动绘图授权。")
+        with self.lock:
+            if self.job and self.job["state"] == "building":
+                raise Notice("已有工程正在绘制，请等待检查完成。")
+            if not has_eda():
+                raise Notice(
+                    "未找到嘉立创 EDA 专业版。安装并配置 CLI 后重新打开工作台。"
+                )
+            record = self.drafts.pop(ticket, None) if isinstance(ticket, str) else None
+            if not record or time.monotonic() - record[2] > (30 if automatic else 1800):
+                raise Notice("这次确认已使用或过期，请在工程列表中检查，或重新预览。")
+            if self.projects.resolve() != self.projects:
+                raise Notice("工程目录已更改，请检查原来的保存位置。")
+            name = datetime.now().strftime(
+                record[0].get("kind", "station") + "-%Y%m%d-%H%M%S-"
+            ) + secrets.token_hex(4)
+            self.job = {
+                "state": "building",
+                "id": name,
+                "stage": "validate",
+                "description": record[0]["description"],
+                "message": "正在核对确认的方案和原版。",
+            }
+            result = self.job
+            threading.Thread(
+                target=self._generate, args=(name, *record[:2]), daemon=False
+            ).start()
+            return result
+
+    def _generate(self, name, card, src):
+        def update(data):
+            with self.lock:
+                self.job = {
+                    "id": name,
+                    "state": data["state"],
+                    "stage": data.get("stage"),
+                    "description": card["description"],
+                    "message": data["message"],
+                }
+
+        try:
+            with writer(self.projects):
+                if card.get("kind") == "study":
+                    data = native_design.build(self.projects / name, card, update)
+                elif card.get("kind") == "fab":
+                    data = self._fab(self.projects / name, card, update)
+                elif card.get("kind") == "route":
+                    data = self._route(self.projects / name, card, update)
+                elif card.get("kind") == "layout":
+                    data = self._place(self.projects / name, card, update)
+                elif card.get("kind") == "pads":
+                    data = self._import_pads(self.projects / name, card, update)
+                elif card.get("kind") == "sheet":
+                    data = self._draw_sheet(self.projects / name, card, update)
+                else:
+                    generate = (
+                        modules.create
+                        if card.get("kind") in modules.TITLES
+                        else station.create
+                    )
+                    data = generate(
+                        self.projects / name,
+                        card,
+                        approval=card["approval"],
+                        base=src,
+                        progress=update,
+                    )
+        except Notice as e:
+            data = {"state": "failed", "message": str(e)}
+        except Exception:  # noqa: BLE001 - a native save can still be pending
+            data = {
+                "state": "interrupted",
+                "message": "无法确认是否保存。请检查原版和工程目录，不要重复提交。",
+            }
+        update(data)
+
+    def progress(self, name):
+        with self.lock:
+            # A completed fabrication job may have been edited between polls.
+            if (
+                self.job
+                and self.job["id"] == name
+                and (self.job["state"] != "review" or not name.startswith("fab-"))
+            ):
+                return self.job
+        path = self.resolve(name)
+        if name.startswith("study-"):
+            result = self.result(name)
+            return {
+                "id": name,
+                "state": "review" if result.get("study") else "failed",
+                "message": result.get("message", "已重开 PCB 初版。"),
+            }
+        if name.startswith(("sheet-", "pads-", "layout-", "route-", "fab-")):
+            result = (
+                self._layout_result(path, name)
+                if name.startswith(("layout-", "route-", "fab-"))
+                else self._sheet_result(path, name)
+            )
+            return {
+                "id": name,
+                "state": "review" if result.get("active_sheet") else "failed",
+                "message": result.get(
+                    "message",
+                    "焊盘已重开核对。"
+                    if result.get("pad_review")
+                    else "原理图已重开核对。",
+                ),
+            }
+        data = (
+            modules.status(path)
+            if name.partition("-")[0] in modules.TITLES
+            else station.status(path)
+        )
+        return {"id": name, "state": data["state"], "message": data["message"]}
+
+    def _origin(self, name, source):
+        # Timestamps and labels are not lineage. A receipt is a cheap filter only.
+        candidates = list(SAMPLES)
+        if self.projects.is_dir():
+            candidates.extend(
+                p.name for p in self.projects.iterdir() if RUN.fullmatch(p.name)
+            )
+        for candidate in candidates:
+            if candidate == name:
+                continue
+            try:
+                path = self.resolve(candidate)
+                if read(path / "complete.json")["core"] != source["manifest"]:
+                    continue
+                prior = station.status(path)
+                if (
+                    prior["state"] == "review"
+                    and prior["version"] == source["manifest"]
+                    and prior["proposal"]["features"] == source["features"]
+                ):
+                    return candidate, path
+            except (Notice, OSError, ValueError, KeyError, TypeError):
+                continue
+        return None, None
+
+    def inspect_pcb(self, name=None, raw=None, custom=None, candidate=False):
+        # No arbitrary filesystem paths. Imports are in-memory text, existing
+        # versions must pass their normal integrity gate before board inspection.
+        if type(candidate) is not bool or (name is None) == (raw is None):
+            raise Notice("请指定一个 PCB 版本或文件。")
+        if custom is not None and (
+            not isinstance(custom, str) or len(custom.encode()) > pcb_review.MAX_RULES
+        ):
+            raise Notice("规则文件超过 512 KB。")
+        if raw is not None and not isinstance(raw, str):
+            raise Notice("请选择文本格式的板文件。")
+        try:
+            rules = pcb_review.parse(custom) if custom else {}
+            if name is not None:
+                card = self.result(name)
+                if card.get("state") not in ("review", "concept") or not (
+                    card.get("board")
+                    or card.get("pad_review")
+                    or card.get("placement")
+                    or "proposal" in card
+                ):
+                    raise Notice("此版本暂无可核对的 PCB，请选择已回读的工程。")
+                return pcb_review.review_project(
+                    self.resolve(name) / "core", rules, candidate=candidate, name=name
+                )
+            return pcb_review.review(raw.encode(), rules, candidate=candidate)
+        except (
+            UnicodeError,
+            json.JSONDecodeError,
+            TypeError,
+            KeyError,
+            IndexError,
+            AttributeError,
+            RecursionError,
+            OSError,
+            OverflowError,
+        ):
+            raise Notice(
+                "无法读取该 PCB 或规则。请核对格式、文件完整性及 UTF-8 编码。"
+            ) from None
+        except ValueError as exc:
+            raise Notice(str(exc)) from None
+
+    def result(self, name, expected_version=None):
+        path = self.resolve(name)
+        with self.lock:
+            if self.job and self.job["id"] == name and self.job["state"] == "building":
+                return self.job
+        kind = name.partition("-")[0]
+        if kind == "study":
+            try:
+                return native_design.result(path, expected_version)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                return {
+                    "id": name,
+                    "state": "failed",
+                    "message": "工程已修改或回读中断，请打开工程目录检查已保存的原生文件。",
+                }
+        if kind in ("layout", "route", "fab"):
+            return self._layout_result(path, name)
+        if kind in ("sheet", "pads"):
+            return self._sheet_result(path, name)
+        if kind == "idea":
+            card = self._read_idea(path)
+            if "architecture" in card:
+                verified = self._verified_outline(card)
+                result = {**verified, "id": name, "alignment": alignment(verified)}
+                if not result["alignment"]["blocked"]:
+                    result["delivery"] = delivery(verified)
+                return result
+            if "brief" not in card:
+                note = design_intent.note(card["description"])
+                if card != note:
+                    raise Notice("需求记录不完整，请检查原始文件。")
+                return {**note, "id": name}
+            # Preserve older brief records without re-running their planner.
+            return {
+                "state": "concept",
+                "kind": "idea",
+                "description": clean(card["description"]),
+                "provider": card["provider"],
+                "brief": design_intent.parse_brief(card["brief"]),
+                "candidate": design_intent.candidate(card.get("candidate", "")),
+                "id": name,
+            }
+        module = kind in modules.TITLES
+        data = modules.status(path) if module else station.status(path)
+        out = {"id": name, "state": data["state"], "message": data["message"]}
+        if data["state"] != "review":
+            return out
+        if expected_version is not None and data["version"] != expected_version:
+            raise Notice("对应的工程已发生变化，请从工程列表重新核对。")
+        if module:
+            out.update(data)
+            if kind == "circuit":
+                out["analysis"] = explain(read(path / "core/request.json"))
+            out["materials"] = modules.materials(read(path / "core/proposal.json"))
+            observed = read(path / "core/execution/observe.json")
+            out["board"] = board_view(
+                observed,
+                {
+                    "layout": {
+                        "drc_count": observed["drc"]["totalCount"],
+                        "ratlines": observed["rat"]["total"],
+                        "traces": observed["traces"],
+                    },
+                    "routing": {
+                        "nets": read(path / "core/report.json")["expected_nets"],
+                        "vias": len(observed["copper"]["vias"]),
+                    },
+                },
+            )
+            return self._images(path, out)
+        out.update(
+            {
+                k: data[k]
+                for k in ("description", "proposal", "changes", "pending", "version")
+            }
+        )
+        out["revision"] = data["source"] is not None
+        if out["revision"]:
+            origin, previous = self._origin(name, data["source"])
+            if previous is not None:
+                out["impact"] = station_diff.review(
+                    previous, path, data["source"], data["version"]
+                )
+                out["origin"] = {"id": origin, "version": data["source"]["manifest"]}
+        out["materials"] = read(path / "assembly/result.json")["materials"]
+        out["board"] = board_view(
+            read(path / "core/execution/observe.json"), read(path / "core/report.json")
+        )
+        return self._images(path, out)
+
+    @staticmethod
+    def _images(path, out):
+        for image in ("layout", "schematic"):
+            raw = (path / "core/execution" / (image + ".png")).read_bytes()
+            out[image] = "data:image/png;base64," + b64encode(raw).decode("ascii")
+        return out
+
+    def folder(self, name):
+        root = self.resolve(name)
+        if name.startswith("fab-"):
+            # Never direct a user to unverified exports, even if the view was previously open.
+            if not self.result(name).get("fabrication", {}).get("files_verified"):
+                raise Notice("制造文件未通过复核，请检查该版本的原始目录。")
+            root = root / "files"
+        elif name.startswith("interface-"):
+            project = root / "core/execution/project"
+            if project.is_dir() and project.resolve() == project:
+                root = project
+        elif name.startswith(("study-", "sheet-", "pads-", "layout-", "route-")):
+            project = root / "core/project"
+            if project.is_dir() and project.resolve() == project:
+                root = project
+        if os.name != "nt":
+            raise Notice("请在 Windows 中打开工程目录。")
+        os.startfile(root)
+        return {"ok": True}
+
+
+ROUTES = {
+    "/api/" + op: getattr(Desk, op)
+    for op in (
+        "ping",
+        "configure",
+        "probe",
+        "pilot",
+        "board_step",
+        "inspect_pcb",
+        "cancel_draw",
+        "home",
+        "preview",
+        "save_note",
+        "outline_from_words",
+        "save_brief",
+        "find_parts",
+        "check_io",
+        "plan_wiring",
+        "prepare_interface",
+        "prepare_study",
+        "resume_idea",
+        "prepare_sheet",
+        "prepare_pads",
+        "prepare_layout",
+        "prepare_route",
+        "prepare_fab",
+        "board_study",
+        "review_board",
+        "start",
+        "progress",
+        "result",
+        "folder",
+    )
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, obj, kind="application/json; charset=utf-8"):
+        raw = (
+            obj
+            if isinstance(obj, bytes)
+            else json.dumps(obj, ensure_ascii=False).encode()
+        )
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        )
+        self.end_headers()
+        try:
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            # A reload may abandon the response. Never repeat a completed action.
+            self.close_connection = True
+
+    def do_GET(self):
+        item = FILES.get(self.path.removeprefix("/"))
+        if not item or self.headers.get("Host") != self.server.host:
+            return self.reply(404, {})
+        self.reply(200, (ASSETS / item[0]).read_bytes(), item[1])
+
+    def do_POST(self):
+        action = ROUTES.get(self.path)
+        if (
+            not action
+            or self.headers.get("Host") != self.server.host
+            or self.headers.get("Origin") != "http://" + self.server.host
+            or self.headers.get_content_type() != "application/json"
+            or not secrets.compare_digest(
+                self.headers.get("X-ALECE", "").encode(), self.server.key.encode()
+            )
+        ):
+            return self.reply(403, {"error": "窗口连接已失效，请重新打开工作台。"})
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+            if (
+                not 0
+                < size
+                <= (18_000_000 if self.path == "/api/inspect_pcb" else 8192)
+            ):
+                raise Notice("请缩短输入后再试。")
+            params = json.loads(self.rfile.read(size))
+            self.server.touch()
+            data = action(self.server.desk, **params)
+        except Notice as exc:
+            if exc.intake and self.path == "/api/preview":
+                return self.reply(200, exc.intake)
+            error = {"error": str(exc)}
+            if exc.partial:
+                error["partial"] = exc.partial
+            return self.reply(400, error)
+        except Exception:  # noqa: BLE001 - never relay native diagnostics to the browser
+            return self.reply(
+                400,
+                {"error": "无法核对这次操作。请检查工程是否完整，返回工作台查看版本。"},
+            )
+        self.reply(200, data)
+
+
+class LocalApp(ThreadingHTTPServer):
+    def __init__(self, runs, settings_root=None):
+        super().__init__(("127.0.0.1", 0), Handler)
+        self.desk = Desk(runs, settings_root)
+        self.host = f"127.0.0.1:{self.server_port}"
+        self.key = secrets.token_urlsafe(32)
+        self.timeout = 2
+        self.touch()
+
+    def touch(self):
+        self.last_visit = time.monotonic()
+
+    @property
+    def url(self):
+        return f"http://{self.host}/#{self.key}"
+
+    def run(self):
+        while time.monotonic() - self.last_visit < 240 or (
+            self.desk.job and self.desk.job["state"] == "building"
+        ):
+            self.handle_request()
+
+
+def launch(runs):
+    root = (
+        Path(os.environ["LOCALAPPDATA"]).resolve() / "ALECE"
+        if os.getenv("LOCALAPPDATA")
+        else None
+    )
+    with LocalApp(runs, root) as app:
+        edge = (
+            Path(os.environ.get("ProgramFiles(x86)", ""))
+            / "Microsoft/Edge/Application/msedge.exe"
+        )
+        if edge.is_absolute() and edge.is_file():
+            subprocess.Popen(
+                [str(edge), "--app=" + app.url, "--window-size=1320,870"],
+                env={
+                    k: v
+                    for k, v in os.environ.items()
+                    if not k.upper().endswith("_API_KEY")
+                },
+            )
+        elif not webbrowser.open(app.url):
+            raise RuntimeError("Browser unavailable")
+        app.run()

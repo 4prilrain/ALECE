@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="478" height="28" viewBox="0 0 478 28" role="img" aria-labelledby="title">
+  <title id="title">Development preview · Python 3.11 or later · Windows · LCEDA Pro</title>
+  <g fill="#073e46" stroke="#378086" stroke-width=".8">
+    <rect x=".5" y=".5" width="119" height="27" rx="6" fill="#ff924f" stroke="#e27634"/>
+    <rect x="127.5" y=".5" width="117" height="27" rx="6"/>
+    <rect x="252.5" y=".5" width="103" height="27" rx="6"/>
+    <rect x="363.5" y=".5" width="114" height="27" rx="6"/>
+  </g>
+  <g stroke="#073e46" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M15 7h6m-5 0v5l-4 7q-.7 2 1 2h10q1.7 0 1-2l-4-7V7m-5 9h6"/>
+  </g>
+  <g fill="none" stroke="#73e6c6" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">
+    <path d="m139 9 5 5-5 5m7-1h6"/>
+    <path d="M375 10v8m14-8v8m-10-11h6m-6 14h6m-7-11h8v8h-8z"/>
+    <path d="M264 8h5v5h-5zm7 0h5v5h-5zm-7 7h5v5h-5zm7 0h5v5h-5z" fill="#73e6c6" stroke="none"/>
+  </g>
+  <g fill="#fbf8ed" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-weight="600" font-size="13">
+    <text x="31" y="18.5" fill="#07343b">Dev preview</text>
+    <text x="159" y="18.5">Python 3.11+</text>
+    <text x="283" y="18.5">Windows</text>
+    <text x="396" y="18.5">LCEDA Pro</text>
+  </g>
+</svg>

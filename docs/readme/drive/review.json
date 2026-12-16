@@ -1,0 +1,145 @@
+{
+  "title": "4 路三相驱动 · PCB 初版",
+  "type": "bridge",
+  "board_mm": [
+    222,
+    82
+  ],
+  "parts": 128,
+  "pads": 600,
+  "traces": 2107,
+  "vias": 400,
+  "pages": 4,
+  "ratlines": 0,
+  "drc": 0,
+  "drc_state": "passed",
+  "violations": {},
+  "erc": 0,
+  "sheet_errors": 0,
+  "sheets": [
+    {
+      "frame": {
+        "inner": [
+          10.0,
+          10.0,
+          1160.0,
+          815.0
+        ],
+        "tables": [
+          [
+            460.0,
+            10,
+            1160.0,
+            190
+          ]
+        ]
+      },
+      "clearance": 10,
+      "checked": {
+        "part": 32,
+        "line": 142,
+        "section": 4,
+        "text": 4,
+        "label": 206
+      },
+      "errors": []
+    },
+    {
+      "frame": {
+        "inner": [
+          10.0,
+          10.0,
+          1160.0,
+          815.0
+        ],
+        "tables": [
+          [
+            460.0,
+            10,
+            1160.0,
+            190
+          ]
+        ]
+      },
+      "clearance": 10,
+      "checked": {
+        "part": 32,
+        "line": 142,
+        "section": 4,
+        "text": 4,
+        "label": 206
+      },
+      "errors": []
+    },
+    {
+      "frame": {
+        "inner": [
+          10.0,
+          10.0,
+          1160.0,
+          815.0
+        ],
+        "tables": [
+          [
+            460.0,
+            10,
+            1160.0,
+            190
+          ]
+        ]
+      },
+      "clearance": 10,
+      "checked": {
+        "part": 32,
+        "line": 142,
+        "section": 4,
+        "text": 4,
+        "label": 206
+      },
+      "errors": []
+    },
+    {
+      "frame": {
+        "inner": [
+          10.0,
+          10.0,
+          1160.0,
+          815.0
+        ],
+        "tables": [
+          [
+            460.0,
+            10,
+            1160.0,
+            190
+          ]
+        ]
+      },
+      "clearance": 10,
+      "checked": {
+        "part": 32,
+        "line": 142,
+        "section": 4,
+        "text": 4,
+        "label": 206
+      },
+      "errors": []
+    }
+  ],
+  "manufacturing": false,
+  "notes": [
+    "按 4 路 12 V 裸三相无感电机起稿，每路单独进电、共地，采用 MCT8329A 与外置功率管。",
+    "共用 PWM 指令，各路 FG 分别反馈；同速需要外部闭环验证。",
+    "工程评审稿，暂勿打样或上电。需核定电机参数、启动与堵转电流、保护、端子和铜箔温升。"
+  ],
+  "files": {
+    "project/ALECE-Design-b4d52249.eprj3": "b926b7675a4f9220f7b95310dbe3c4c4eac312e8ba5e376eca0556607aca9b91",
+    "project/panel/Panel1.epan2": "bedfd137c4178d271639bb062bc80a5b0a9c7afe0caef6d7e93053773e2aa0ed",
+    "project/pcb/PCB1.epcb2": "6135a670eed1f0269dcb24186fcac1151517de67759a8e3563e572d5040601e4",
+    "project/sch/Schematic1/P1.esch2": "36c900b9363fb22efbf34a52476864b7c902420973368b329b61fd818e3cbab7",
+    "project/sch/Schematic1/P2.esch2": "5b8f9e35c76dcf58aadd209e97ed8f458286a232806bb888eda33c29f9fb397b",
+    "project/sch/Schematic1/P3.esch2": "aa4544a57b3416ef88855c0f7a6b6758beee517605309cce2dd09d1102e79db1",
+    "project/sch/Schematic1/P4.esch2": "3cdd16cccdd015d339590ea2a24104bcec96dde445d6f3589c9704bb199c752d",
+    "project/sch/Schematic1/Schematic1.ecfg": "992ac7675e5125ebdf850d1f97d2e7cd8b3fc2faf14b3ec992588de824d96487"
+  }
+}

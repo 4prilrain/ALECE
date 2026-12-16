@@ -1,0 +1,453 @@
+{
+  "cases": {
+    "buttons": "要一块有两个独立按钮的小板。每个按钮按下时输出低电平，松开时输出高电平。同时按也要有效。外接3.3V共地电源，两个输出接高阻输入，每个按钮配一个10kΩ电阻，同一个4脚排针引出供电、地和两路输出。",
+    "clarify": "我想在书架旁记录周围的变化。",
+    "onboard": "我想给画架做个小配件，测画架旁的室温和光照，让这块板独立工作，每秒读一次。只做读取部分，暂时不显示也不保存。",
+    "external": "给衣柜加一个小板，天黑后关掉柜里的灯，天亮后开灯。交给已有的控制板读环境光和控制灯，灯和控制板都在外面，小板只负责感知明暗。"
+  },
+  "continuation": "只测书架旁的室温，已有的控制板在外面，每秒读取并记录一次。小板只测温，不显示也不保存。",
+  "measured": [
+    {
+      "case": "probe",
+      "passed": true
+    },
+    {
+      "case": "buttons",
+      "passed": true,
+      "graph": {
+        "domain_mv": 3300,
+        "headers": [
+          {
+            "pins": [
+              "V33",
+              "GND",
+              "OUT:OUT1",
+              "OUT:OUT2"
+            ]
+          }
+        ],
+        "components": [
+          {
+            "kind": "R10K",
+            "a": "V33",
+            "b": "OUT1"
+          },
+          {
+            "kind": "R10K",
+            "a": "V33",
+            "b": "OUT2"
+          },
+          {
+            "kind": "SW",
+            "a": "OUT1",
+            "b": "GND"
+          },
+          {
+            "kind": "SW",
+            "a": "OUT2",
+            "b": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "case": "clarify",
+      "passed": false
+    },
+    {
+      "case": "onboard",
+      "passed": true,
+      "plan": {
+        "blocks": [
+          {
+            "name": "室温测量",
+            "kind": "analog",
+            "incoming": "画架旁环境空气温度",
+            "outgoing": "室温读数，每秒更新一次"
+          },
+          {
+            "name": "光照测量",
+            "kind": "analog",
+            "incoming": "画架旁环境光照强度",
+            "outgoing": "光照读数，每秒更新一次"
+          },
+          {
+            "name": "定时采样控制",
+            "kind": "timing",
+            "incoming": "板载电源",
+            "outgoing": "每秒触发一次温度和光照的同步读取"
+          },
+          {
+            "name": "主控处理",
+            "kind": "logic",
+            "incoming": "电源供电；每秒定时触发信号；温度与光照读数",
+            "outgoing": "每秒采集并输出室温读数和光照读数"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "板独立上电后每秒同时读取一次室温和光照，两路读数均可观测",
+          "确认室温与光照的测量范围覆盖画架旁实际环境条件",
+          "确认每秒读取为两路同步采集，非分时交替"
+        ]
+      },
+      "paths": [
+        "onboard"
+      ]
+    },
+    {
+      "case": "external",
+      "passed": true,
+      "plan": {
+        "blocks": [
+          {
+            "name": "环境光感知",
+            "kind": "analog",
+            "incoming": "衣柜内环境光亮度",
+            "outgoing": "当前环境光明暗读数，供已有控制板判断天亮或天黑"
+          },
+          {
+            "name": "已有控制板执行关灯",
+            "kind": "logic",
+            "incoming": "来自环境光小板的读数表明天黑",
+            "outgoing": "关闭柜内灯"
+          },
+          {
+            "name": "已有控制板执行开灯",
+            "kind": "logic",
+            "incoming": "来自环境光小板的读数表明天亮",
+            "outgoing": "打开柜内灯"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "天黑后已有控制板读取环境光小板的明暗读数并关闭柜内灯，天亮后读取读数并打开柜内灯",
+          "核对已有控制板判断天黑/天亮的阈值是否已确定",
+          "确认环境光小板仅负责感知明暗，灯和控制板均为板外已有设备"
+        ]
+      },
+      "paths": [
+        "external"
+      ]
+    },
+    {
+      "case": "buttons",
+      "passed": true,
+      "graph": {
+        "domain_mv": 3300,
+        "headers": [
+          {
+            "pins": [
+              "V33",
+              "GND",
+              "OUT:OUT1",
+              "OUT:OUT2"
+            ]
+          }
+        ],
+        "components": [
+          {
+            "kind": "R10K",
+            "a": "V33",
+            "b": "OUT1"
+          },
+          {
+            "kind": "R10K",
+            "a": "V33",
+            "b": "OUT2"
+          },
+          {
+            "kind": "SW",
+            "a": "OUT1",
+            "b": "GND"
+          },
+          {
+            "kind": "SW",
+            "a": "OUT2",
+            "b": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "case": "clarify",
+      "passed": true,
+      "plan": {
+        "blocks": [
+          {
+            "name": "室温测量",
+            "kind": "analog",
+            "incoming": "书架旁环境空气",
+            "outgoing": "当前室温读数，供外部控制板每秒读取一次"
+          },
+          {
+            "name": "外部控制板读取与记录",
+            "kind": "other",
+            "incoming": "每秒从室温测量小板读取温度读数",
+            "outgoing": "将温度值记录保存"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "将小板置于书架旁，外部控制板每秒读取一次室温读数，读数随环境变化且无显示或板端存储",
+          "确认小板仅输出温度读数，不含显示器件和非易失存储",
+          "确认小板通过接口与控制板连接，供电由控制板侧提供"
+        ]
+      },
+      "paths": [
+        "external"
+      ]
+    },
+    {
+      "case": "onboard",
+      "passed": true,
+      "plan": {
+        "blocks": [
+          {
+            "name": "室温测量",
+            "kind": "analog",
+            "incoming": "画架旁环境空气温度",
+            "outgoing": "每秒输出一次室温读数"
+          },
+          {
+            "name": "光照测量",
+            "kind": "analog",
+            "incoming": "画架旁环境光照强度",
+            "outgoing": "每秒输出一次光照读数"
+          },
+          {
+            "name": "定时采样控制",
+            "kind": "timing",
+            "incoming": "板独立供电",
+            "outgoing": "每秒触发一次温度和光照的同步读取"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "板独立上电后，室温和光照各每秒更新一次读数，无需外部设备干预",
+          "确认温度与光照两路读数的采样时刻同步，均为每秒一次",
+          "确认板仅做读取，不含显示驱动或存储接口"
+        ]
+      },
+      "paths": [
+        "onboard"
+      ]
+    },
+    {
+      "case": "external",
+      "passed": true,
+      "plan": {
+        "blocks": [
+          {
+            "name": "环境光感知",
+            "kind": "analog",
+            "incoming": "衣柜内环境光亮度",
+            "outgoing": "环境光亮度读数送到已有控制板"
+          },
+          {
+            "name": "已有控制板执行关灯",
+            "kind": "logic",
+            "incoming": "环境光读数达到天黑阈值",
+            "outgoing": "关闭柜内灯"
+          },
+          {
+            "name": "已有控制板执行开灯",
+            "kind": "logic",
+            "incoming": "环境光读数达到天亮阈值",
+            "outgoing": "打开柜内灯"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "验收：天黑后已有控制板读到暗信号并关灯，天亮后读到亮信号并开灯",
+          "核对环境光传感器安装位置能代表柜内实际光照，不被柜壁遮挡",
+          "核对已有控制板侧的天黑/天亮阈值由控制板判定，小板仅提供光读数"
+        ]
+      },
+      "paths": [
+        "external"
+      ]
+    },
+    {
+      "case": "buttons",
+      "passed": true,
+      "graph": {
+        "domain_mv": 3300,
+        "headers": [
+          {
+            "pins": [
+              "V33",
+              "GND",
+              "OUT:OUT1",
+              "OUT:OUT2"
+            ]
+          }
+        ],
+        "components": [
+          {
+            "kind": "R10K",
+            "a": "V33",
+            "b": "OUT1"
+          },
+          {
+            "kind": "R10K",
+            "a": "V33",
+            "b": "OUT2"
+          },
+          {
+            "kind": "SW",
+            "a": "OUT1",
+            "b": "GND"
+          },
+          {
+            "kind": "SW",
+            "a": "OUT2",
+            "b": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "case": "clarify",
+      "passed": true,
+      "plan": {
+        "blocks": [
+          {
+            "name": "温度传感",
+            "kind": "analog",
+            "incoming": "书架旁环境空气",
+            "outgoing": "当前室温读数送到外部控制板"
+          },
+          {
+            "name": "外部控制板读取与记录",
+            "kind": "other",
+            "incoming": "温度传感板的室温读数",
+            "outgoing": "每秒读取一次并记录，板外完成"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "将传感板置于书架旁，外部控制板每秒读取一次室温并成功记录",
+          "确认小板仅有温度传感功能，无显示器件、无存储器件",
+          "核对温度读数覆盖书架旁实际室温范围，读数随环境变化正确更新"
+        ]
+      },
+      "paths": [
+        "external"
+      ]
+    },
+    {
+      "case": "onboard",
+      "passed": true,
+      "plan": {
+        "blocks": [
+          {
+            "name": "室温测量",
+            "kind": "analog",
+            "incoming": "画架旁环境空气温度",
+            "outgoing": "每秒输出一次室温读数"
+          },
+          {
+            "name": "光照测量",
+            "kind": "analog",
+            "incoming": "画架旁环境光照强度",
+            "outgoing": "每秒输出一次光照读数"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "板独立工作，每秒同时读取一次室温和光照，无显示无保存",
+          "确认室温测量范围覆盖室内常见温度（如0–50°C）",
+          "确认光照测量范围覆盖室内常见光照场景",
+          "确认两路传感器读数周期严格为1秒"
+        ]
+      },
+      "paths": [
+        "onboard"
+      ]
+    },
+    {
+      "case": "external",
+      "passed": true,
+      "plan": {
+        "blocks": [
+          {
+            "name": "环境光感知",
+            "kind": "analog",
+            "incoming": "衣柜内环境光强度",
+            "outgoing": "环境光明暗读数，供控制板判断天黑或天亮"
+          },
+          {
+            "name": "已有控制板执行关灯",
+            "kind": "logic",
+            "incoming": "来自环境光小板的天黑读数",
+            "outgoing": "关闭柜内灯"
+          },
+          {
+            "name": "已有控制板执行开灯",
+            "kind": "logic",
+            "incoming": "来自环境光小板的天亮读数",
+            "outgoing": "打开柜内灯"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "天黑后控制板收到暗读数并关灯，天亮后收到亮读数并开灯",
+          "控制板根据环境光小板读数判断天黑/天亮的阈值由控制板侧设定",
+          "环境光小板仅感知明暗，灯和控制板均在板外"
+        ]
+      },
+      "paths": [
+        "external"
+      ]
+    }
+  ],
+  "development_only": {
+    "analog_mismatches_found_on_review": [
+      {
+        "blocks": [
+          {
+            "name": "温度传感",
+            "kind": "analog",
+            "incoming": "书架旁环境热量",
+            "outgoing": "输出与室温对应的模拟信号"
+          },
+          {
+            "name": "信号引出排针",
+            "kind": "wiring",
+            "incoming": "传感器模拟信号及供电电源",
+            "outgoing": "引出信号与电源引脚连接外部控制板"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "验证小板能否在书架旁实时感知室温并输出模拟信号",
+          "确认排针正确引出传感器供电与信号，无板载存储或显示电路",
+          "核对控制板每秒读取一次模拟信号并记录为室温数据"
+        ]
+      },
+      {
+        "blocks": [
+          {
+            "name": "温度传感",
+            "kind": "analog",
+            "incoming": "书架旁环境空气",
+            "outgoing": "输出与当前室温对应的模拟信号，供外部控制板每秒读取"
+          },
+          {
+            "name": "电源引出",
+            "kind": "wiring",
+            "incoming": "外部控制板提供的供电电源",
+            "outgoing": "为温度传感模块供电"
+          }
+        ],
+        "questions": [],
+        "checks": [
+          "将小板置于已知温度环境中，外部控制板每秒读取一次，读数随环境变化且与参考温度计偏差不超过±1°C",
+          "确认小板仅输出温度信号，无显示器件、无存储器件、无主控芯片",
+          "确认供电引脚和信号引脚均通过排针引出，接线方向与外部控制板对接一致"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 508 128" width="508" height="128" role="img" aria-label="ALECE">
+  <title>ALECE</title>
+  <path fill="none" stroke="#FBF8ED" stroke-width="21" stroke-linecap="round" stroke-linejoin="round" d="M13 105 36.5 36C40.5 24.5 46 22 55 22S69.5 24.5 73.5 36L97 105"/>
+  <path fill="none" stroke="#FBF8ED" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" d="M26 73H39"/>
+  <circle fill="none" cx="54" cy="73" r="10.5" stroke="#FF762F" stroke-width="10"/>
+  <path fill="none" stroke="#FBF8ED" stroke-width="21" stroke-linecap="round" stroke-linejoin="round" d="M124 22V86Q124 105 143 105H186"/>
+  <path fill="none" stroke="#FBF8ED" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" d="M285 22H234Q217 22 217 39V88Q217 105 234 105H285 M217 63.5H273"/>
+  <path fill="none" stroke="#FBF8ED" stroke-width="21" stroke-linecap="round" stroke-linejoin="round" d="M393 22H361C333 22 318 36 318 63.5S333 105 361 105H393"/>
+  <path fill="none" stroke="#FBF8ED" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" d="M495 22H444Q427 22 427 39V88Q427 105 444 105H495 M427 63.5H483"/>
+</svg>

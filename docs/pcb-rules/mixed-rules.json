@@ -1,0 +1,98 @@
+{
+  "process": {
+    "source": "Synthetic process · not a fabrication order",
+    "material": "FPC",
+    "layers": 6,
+    "outer_oz": 0.5,
+    "thickness": 0.2,
+    "min_pth": 0.5,
+    "min_ring": 0.2,
+    "min_npth": 0.6,
+    "min_pth_gap": 0.3,
+    "min_track": 0.1,
+    "min_via_hole": 0.2,
+    "min_via_ring": 0.1,
+    "pth_delta": [
+      -0.05,
+      0.05
+    ],
+    "slot_delta": [
+      -0.04,
+      0.05
+    ],
+    "npth_delta": [
+      -0.1,
+      0.1
+    ]
+  },
+  "drawings": [
+    {
+      "source": "Synthetic drawing · revision 1",
+      "code": "EX-A",
+      "mpn": "MIXED",
+      "package": "CUSTOM",
+      "count": 5,
+      "pairs": [
+        {
+          "a": "A",
+          "b": "B",
+          "distance": [
+            2.53,
+            2.55
+          ]
+        }
+      ],
+      "pads": {
+        "A": {
+          "kind": "pth",
+          "pin_max": [
+            0.6,
+            0.6
+          ],
+          "hole": [
+            0.95,
+            1.05
+          ]
+        },
+        "B": {
+          "kind": "pth",
+          "hole": [
+            1.35,
+            1.45
+          ]
+        },
+        "C": {
+          "kind": "slot",
+          "slot": [
+            [
+              0.65,
+              0.75
+            ],
+            [
+              1.95,
+              2.05
+            ]
+          ]
+        },
+        "D": {
+          "kind": "npth",
+          "hole": [
+            2.3,
+            2.5
+          ]
+        },
+        "E": {
+          "kind": "smd",
+          "width": [
+            0.39,
+            0.41
+          ],
+          "height": [
+            0.65,
+            0.75
+          ]
+        }
+      }
+    }
+  ]
+}

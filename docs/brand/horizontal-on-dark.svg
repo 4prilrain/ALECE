@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="732" height="168" viewBox="0 0 732 168" role="img" aria-label="ALECE">
+  <title>ALECE</title>
+  <g transform="translate(4 8) scale(1.25)" id="symbol">
+    <path fill="none" stroke="#FF762F" stroke-width="21" stroke-linecap="round" stroke-linejoin="round" d="M13 105 55.5 25Q64 9 72.5 25L109.5 94Q115.4 105 103 105H69"/>
+    <path fill="none" stroke="#FBF8ED" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" d="M31 72H51"/>
+    <circle fill="none" cx="64" cy="72" r="10.5" stroke="#FBF8ED" stroke-width="9.5"/>
+  </g>
+  <g transform="translate(219 20)">
+    <g id="name" fill="#FBF8ED" fill-rule="evenodd">
+      <path id="letter-A" d="M4 114 40 25C43.5 16.5 47 14 54 14H60C67 14 70.5 16.5 74 25L110 114H88L79.5 92.5H34.5L26 114Z M41.5 74H72.5L57 34Z"/>
+      <path id="letter-L" d="M122 14H143V88Q143 95 150 95H199L191.5 114H146Q122 114 122 90Z"/>
+      <path id="letter-E1" transform="translate(211 0)" d="M81 14 74 32H26Q21 32 21 37V55H70L63.5 72H21V91Q21 96 26 96H81L74 114H21Q0 114 0 93V35Q0 14 21 14Z"/>
+      <path id="letter-C" d="M404 14 397 33H360C340 33 328 43.5 328 64S340 95 360 95H404L397 114H358C326 114 306 96 306 64S326 14 358 14Z"/>
+      <path id="letter-E2" transform="translate(423 0)" d="M81 14 74 32H26Q21 32 21 37V55H70L63.5 72H21V91Q21 96 26 96H81L74 114H21Q0 114 0 93V35Q0 14 21 14Z"/>
+    </g>
+  </g>
+</svg>
