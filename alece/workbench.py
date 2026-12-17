@@ -4,15 +4,17 @@ import json
 import os
 import re
 import secrets
-import shutil
 import subprocess
 import threading
 import time
 import webbrowser
 from base64 import b64encode
 from contextlib import contextmanager, nullcontext
+from contextvars import copy_context
 from datetime import datetime
+from functools import wraps
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from inspect import signature
 from pathlib import Path
 
 from . import (
@@ -29,6 +31,7 @@ from . import (
     io_route,
     io_sheet,
     io_trial,
+    local_tools,
     measurement,
     mechanical,
     modes,
@@ -46,7 +49,7 @@ from . import board_study as native_design
 from .eda.client import write
 from .intent import clean
 from .operating_point import explain
-from .settings import ConfigError, Settings
+from .settings import ConfigError, Settings, defaults
 from .station_intent import local
 from .workflow import fingerprint, read
 
@@ -59,6 +62,7 @@ FILES = {
     "desk.css": ("desk.css", "text/css; charset=utf-8"),
     "logo.svg": ("logo.svg", "image/svg+xml"),
     "wordmark.svg": ("wordmark.svg", "image/svg+xml"),
+    "wordmark-light.svg": ("wordmark-light.svg", "image/svg+xml"),
     "avatar.webp": ("avatar.webp", "image/webp"),
     "projects.js": ("projects.js", "text/javascript; charset=utf-8"),
     "guide.js": ("guide.js", "text/javascript; charset=utf-8"),
@@ -134,7 +138,67 @@ def delivery(card):
 
 
 def has_eda():
-    return bool(shutil.which("lceda-pro.exe") or shutil.which("lceda-pro"))
+    tools = local_tools.paths.get()
+    return bool(tools["eda"] if tools is not None else local_tools.locate("eda"))
+
+
+@contextmanager
+def installed(options):
+    token = local_tools.paths.set(local_tools.discover(options["tools"]))
+    try:
+        yield
+    finally:
+        local_tools.paths.reset(token)
+
+
+def design_action(fn):
+    """Snapshot one policy and tool installation across all nested design steps."""
+    params = signature(fn)
+
+    @wraps(fn)
+    def run(self, *args, **kwargs):
+        if modes.active.get() is not None:
+            return fn(self, *args, **kwargs)
+        try:
+            prefs = self.settings.public()
+        except ConfigError as exc:
+            raise Notice(str(exc)) from None
+        bound = params.bind(self, *args, **kwargs)
+        mode = bound.arguments.get("work_mode", prefs["mode"])
+        if not isinstance(mode, str) or mode not in prefs["options"]["modes"]:
+            raise Notice("请选择可用的工作模式。")
+        if self.follow_settings and mode != prefs["mode"]:
+            raise Notice("工作模式已变更，请刷新工作台后再试。")
+        policy = prefs["options"]["modes"][mode]
+        if "work_mode" in params.parameters:
+            bound.arguments["work_mode"] = policy["base"]
+        with installed(prefs["options"]):
+            token = modes.active.set(policy)
+            try:
+                return fn(*bound.args, **bound.kwargs)
+            finally:
+                modes.active.reset(token)
+
+    return run
+
+
+def describe(prefs):
+    # These are the actual per-stage instructions, not a second UI-only prompt.
+    prefs["instructions"] = {
+        base: {
+            "planner": modes.planner("", base).strip()
+            or architecture.STANDARD_INSTRUCTION,
+            "compiler": modes.compiler("", base).strip(),
+        }
+        for base in modes.CHOICES
+    }
+    with installed(prefs["options"]):
+        prefs["detected"] = local_tools.paths.get()
+        prefs["available"] = {
+            "eda": has_eda(),
+            "freecad": bool(mechanical.executable()),
+        }
+    return prefs
 
 
 @contextmanager
@@ -192,7 +256,10 @@ def board_view(observed, report):
 
 
 class Desk:
-    def __init__(self, runs, settings_root=None):
+    def __init__(self, runs, settings_root=None, *, follow_settings=False):
+        # Programmatic callers may select a preset per request; browser tabs must
+        # follow the persisted profile (including restrictions) across requests.
+        self.follow_settings = follow_settings
         self.settings = Settings(settings_root or runs.resolve() / ".settings")
         self.tasks = {}
         self.projects = runs.resolve() / "workbench"
@@ -261,12 +328,14 @@ class Desk:
                 "startup": None,
                 "profiles": [],
                 "warning": str(err),
+                "options": defaults(),
             }
+        describe(preferences)
         return {
             "settings": preferences,
-            "freecad": bool(mechanical.executable()),
+            "freecad": preferences["available"]["freecad"],
             "thicknesses": mechanical.THICKNESSES,
-            "eda": has_eda(),
+            "eda": preferences["available"]["eda"],
             "execution_pattern": architecture.EXECUTION,
             "providers": {
                 k: bool(os.getenv(v.env)) for k, v in providers.TARGETS.items()
@@ -277,9 +346,20 @@ class Desk:
             "active": active,
         }
 
-    def configure(self, mode, provider, remember, form=None, remove=None, discard=None):
+    def configure(
+        self,
+        mode,
+        provider,
+        remember,
+        form=None,
+        remove=None,
+        discard=None,
+        options=None,
+    ):
         try:
-            prefs = self.settings.update(mode, provider, remember, form, remove)
+            prefs = self.settings.update(
+                mode, provider, remember, form, remove, options
+            )
         except ConfigError as err:
             raise Notice(str(err)) from None
         except OSError:
@@ -287,7 +367,28 @@ class Desk:
         if isinstance(discard, str):
             with self.lock:
                 self.drafts.pop(discard, None)
-        return prefs
+        return describe(prefs)
+
+    def tool_path(self, kind, action, path=""):
+        if kind not in local_tools.KINDS or action not in ("browse", "search", "check"):
+            raise Notice("请选择本机工具。")
+        if action == "browse":
+            try:
+                path = local_tools.browse(kind)
+            except OSError:
+                raise Notice("无法打开文件选择器，请直接粘贴路径。") from None
+            if path is None:
+                return {"cancelled": True}
+        if action == "search":
+            return {"path": local_tools.locate(kind)}
+        found = local_tools.checked(kind, path)
+        if not found:
+            raise Notice(
+                "请选择嘉立创 EDA 安装目录中的 lceda-pro.exe。"
+                if kind == "eda"
+                else "请选择 FreeCAD 安装目录中的 FreeCAD.exe 或自带的 python.exe。"
+            )
+        return {"path": found}
 
     def _connection(self, provider, form=None):
         try:
@@ -329,9 +430,12 @@ class Desk:
                 ) from None
         return {"model": meta["returned"], "elapsed_ms": meta["elapsed_ms"]}
 
+    @design_action
     def board_step(self, name, expected_version, thickness, work_mode):
         if work_mode not in ("pro", "super") or not isinstance(expected_version, str):
             raise Notice("请在专业或超能模式中打开已核对的 PCB。")
+        if not modes.permitted("step"):
+            raise Notice("当前模式未启用 FreeCAD，可在设置的工作模式中开启。")
         board = self.result(name, expected_version)
         if (
             board.get("state") != "review"
@@ -340,7 +444,7 @@ class Desk:
         ):
             raise Notice("请先打开已核对的 PCB 版本。")
         if not mechanical.executable():
-            raise Notice("未配置 FreeCAD 的 Python，请在工作台设置中查看接入说明。")
+            raise Notice("请在「设置 → 本机工具」中搜索或选择 FreeCAD。")
         try:
             return mechanical.export_step(board, thickness)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
@@ -398,6 +502,7 @@ class Desk:
                 with self.lock:
                     self.tasks.pop(task, None)
 
+    @design_action
     def preview(
         self,
         text,
@@ -412,8 +517,8 @@ class Desk:
         task=None,
         auto_draw=False,
     ):
-        if work_mode not in modes.CHOICES:
-            raise Notice("请选择可用的工作模式。")
+        if auto_draw and not modes.permitted("auto"):
+            raise Notice("当前模式未启用自动绘制。")
         if (
             type(auto_draw) is not bool
             or auto_draw
@@ -819,6 +924,7 @@ class Desk:
             self.concepts[key] = card
         return key
 
+    @design_action
     def check_io(self, source, peer=None):
         """First click queries the library. Later comparisons only replay that evidence."""
         if not isinstance(source, str):
@@ -839,6 +945,8 @@ class Desk:
         prior = card.pop("io_record", None)
         try:
             if prior is None:
+                if not modes.permitted("parts"):
+                    raise Notice("当前模式未启用器件库查询，可在设置的工作模式中开启。")
                 if peer is not None or not has_eda():
                     raise Notice("请先连接嘉立创 EDA，核对器件库。")
                 with writer(self.projects):
@@ -860,9 +968,12 @@ class Desk:
             "save_key": self._remember({**card, "io_record": record}),
         }
 
+    @design_action
     def find_parts(
         self, source, query="", focus=0, provider=None, path=None, for_design=False
     ):
+        if not modes.permitted("parts"):
+            raise Notice("当前模式未启用器件库查询，可在设置的工作模式中开启。")
         if type(for_design) is not bool or (
             for_design and (query or focus or path is not None)
         ):
@@ -1068,6 +1179,7 @@ class Desk:
             update["bus_link"] = io_trial.bus_link(result)
         return update
 
+    @design_action
     def prepare_study(self, source, provider=None):
         """One new editable project. Reconstruct all inputs from verified local evidence."""
         if not isinstance(source, str) or not has_eda():
@@ -1143,6 +1255,7 @@ class Desk:
             ),
         }
 
+    @design_action
     def prepare_interface(self, source):
         """Prepare a manually approved standalone stage; never approve the system."""
         if not isinstance(source, str) or not has_eda():
@@ -1220,6 +1333,7 @@ class Desk:
             "save_key": self._remember(raw),
         }
 
+    @design_action
     def prepare_sheet(self, source, assignments=None):
         """No EDA action until a separate, expiring approval is consumed by start()."""
         if not isinstance(source, str) or not has_eda():
@@ -1271,6 +1385,7 @@ class Desk:
             self.drafts[ticket] = (proposal, None, time.monotonic())
         return {**active_sheet.summary(design), "ticket": ticket}
 
+    @design_action
     def prepare_pads(self, source):
         if (
             not isinstance(source, str)
@@ -1361,6 +1476,7 @@ class Desk:
         except (OSError, KeyError, TypeError, IndexError, AttributeError):
             raise Notice("无法核对，请检查预排和控制板资料。") from None
 
+    @design_action
     def prepare_layout(self, source, review_id):
         if (
             not isinstance(source, str)
@@ -1466,6 +1582,7 @@ class Desk:
         layout, card = self._layout_plan(base, record)
         return base, card, io_route.proposal(parent, base, layout)
 
+    @design_action
     def prepare_route(self, source):
         if (
             not isinstance(source, str)
@@ -1548,6 +1665,7 @@ class Desk:
             raise Notice("布线依据变化。")
         return base, card, plan, io_route.restore(path, base, plan)
 
+    @design_action
     def prepare_fab(self, source):
         path = self.resolve(source)
         if not source.startswith("route-") or not has_eda():
@@ -1866,7 +1984,16 @@ class Desk:
             self.drafts[replacement] = self.drafts.pop(ticket)
         return {"ticket": replacement}
 
+    @design_action
     def start(self, ticket, automatic=False):
+        if not modes.permitted("draw"):
+            raise Notice("当前模式未启用工程绘制，可在设置的工作模式中开启。")
+        if (
+            automatic
+            and (self.follow_settings or modes.active.get()["base"] == "super")
+            and not modes.permitted("auto")
+        ):
+            raise Notice("当前模式未启用自动绘制。")
         if type(automatic) is not bool or (
             automatic and not (isinstance(ticket, str) and ticket.startswith("auto."))
         ):
@@ -1875,9 +2002,7 @@ class Desk:
             if self.job and self.job["state"] == "building":
                 raise Notice("已有工程正在绘制，请等待检查完成。")
             if not has_eda():
-                raise Notice(
-                    "未找到嘉立创 EDA 专业版。安装并配置 CLI 后重新打开工作台。"
-                )
+                raise Notice("请在「设置 → 本机工具」中搜索或选择嘉立创 EDA 专业版。")
             record = self.drafts.pop(ticket, None) if isinstance(ticket, str) else None
             if not record or time.monotonic() - record[2] > (30 if automatic else 1800):
                 raise Notice("这次确认已使用或过期，请在工程列表中检查，或重新预览。")
@@ -1895,7 +2020,9 @@ class Desk:
             }
             result = self.job
             threading.Thread(
-                target=self._generate, args=(name, *record[:2]), daemon=False
+                target=copy_context().run,
+                args=(self._generate, name, *record[:2]),
+                daemon=False,
             ).start()
             return result
 
@@ -2177,6 +2304,7 @@ ROUTES = {
     for op in (
         "ping",
         "configure",
+        "tool_path",
         "probe",
         "pilot",
         "board_step",
@@ -2258,7 +2386,9 @@ class Handler(BaseHTTPRequestHandler):
             if (
                 not 0
                 < size
-                <= (18_000_000 if self.path == "/api/inspect_pcb" else 8192)
+                <= {"/api/inspect_pcb": 18_000_000, "/api/configure": 65536}.get(
+                    self.path, 8192
+                )
             ):
                 raise Notice("请缩短输入后再试。")
             params = json.loads(self.rfile.read(size))
@@ -2282,7 +2412,7 @@ class Handler(BaseHTTPRequestHandler):
 class LocalApp(ThreadingHTTPServer):
     def __init__(self, runs, settings_root=None):
         super().__init__(("127.0.0.1", 0), Handler)
-        self.desk = Desk(runs, settings_root)
+        self.desk = Desk(runs, settings_root, follow_settings=True)
         self.host = f"127.0.0.1:{self.server_port}"
         self.key = secrets.token_urlsafe(32)
         self.timeout = 2

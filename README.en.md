@@ -23,22 +23,24 @@
 
 ## Quick start
 
-**[Download for Windows x64](https://github.com/4prilrain/ALECE/releases/download/dev17.4.3/ALECE-dev17.4.3-windows-x64.zip)** · [First public preview · dev17.4.3 and checksums](https://github.com/4prilrain/ALECE/releases/tag/dev17.4.3) · [ESP32 project](https://github.com/4prilrain/ALECE/releases/download/dev17.4.3/ALECE-dev17.4.3-ESP32.zip)
+**[Download for Windows x64](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-dev17.5-windows-x64.zip)** · [17.5 release notes and checksums](https://github.com/4prilrain/ALECE/releases/tag/dev17.5) · [ESP32 project](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-ESP32.zip)
 
-Extract the entire ZIP to a new writable folder and run `ALECE.exe`. No Python installation is required. You can open six included examples or [check a board](#try-it-offline) without an API key. The workbench is in Chinese.
+Extract the entire ZIP to a new writable folder and run `ALECE.exe`. No Python installation is required. You can open six included examples or [check a board](#try-it-offline) without an API key. For English navigation, go to **设置 → 常规设置 → 工作台语言**, choose **English**, then select **应用设置**. Project text, prompts and some tool messages stay in their original language.
 
 To create a new board, prepare a model endpoint and install and sign into LCEDA Pro. Try **给我一块 ESP32 最小系统板。** (Design an ESP32 minimum system board.)
 
-1. **Connect a model.** Open Settings in the upper right, choose **添加模型** (Add model), and enter the base URL, model ID and API key. Test the connection, then select **应用设置** (Apply).
+1. **Connect a model.** Open **Settings → Models → Add model** and enter the base URL, model ID and API key. Test the connection, then select **Save and use**. To switch later, use the **Current model** dropdown and select **Apply**.
 2. **Describe the board.** In **常规模式** (Standard), enter a request in Chinese and select **开始设计** (Start design). Review the power supply, external devices and intended behavior. Correct any assumptions before proceeding.
-3. **Generate the project.** Install LCEDA Pro, sign in and make sure `lceda-pro.exe` is on your `PATH`. Approve the plan with **生成电路板** (Generate board). Inspect the PCB, each schematic sheet and any unresolved issues.
+3. **Generate the project.** Check **Settings → Local tools** for LCEDA Pro. If needed, browse to `lceda-pro.exe` and select **Apply**. Approve the plan with **生成电路板** (Generate board). Inspect the PCB, each schematic sheet and any unresolved issues.
 4. **Keep editing.** Choose **打开工程目录** (Open project folder). Copy the entire `project` directory and open the `.eprj3` in that copy. The index alone does not contain the drawings.
+
+To reuse design preferences, open **Settings → Work modes → Custom mode**. For example, name a mode “Hand soldering” and add “Prefer hand-solderable parts and explain why.” Apply the settings, then select that mode in the chat composer.
 
 <details>
 <summary><strong>Models, costs and privacy</strong></summary>
 
 - **Remote providers:** Use a Chat Completions or Responses compatible endpoint. Requests include your description, clarifications and relevant design data such as candidate connections and board dimensions, not the entire project. Connection tests and design requests may incur charges.
-- **Local inference:** Start a llama.cpp server, select **本机 llama.cpp**, and enter the loopback URL (e.g. `http://127.0.0.1:8080/v1`) and model ID. Leave the key blank if the server does not require authentication. The package includes neither model weights nor a server.
+- **Local inference:** Start a llama.cpp server, select **llama.cpp · No thinking**, and enter the loopback URL (e.g. `http://127.0.0.1:8080/v1`) and model ID. Leave the key blank if the server does not require authentication. The package includes neither model weights nor a server.
 - **Credentials:** The workbench encrypts saved keys for the current Windows user. Keep keys out of prompts, project files and issue reports.
 
 </details>

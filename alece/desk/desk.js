@@ -74,7 +74,7 @@ async function call(op, params = {}) {
 }
 function dialog(title, body, cls = "") {
   modal.className = cls;
-  modal.innerHTML = `<div class="sectionHead"><h2 id="dialogTitle">${title}</h2><button class="plain" aria-label="关闭" data-act="close">${ic("close")}</button></div>${body}`;
+  modal.innerHTML = `<div class="sectionHead"><h2 id="dialogTitle">${title}</h2><button class="plain" aria-label="${tr("关闭", "Close")}" data-act="close">${ic("close")}</button></div>${body}`;
   modal.showModal();
 }
 let env,
@@ -101,7 +101,15 @@ const versions = {
   "keys-demo": ["按键输入板", "复制 · 粘贴 · 撤销"],
   "bus-demo": ["I²C 扩展板", "显示屏 · 光照"],
 };
-const versionName = (id) => versions[id]?.[0] || identify(id);
+const sampleLabels = (id) => tr(versions[id], {
+  sample1: ["Desk thermometer", "V1 · Temperature & humidity"],
+  sample2: ["Ambient light", "V2 · Light & serial port"],
+  "circuit-demo": ["Dual channel", "Independent inputs"],
+  "chain-demo": ["Passive signal chain", "Divider → low-pass"],
+  "keys-demo": ["Keypad", "Copy · Paste · Undo"],
+  "bus-demo": ["I²C expansion", "Display · Light"],
+}[id]);
+const versionName = (id) => sampleLabels(id)?.[0] || identify(id);
 const current = () => viewed?.state === "review";
 const sample = () => env.samples.includes(base);
 function renderFrame() {
@@ -109,33 +117,33 @@ function renderFrame() {
     p = viewed?.proposal,
     eda = env.eda;
   $("#crumb").innerHTML =
-    `${ic("folder")}<b>${esc(projectNames[viewed?.kind || (draft?.fabrication ? "fab" : draft?.placement?.routed ? "route" : draft?.placement ? "layout" : draft?.pad_review ? "pads" : draft?.active_sheet ? "sheet" : draft?.kind) || (base ? "station" : "idea")] || "本地工程")}</b><span class="slash">/</span><span>${base || draft?.id ? esc(versionName(base || draft.id)) : "新建工程"}</span>${sample() ? "<small>示例</small>" : ""}`;
+    `${ic("folder")}<b>${!base && !draft ? tr("设计草案", "Design draft") : esc(projectNames[viewed?.kind || (draft?.fabrication ? "fab" : draft?.placement?.routed ? "route" : draft?.placement ? "layout" : draft?.pad_review ? "pads" : draft?.active_sheet ? "sheet" : draft?.kind) || (base ? "station" : "idea")] || "本地工程")}</b><span class="slash">/</span><span>${base || draft?.id ? esc(versionName(base || draft.id)) : tr("新建工程", "New project")}</span>${sample() ? `<small>${tr("示例", "Example")}</small>` : ""}`;
   $("#directory").hidden = !base;
   $("#directory").disabled = building;
-  $("#projects").innerHTML = `${env.samples.length ? "<h2>示例工程</h2>" : ""}
- ${env.samples.map((id) => btn("open", `${id.startsWith("sample") ? device(id === "sample2") : ic(id === "bus-demo" ? "cable" : id === "chain-demo" ? "trace" : "board")}<span>${versionName(id)}<small>${versions[id][1]}</small></span>`, "example" + (id === (base || draft?.id) ? " chosen" : ""), id)).join("")}
- <h2>本地版本<span>${env.items.length}</span></h2>
- ${env.items.map((it) => btn("open", `${ic(it.revision ? "branch" : "board")}<span>${esc(it.label)}<small>${esc(projectNames[it.kind] || "本地工程")} · ${identify(it.id).slice(5)}</small></span>`, "history" + (it.id === (base || draft?.id) ? " chosen" : ""), it.id)).join("") || '<p class="empty-list">新版本将保存在本机。</p>'}`;
+  $("#projects").innerHTML = `${env.samples.length ? `<h2>${tr("示例工程", "Examples")}</h2>` : ""}
+ ${env.samples.map((id) => btn("open", `${id.startsWith("sample") ? device(id === "sample2") : ic(id === "bus-demo" ? "cable" : id === "chain-demo" ? "trace" : "board")}<span>${versionName(id)}<small>${sampleLabels(id)[1]}</small></span>`, "example" + (id === (base || draft?.id) ? " chosen" : ""), id)).join("")}
+ <h2>${tr("本地版本", "Local versions")}<span>${env.items.length}</span></h2>
+ ${env.items.map((it) => btn("open", `${ic(it.revision ? "branch" : "board")}<span>${esc(it.label)}<small>${esc(projectNames[it.kind] || "本地工程")} · ${identify(it.id).slice(5)}</small></span>`, "history" + (it.id === (base || draft?.id) ? " chosen" : ""), it.id)).join("") || `<p class="empty-list">${tr("新版本将保存在本机。", "New versions are saved locally.")}</p>`}`;
   $("#spec").innerHTML = ready
-    ? `<h2>${ic("stack")} 电路板参数</h2><dl>${[
-        ["尺寸", p.board_mm.join(" × ") + " mm"],
-        ["层数", p.layers + " 层"],
-        ["元件", p.parts + " 件"],
-        ["网络", viewed.board.checks.nets + " 个"],
+    ? `<h2>${ic("stack")} ${tr("电路板参数", "Board details")}</h2><dl>${[
+        [tr("尺寸", "Size"), p.board_mm.join(" × ") + " mm"],
+        [tr("层数", "Layers"), p.layers + tr(" 层", "")],
+        [tr("元件", "Parts"), p.parts + tr(" 件", "")],
+        [tr("网络", "Nets"), viewed.board.checks.nets + tr(" 个", "")],
       ]
         .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`)
         .join("")}</dl>`
     : "";
   $("#statusbar").innerHTML =
-    `<span>${ic("desk")}本机运行</span><button data-act="settings" class="${eda ? "" : "warn"}"><i></i>${eda ? "已找到嘉立创 EDA" : "未找到 EDA · 查看设置"}</button>
- <div class="spacer"></div>${ready ? `<button class="review-status" data-act="tab" data-value="checks">${ic("inspect")}${viewed.kind === "interface" ? "仅子板已核对" : "设计已核对"}</button>` : ""}<span class="warn">${ic("note")}${draft?.study ? "工程初版 · 待评审" : ready ? "实物待验证" : "本地设计"}</span><span class="version">DEV 17.4.3 ${ic("ground")}</span>`;
+    `<span>${ic("desk")}${tr("本机运行","Local")}</span><button data-act="settings" data-value="tools" class="${eda ? "" : "warn"}"><i></i>${eda ? tr("已找到嘉立创 EDA","LCEDA found") : tr("未找到 EDA · 查看设置","Connect LCEDA")}</button>
+ <div class="spacer"></div>${ready ? `<button class="review-status" data-act="tab" data-value="checks">${ic("inspect")}${viewed.kind === "interface" ? tr("仅子板已核对", "Sub-board checked") : tr("设计已核对", "Design checked")}</button>` : ""}<span class="warn">${ic("note")}${draft?.study ? tr("工程初版 · 待评审", "Draft · Review pending") : ready ? tr("实物待验证","Prototype pending") : tr("本地设计", "Local design")}</span><span class="version">DEV 17.5 ${ic("ground")}</span>`;
   modeToggle();
   const channel = $(".agent-head span");
-  channel.textContent = selected ? names[selected] : "设计助手 · 未选模型";
+  channel.textContent = selected ? names[selected] : tr("设计助手 · 未选模型", "Assistant · No model");
   channel.title = selected
-    ? `当前模型：${names[selected]}。可在工作台设置中切换。`
-    : "请在工作台设置中选择或添加模型。";
-  document.title = `${base ? versionName(base) : "新建工程"} · ALECE`;
+    ? tr(`当前模型：${names[selected]}。可在工作台设置中切换。`, `Current model: ${names[selected]}. Switch in Settings.`)
+    : tr("请在工作台设置中选择或添加模型。", "Choose a model in Settings.");
+  document.title = `${base ? versionName(base) : tr("新建工程", "New project")} · ALECE`;
 }
 function lock(on) {
   busy = on;
@@ -171,11 +179,11 @@ function tabs() {
     (current()
       ? Object.entries(views)
           .map(([k, [i, title]]) =>
-            btn("tab", ic(i) + title, k === active ? "active" : "", k),
+            btn("tab", ic(i) + tr(title, {map:"PCB layout", schematic:"Schematic",bom:"BOM",checks:"Checks"}[k]), k === active ? "active" : "", k),
           )
           .join("")
-      : `<span class="active">${ic("pen")}${base ? "工程状态" : draft?.study ? "嘉立创工程" : draft?.fabrication ? "制造预检" : draft?.placement?.routed ? "PCB 布线" : draft?.placement ? "PCB 布局" : draft?.pad_review ? "焊盘核对" : draft?.active_sheet ? "原理图" : "设计草案"}</span>`) +
-    `<div class="spacer"></div>${iconBtn("expand", "切换专注视图", "expand")}`;
+      : `<span class="active">${ic("pen")}${base ? "工程状态" : draft?.study ? "嘉立创工程" : draft?.fabrication ? "制造预检" : draft?.placement?.routed ? "PCB 布线" : draft?.placement ? "PCB 布局" : draft?.pad_review ? "焊盘核对" : draft?.active_sheet ? "原理图" : tr("设计草案", "Design draft")}</span>`) +
+    `<div class="spacer"></div>${iconBtn("expand", tr("切换专注视图", "Toggle focus view"), "expand")}`;
   for (const b of $all("#tabs [data-act=tab]"))
     b.setAttribute("aria-pressed", b.dataset.value === active);
 }
@@ -203,9 +211,9 @@ function showCanvas() {
   if (tab === "checks") return checks(el);
   const map = tab === "map",
     pcb = tab !== "schematic";
-  el.innerHTML = `<div class="plot-head">${pcb ? `<div class="switch">${btn("tab", "元件示意", map ? "active" : "", "map")}${btn("tab", "EDA 原图", !map ? "active" : "", "layout")}</div>` : "<span>嘉立创 EDA · 原理图原图</span>"}<div class="spacer"></div><span class="readonly" id="map-state">${ic("trace")} 当前版本 · 只读</span></div>
+  el.innerHTML = `<div class="plot-head">${pcb ? `<div class="switch">${btn("tab", tr("元件示意", "Parts"), map ? "active" : "", "map")}${btn("tab", tr("EDA 原图", "EDA view"), !map ? "active" : "", "layout")}</div>` : `<span>${tr("嘉立创 EDA · 原理图原图", "LCEDA · Schematic")}</span>`}<div class="spacer"></div><span class="readonly" id="map-state">${ic("trace")} ${tr("当前版本 · 只读", "Read only")}</span></div>
  <div id="port" tabindex="0" aria-label="图纸。滚轮缩放，放大后拖动。键盘可用加减号、方向键和数字 0。">${map ? boardMap(viewed) : `<img id="drawing" draggable="false" alt="${pcb ? "电路板" : "原理图"}原图"/>`}</div>
- <div class="plot-foot"><span class="hint">${map ? "点选元件查看物料" : "放大后可拖动图纸"}</span><div class="spacer"></div><div class="scale-tools">${iconBtn("zoom", "缩小", "minus", 0.8)}<button data-act="zoom" data-value="0" id="zoom-label" title="按窗口适配为 100%"></button>${iconBtn("zoom", "放大", "plus", 1.25)}${iconBtn("zoom", "适应窗口", "fit", 0)}</div></div>
+ <div class="plot-foot"><span class="hint">${map ? tr("点选元件查看物料", "Select a part for details") : tr("放大后可拖动图纸", "Zoom in to pan")}</span><div class="spacer"></div><div class="scale-tools">${iconBtn("zoom", "缩小", "minus", 0.8)}<button data-act="zoom" data-value="0" id="zoom-label" title="按窗口适配为 100%"></button>${iconBtn("zoom", "放大", "plus", 1.25)}${iconBtn("zoom", "适应窗口", "fit", 0)}</div></div>
  <div id="part-info" hidden></div>`;
   if (!map) $("#drawing").src = viewed[tab];
   zoom = viewport($("#port"), pickPart);
@@ -281,7 +289,7 @@ function presets() {
   if (!base)
     return draft
       ? ""
-      : btn("fill", ic("pen") + "给我一个开头", "", "我想在……的时候，让它……");
+      : btn("fill", ic("pen") + tr("给我一个开头", "Give me a starter"), "", tr("我想在……的时候，让它……", "When …, I want it to …"));
   const options = [
     [
       viewed.proposal.features.light ? "去掉光照" : "加光照",
@@ -310,13 +318,14 @@ function intro() {
         "说出你想做的东西。我会把信号路径拆成几步，解释每个术语，再给出能核对的计算或实验。",
       standard: "你说想要的效果，我来整理做法和取舍。没想好的地方可以先留空。",
       pro: "请提供系统边界与电气约束。我会区分已知规格、待验证参数和验收条件。详细分析可能消耗更多 Token。",
-      super:
-        "一句话生成硬件！我会自行处理可逆的工程取舍，最多请求模型 5 次。确认关键条件后，支持的设计可自动生成独立副本，不会下单。",
+      super: allowed("auto")
+        ? "一句话生成硬件！我会自行处理可逆的工程取舍，最多请求模型 5 次。确认关键条件后，支持的设计可自动生成独立副本，不会下单。"
+        : "我会自行规划和复核方案，需要绘制时再请你确认。",
     }[workMode];
     return (
       agentLabel() +
-      `<p>${text}</p>` +
-      (!selected ? "<small>发送前，请先在设置中选择或添加模型。</small>" : "")
+      `<p>${allowed("draw") ? tr(text, policyDetail(policy())) : policyDetail(policy())}</p>` +
+      (!selected ? `<small>${tr("发送前，请先在设置中选择或添加模型。", "Choose or add a model in Settings before sending.")}</small>` : "")
     );
   }
   if (moduleType(viewed)) return moduleIntro(viewed);
@@ -407,6 +416,7 @@ function renderChat() {
       pro: "输入功能、接口、电气或尺寸约束…",
       super: "一句话描述目标和必须满足的条件…",
     }[workMode];
+  if (!base && !draft && document.documentElement.lang === "en") words.placeholder = "Describe what you'd like your board to do…";
   syncPermit();
   const saved = $(".impact[data-mode=saved]");
   if (saved) saved.hidden = !!draft;
@@ -424,7 +434,7 @@ function plan() {
  <div id="summary">${draft.impact ? impactSummary(draft.impact, false) : `<p>${p.board_mm.join(" × ")} mm · ${p.layers} 层 · ${p.parts} 件主板元件</p>`}
  <p>外接：${p.modules.map(esc).join("、")}<br/>另备：${p.extras.map(esc).join("、")}</p></div>
  <p class="caution">USB-C 只供电。未查价，不含固件，暂不能下单。</p>
- ${env.eda ? "" : btn("settings", "未找到 EDA · 查看设置", "link")}
+ ${env.eda ? "" : btn("settings", "未找到 EDA · 查看设置", "link", "tools")}
  <div class="actions"><button class="primary" id="start"></button>${btn("edit", "修改需求")}</div></section>`;
   for (const e of $all(".options input")) e.onchange = updateOptions;
   updateOptions();
@@ -605,7 +615,7 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
   $("#log").scrollTop = $("#log").scrollHeight;
   try {
     const result = await call("preview", {
-      work_mode: workMode,
+      work_mode: modeId,
       ...(run ? { task: run.task, auto_draw: run.auto_draw } : {}),
       expected_version: current() ? viewed.version : null,
       text,
@@ -762,6 +772,7 @@ async function watch(job) {
       job = await call("progress", { name: job.id });
     }
     env = await call("home");
+    syncPreferences();
   } catch (e) {
     job = { ...job, state: "interrupted", message: e.message };
   }
@@ -864,6 +875,7 @@ async function refresh(first = false) {
   try {
     env = await call("home");
     if (first) loadPreferences(env.settings);
+    else syncPreferences();
     if (env.active) {
       turns = [
         {
@@ -941,6 +953,8 @@ function action(a, v) {
   if (a === "unpick") return pickPart(null);
   if (a === "stopPilot") return stopPilot();
   if (busy || !env) return;
+  if (!allowed("parts") && ["designWords", "designOutline", "lookupParts", "checkIO", "partDialog", "measureDialog"].includes(a)) return permissionSettings("parts");
+  if (!allowed("draw") && ["start", "prepareStudy", "modelStudy", "prepareLayout", "prepareRoute", "prepareFab", "prepareInterface", "prepareSheet", "preparePads"].includes(a)) return permissionSettings("draw");
   switch (a) {
     case "origin":
       if (viewed?.origin)
@@ -960,7 +974,7 @@ function action(a, v) {
     case "tools":
       return tools();
     case "settings":
-      return settings();
+      return settings(false, v || "models");
     case "compose":
       return focusInput();
     case "recheck":
@@ -1153,7 +1167,8 @@ words.oninput = () => {
   if (!draft?.architecture && !awaitingDetail()) dismiss();
 };
 words.onkeydown = (e) => {
-  if (e.key === "Enter" && !e.isComposing && !e.shiftKey) {
+  const ctrl = env?.settings.options.general.send === "ctrl";
+  if (e.key === "Enter" && !e.isComposing && !e.shiftKey && !e.altKey && !e.metaKey && e.ctrlKey === ctrl) {
     e.preventDefault();
     if (!busy) $("[data-act=preview]").click();
   }

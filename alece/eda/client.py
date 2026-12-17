@@ -8,6 +8,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .. import local_tools
+
 
 def write(path: Path, obj):
     with path.open("x", encoding="utf-8") as f:
@@ -29,7 +31,12 @@ def event(root, kind, **data):
 class LCEDA:
     def __init__(self, root, index):
         self.root, self.index = root, index
-        self.exe = shutil.which("lceda-pro.exe") or shutil.which("lceda-pro")
+        tools = local_tools.paths.get()
+        self.exe = (
+            tools["eda"]
+            if tools is not None
+            else shutil.which("lceda-pro.exe") or shutil.which("lceda-pro")
+        )
         if not self.exe:
             raise RuntimeError("未找到嘉立创 EDA 专业版 CLI，请检查 PATH。")
         self.sid = None

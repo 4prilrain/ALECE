@@ -1,8 +1,30 @@
 """Interaction policies, kept out of signed design records and EDA inputs."""
 
+from contextvars import ContextVar
+
 DEFAULT = "standard"
 CHOICES = ("teach", DEFAULT, "pro", "super")
 MAX_CALLS = 5
+active = ContextVar("active_design_policy", default=None)
+
+
+def preset(base):
+    return {
+        "base": base,
+        "name": "",
+        "prompt": "",
+        "permissions": {
+            "parts": True,
+            "draw": True,
+            "step": base in ("pro", "super"),
+            "auto": base == "super",
+        },
+    }
+
+
+def permitted(key):
+    policy = active.get()
+    return policy is None or policy["permissions"][key]
 
 
 def planner(prompt, mode):

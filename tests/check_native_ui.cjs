@@ -13,7 +13,15 @@ const assert=require('node:assert/strict'),path=require('node:path');
     await page.goto(env.DESK_PAGE);await page.waitForSelector('.start-sheet');
     if(env.CAD){
       const [first,...more]=env.TEST_INPUT.split('；补充：');
-      await enter(first);await page.check('input[value=deepseek]');await click('apply');
+      await enter(first);await page.selectOption("#models", "deepseek");
+      await page.click('[data-page=tools]');
+      const exe = await page.inputValue('#path-eda');
+      assert.match(exe, /lceda-pro\.exe$/i);
+      await page.fill('#path-eda','');
+      await page.fill('#path-eda',exe);
+      await page.click('[data-tool=eda][data-method=check]');
+      await page.waitForSelector('#state-eda.ready:has-text("手动")');
+      await click('apply');
       await page.waitForSelector('#modal[open]',{state:'hidden'});await page.press('#words','Enter');
       await page.waitForSelector('[data-act=prepareStudy]');console.log('First turn ready');
       for(const [i,detail] of more.entries()){

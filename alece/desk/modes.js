@@ -121,10 +121,10 @@ function modeSheet(d) {
     );
   }
   if (!list.length) return "";
-  return `<section class="mode-sheet"><strong>${ic(styles[workMode].icon)}${workMode === "pro" ? "工程参数" : "执行记录"}</strong>${list.map((x) => `<p>${esc(x)}</p>`).join("")}${c ? btn("boardStep", ic("cube") + "导出板框 STEP", "link") : ""}</section>`;
+  return `<section class="mode-sheet"><strong>${ic(styles[workMode].icon)}${workMode === "pro" ? "工程参数" : "执行记录"}</strong>${list.map((x) => `<p>${esc(x)}</p>`).join("")}${c && allowed("step") ? btn("boardStep", ic("cube") + "导出板框 STEP", "link") : ""}</section>`;
 }
 function boardStep() {
-  if (!current() || !["pro", "super"].includes(workMode)) return;
+  if (!current() || !allowed("step")) return;
   const p = viewed.proposal;
   dialog(
     "FreeCAD · 板框 STEP",
@@ -132,7 +132,7 @@ function boardStep() {
   <p class="sub">按已核对的板框尺寸和安装孔生成机械占位体。厚度是你指定的假设，不包含元件、铜、焊盘孔或插拔空间。</p>
   <label>假设板厚 <select id="stepThickness">${env.thicknesses.map((t) => `<option value="${t}" ${t === 1.6 ? "selected" : ""}>${t} mm</option>`).join("")}</select></label>
   <div id="stepResult" role="status"></div>
-  ${env.freecad ? `<div class="actions">${btn("exportStep", "运行 FreeCAD 并回读", "primary")}<small>本机运行 · 不修改电路板</small></div>` : "<p class='caution'>未找到 FreeCAD，请在工作台设置的「接入与验证」中查看配置说明。</p>"}`,
+  ${env.freecad ? `<div class="actions">${btn("exportStep", "运行 FreeCAD 并回读", "primary")}<small>本机运行 · 不修改电路板</small></div>` : "<p class='caution'>未找到 FreeCAD，请在设置的「本机工具」中选择程序。</p>"}`,
   );
 }
 async function exportStep() {
@@ -143,7 +143,7 @@ async function exportStep() {
   out.textContent = "正在生成并重新读取 STEP 实体…";
   try {
     const data = await call("board_step", {
-      work_mode: workMode,
+      work_mode: modeId,
       name: base,
       expected_version: viewed.version,
       thickness: Number(t.value),
@@ -167,7 +167,7 @@ async function exportStep() {
 }
 function syncPermit() {
   const hidden =
-    workMode !== "super" ||
+    !allowed("auto") ||
     !selected ||
     !!base ||
     !!draft ||
@@ -183,8 +183,9 @@ function syncPermit() {
       ? "发送并授权自动生成新副本（Enter）"
       : "发送并预览方案（Enter）";
   const send = $(".send");
-  send.title = message;
-  send.setAttribute("aria-label", message);
+  const shortcut = env.settings.options.general.send === "ctrl" ? "Ctrl + Enter" : "Enter";
+  send.title = tr(message.replace("Enter", shortcut), `${selected ? "Send" : "Choose a model"} (${shortcut})`);
+  send.setAttribute("aria-label", send.title);
 }
 let pilotRun = null;
 function beginPilot(eligible) {

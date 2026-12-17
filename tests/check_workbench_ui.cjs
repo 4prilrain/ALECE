@@ -1,6 +1,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const fs = require("node:fs");
 (async () => {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -36,9 +37,31 @@ const path = require("node:path");
         () => document.documentElement.scrollWidth - innerWidth,
       );
       if (overflow) failures.push([name, w, "overflow", overflow]);
+      const fits = await p.locator(".topbar").evaluate((bar) => {
+        const logo = bar.querySelector(".brand").getBoundingClientRect();
+        return (
+          logo.width >= 90 &&
+          logo.height <= bar.clientHeight &&
+          bar.scrollWidth <= bar.clientWidth
+        );
+      });
+      assert.ok(fits, `Header must fit at ${w}px`);
     };
     await p.goto(process.env.DESK_PAGE);
     await p.waitForSelector(".start-sheet");
+    const checkBrand = async (selector, file) => {
+      const actual = await p.locator(selector).evaluate(async (img) => {
+        await img.decode();
+        return (await fetch(img.src)).text();
+      });
+      const artwork = path.join(__dirname, "../docs/brand", file);
+      assert.equal(
+        actual.replaceAll("\r\n", "\n"),
+        fs.readFileSync(artwork, "utf8").replaceAll("\r\n", "\n"),
+        "Use the standalone symbol followed by all five letters of ALECE",
+      );
+    };
+    await checkBrand(".topbar .brand", "horizontal-on-dark.svg");
     assert.equal(await p.locator(".part").count(), 0);
     const ask = async (t) => {
       await p.locator("#words").fill(t);
@@ -55,9 +78,10 @@ const path = require("node:path");
     await shot("first-use");
     await ask("先低通再分压");
     await p.waitForSelector(".model-empty");
+    await checkBrand(".pref-brand", "horizontal.svg");
     await shot("add-first");
     assert.equal(
-      await p.locator("#models input, #modelList [data-act=probe]").count(),
+      await p.locator("#models, #modelList [data-act=probe]").count(),
       0,
     );
     assert.ok(await p.isDisabled("#remember"));
@@ -97,7 +121,10 @@ const path = require("node:path");
     await click("open", "sample1");
     await p.waitForSelector(".part");
     await show("desk141", 1366, 768);
+    await shot("board");
+    await show("desk141", 320, 720);
     await show("desk141", 390, 844);
+    await shot("board-narrow");
     await show("desk141", 1024, 768);
     await show("desk141", 1536, 864);
     await show("desk141", 760, 720);
@@ -218,7 +245,7 @@ const path = require("node:path");
     assert.deepEqual(failures, []);
     assert.equal(writes, 0);
     console.log(
-      "UI: placement, lookup, revisions, clarification, no-EDA preview, reload and five viewport widths passed",
+      "UI: placement, lookup, revisions, clarification, no-EDA preview, reload, branding and six board widths passed",
     );
   } finally {
     await browser.close();

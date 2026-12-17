@@ -8,11 +8,16 @@ from base64 import b64encode
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from . import local_tools
+
 SCRIPT = Path(__file__).with_name("skills") / "board_step.py"
 THICKNESSES = (0.8, 1.0, 1.2, 1.6, 2.0)
 
 
 def executable():
+    tools = local_tools.paths.get()
+    if tools is not None:
+        return Path(tools["freecad"]) if tools["freecad"] and SCRIPT.is_file() else None
     path = Path(
         os.getenv("ALECE_FREECAD_PYTHON") or os.getenv("CODEX_FREECAD_PYTHON", "")
     )

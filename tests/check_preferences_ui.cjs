@@ -1,0 +1,159 @@
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const p = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  p.setDefaultTimeout(6000);
+  const errors = [],
+    previews = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  p.on("request", (r) => {
+    if (r.url().endsWith("/api/preview")) previews.push(r.postDataJSON());
+  });
+  const shot = async (name) => {
+    if (!process.env.MODE_SCREEN) return;
+    await p.mouse.move(1, 1);
+    await p.screenshot({
+      path: path.join(process.env.MODE_SCREEN, name + ".png"),
+    });
+  };
+  const open = () => p.click(".topbar [data-act=settings]");
+  const pane = (name) => p.click(`[data-page=${name}]`);
+  const apply = async () => {
+    await p.click("#modal [data-act=apply]");
+    await p.waitForSelector("#modal[open]", { state: "hidden" });
+  };
+  try {
+    await p.goto(process.env.DESK_PAGE);
+    await p.waitForSelector(".start-sheet");
+    assert.equal(
+      await p
+        .locator(".topbar")
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+      "rgb(0, 107, 50)",
+    );
+    await shot("workspace");
+    await p.fill("#words", "保留这段想法");
+    await open();
+    await p.selectOption("#models", { label: "实验室模型" });
+    await shot("models");
+    await pane("modes");
+    await shot("permissions");
+    await p.check("input[value=super]");
+    await p.click("[data-pref=new]");
+    await p.fill("#modeName", "手焊优先");
+    await p.fill("#modePrompt", "元件封装应易于手焊。");
+    await p.uncheck("[data-allow=parts]");
+    assert.ok(await p.isDisabled("[data-allow=auto]"));
+    assert.ok(!(await p.isChecked("[data-allow=auto]")));
+    await p.uncheck("[data-allow=step]");
+    await pane("tools");
+    assert.equal(await p.locator("#pane-tools a[href^='https://']").count(), 2);
+    await p.click("[data-tool=eda][data-method=search]");
+    await p.waitForSelector("[data-tool=eda][data-method=browse]:enabled");
+    await shot("tools");
+    await p.fill("#path-eda", "bad-path");
+    await p.click("[data-tool=eda][data-method=check]");
+    await p.waitForSelector("#prefFeedback.failed");
+    await p.click("[data-tool=eda][data-method=browse]");
+    await p.waitForSelector("#state-eda.ready");
+    assert.equal(await p.inputValue("#path-eda"), process.env.TOOL_TEST);
+    await pane("general");
+    await shot("general-defaults");
+    await p.selectOption("#general-language", "en");
+    await p.selectOption("#general-send", "ctrl");
+    await p.selectOption("#general-text", "large");
+    await shot("general");
+    await pane("modes");
+    assert.match(await p.inputValue("#modePrompt"), /易于手焊/);
+    await p.locator("#pane-modes").evaluate((el) => (el.scrollTop = 0));
+    await shot("custom");
+    await apply();
+    assert.equal(await p.inputValue("#words"), "保留这段想法");
+    assert.equal(await p.getAttribute("html", "lang"), "en");
+    assert.equal(
+      await p.locator("#words").evaluate((el) => getComputedStyle(el).fontSize),
+      "16px",
+    );
+    assert.equal(await p.innerText(".new"), "New project");
+    assert.ok(await p.isHidden("#autoPermit"));
+    await p.reload();
+    await p.waitForSelector("#workMode[data-mode^=custom-]");
+    await shot("english");
+    assert.match(await p.innerText("#workMode"), /手焊优先/);
+    await open();
+    assert.equal(await p.innerText("[data-page=modes]"), "Work modes");
+    await pane("tools");
+    assert.equal(await p.inputValue("#path-eda"), process.env.TOOL_TEST);
+    await pane("modes");
+    await p.click("[data-pref=remove]");
+    await p.keyboard.press("Escape");
+    await p.click("#workMode");
+    await p.click("#modeList [data-value=standard]");
+    await p.waitForSelector("#workMode[data-mode=standard]:enabled");
+    await p.click("#workMode");
+    await p.click("#modeList [data-value^=custom-]");
+    await p.waitForSelector("#workMode[data-mode^=custom-]:enabled");
+    await p.fill("#words", process.env.GOAL);
+    await p.press("#words", "Enter");
+    assert.equal(previews.length, 0);
+    assert.match(await p.inputValue("#words"), /\n$/);
+    await p.press("#words", "Control+Enter");
+    await p.waitForSelector("#idea");
+    assert.match(previews[0].work_mode, /^custom-/);
+    await p.click(".new");
+    await open();
+    await p.selectOption("#models", { label: "本机模型" });
+    await pane("tools");
+    await p.click("[data-tool=eda][data-method=reset]");
+    await p.waitForSelector("[data-tool=eda][data-method=reset]", {
+      state: "hidden",
+    });
+    await pane("modes");
+    await p.click("[data-pref=remove]");
+    await p.check("input[value=standard]");
+    await pane("general");
+    await p.selectOption("#general-language", "zh-CN");
+    await p.selectOption("#general-send", "enter");
+    await apply();
+    await p.fill("#words", process.env.GOAL);
+    await p.press("#words", "Enter");
+    await p.waitForSelector("#idea");
+    assert.notEqual(previews[0].provider, previews[1].provider);
+    await open();
+    for (const width of [960, 760, 390, 320]) {
+      await p.setViewportSize({ width, height: 720 });
+      for (const page of ["models", "modes", "tools", "general"]) {
+        await pane(page);
+        for (const sel of [
+          "#modal",
+          ".preferences",
+          `.pref-page#pane-${page}`,
+          ".pref-foot",
+        ]) {
+          assert.ok(
+            await p
+              .locator(sel)
+              .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+            `${width} ${sel}`,
+          );
+        }
+        if (width === 390 && page === "tools") await shot("mobile-tools");
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log(
+      "Preferences: dropdown dispatch, model prompts, custom mode CRUD, tool paths, locale, keyboard and four viewport widths passed",
+    );
+  } catch (err) {
+    await shot("preferences-failure");
+    console.error(errors, await p.locator("#prefFeedback").allTextContents());
+    throw err;
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

@@ -34,24 +34,121 @@ const styles = {
     lead: "说出目标和不能改变的条件。可自行决定的细节交给我，遇到关键缺口会停下来说明。",
   },
 };
-let workMode = "standard";
+// Workbench navigation and preference labels. Engineering records stay in their original language.
+const tr = (zh, en) => (document.documentElement.lang === "en" ? en : zh);
+const englishStyles = {
+  teach: [
+    "Teaching",
+    "Learn as you build",
+    "Explore a worked example, step by step, with calculations and terms explained.",
+    "Let's take this board apart.",
+    "Start with what you can observe. Then follow the signal and the calculations.",
+  ],
+  standard: [
+    "Standard",
+    "Describe the result in plain language",
+    "Describe what should happen. Leave the choice of components and wiring to ALECE.",
+    "What should your board do?",
+    "Describe what should happen and when. No need to choose a chip or work out the wiring.",
+  ],
+  pro: [
+    "Professional",
+    "Engineering constraints and tools",
+    "Specify interfaces, electrical limits and dimensions. More analysis can use more tokens.",
+    "What are the design constraints?",
+    "Specify signals, power and dimensions. Export a mechanical envelope from a checked board.",
+  ],
+  super: [
+    "Super",
+    "From a sentence to hardware",
+    "Plan and review autonomously. A one-time confirmation can authorize a new drawing.",
+    "From a sentence to hardware.",
+    "Describe the goal and any non-negotiable requirements. I'll handle reversible choices.",
+  ],
+};
+const styleFor = (key) => {
+  const style = styles[key];
+  if (document.documentElement.lang !== "en") return style;
+  const [name, brief, detail, heading, lead] = englishStyles[key];
+  return { ...style, name, brief, detail, heading, lead };
+};
+function applyGeneral(general) {
+  document.documentElement.lang = general.language;
+  document.documentElement.dataset.text = general.text;
+  const labels = {
+    ".topbar [data-act=library]": ["工程侧栏", "Projects"],
+    ".topbar [data-act=assistant]": ["设计助手", "Assistant"],
+    ".topbar [data-act=settings]": ["工作台设置", "Settings"],
+    "#directory": ["打开工程目录", "Open project folder"],
+    "#library [data-act=refresh]": ["重新读取版本列表", "Refresh versions"],
+    "#library [data-act=library]": ["收起侧栏", "Close sidebar"],
+    "[data-act=reset]": ["清空本版临时对话", "Clear this conversation"],
+    ".agent-head [data-act=assistant]": ["收起助手", "Hide assistant"],
+    "#openPcbReview": ["首板核对 · 导入 PCB 或检查当前版本", "Inspect a PCB"],
+    "#compose [data-act=tools]": ["查看本地指令", "Local commands"],
+  };
+  for (const [selector, pair] of Object.entries(labels)) {
+    const el = $(selector);
+    el.title = tr(...pair);
+    el.setAttribute("aria-label", el.title);
+  }
+  $("#directory span").textContent = tr("工程目录", "Project folder");
+  $(".sidebar-head strong").textContent = tr("工程", "Projects");
+  $(".new").innerHTML = ic("plus") + tr("新建工程", "New project");
+  $("#autoPermit label").lastChild.textContent = tr(
+    "仅本次：通过检查后自动绘制新副本",
+    "Once: draw a new copy after checks",
+  );
+  $("#words").setAttribute("aria-label", tr("设计需求", "Design request"));
+  $("#modeList").setAttribute("aria-label", tr("选择工作模式", "Work mode"));
+}
+let workMode = "standard",
+  modeId = "standard";
+const policy = () => env.settings.options.modes[modeId];
+const allowed = (key) => policy().permissions[key];
 function loadPreferences(prefs) {
   env.settings = prefs;
+  Object.assign(env, prefs.available);
+  applyGeneral(prefs.options.general);
   for (const item of prefs.profiles) names[item.id] = item.label;
-  workMode = Object.hasOwn(styles, prefs.mode) ? prefs.mode : "standard";
+  modeId = prefs.mode;
+  workMode = policy().base;
   const id = Object.hasOwn(prefs, "selected") ? prefs.selected : prefs.startup;
   selected =
     env.providers[id] === true || prefs.profiles.some((r) => r.id === id)
       ? id
       : null;
 }
+function syncPreferences() {
+  // Keep the session-only model choice when refreshing the project list.
+  loadPreferences({ ...env.settings, selected });
+}
+function policyDetail(item) {
+  if (!item.permissions.draw)
+    return tr(
+      "保留方案和设计预览，绘制新工程已关闭。",
+      "Planning and preview only. Drawing is off.",
+    );
+  if (item.base === "super" && !item.permissions.auto)
+    return tr(
+      "自主规划和复核。绘制前由你确认。",
+      "Plan and review autonomously. You confirm before drawing.",
+    );
+  if (item.base === "pro" && !item.permissions.step)
+    return tr(
+      "核对接口与电气约束。详细分析会消耗更多 Token。",
+      "Review interfaces and electrical limits. Detailed analysis uses more tokens.",
+    );
+  return styleFor(item.base).detail;
+}
 function modeToggle() {
-  const m = styles[workMode],
+  const m = styleFor(workMode),
+    name = policy().name || m.name,
     button = $("#workMode");
-  button.innerHTML = ic(m.icon) + m.name + ic("chev");
-  button.dataset.mode = workMode;
-  button.setAttribute("aria-label", `工作模式：${m.name}`);
-  button.title = m.detail;
+  button.innerHTML = ic(m.icon) + `<span>${esc(name)}</span>` + ic("chev");
+  button.dataset.mode = modeId;
+  button.setAttribute("aria-label", tr("工作模式：", "Work mode: ") + name);
+  button.title = name + " · " + policyDetail(policy());
 }
 function hideModes(focus = false) {
   $("#modeList").hidden = true;
@@ -61,11 +158,11 @@ function hideModes(focus = false) {
 function showModes() {
   const menu = $("#modeList");
   if (!menu.hidden) return hideModes(true);
-  menu.innerHTML = Object.entries(styles)
-    .map(
-      ([k, m]) =>
-        `<button type="button" role="menuitemradio" aria-checked="${workMode === k}" data-act="chooseMode" data-value="${k}">${ic(m.icon)}<span><b>${m.name}</b><small>${m.brief}</small></span>${workMode === k ? ic("check") : ""}</button>`,
-    )
+  menu.innerHTML = Object.entries(env.settings.options.modes)
+    .map(([key, item]) => {
+      const m = styleFor(item.base);
+      return `<button type="button" role="menuitemradio" aria-checked="${modeId === key}" data-act="chooseMode" data-value="${key}">${ic(m.icon)}<span><b>${esc(item.name || m.name)}</b><small>${item.name ? tr("自定义 · ", "Custom · ") + m.name : m.brief}</small></span>${modeId === key ? ic("check") : ""}</button>`;
+    })
     .join("");
   menu.hidden = false;
   $("#workMode").setAttribute("aria-expanded", "true");
@@ -94,94 +191,164 @@ document.addEventListener("keydown", (e) => {
         : (i + (e.key === "ArrowUp" ? -1 : 1) + all.length) % all.length
   ].focus();
 });
-function settings(forDesign = false) {
+// The dialog owns one draft. Navigating between panes never saves or discards fields.
+let setup;
+const tabNames = () => ({
+  models: ["chip", tr("模型接入", "Models")],
+  modes: ["scope", tr("工作模式", "Work modes")],
+  tools: ["cable", tr("本机工具", "Local tools")],
+  general: ["settings", tr("常规设置", "General")],
+});
+const chosenModel = () => $("#models")?.value || null;
+const checked = (flag) => (flag ? "checked" : "");
+const option = (id, name, active) =>
+  `<option value="${esc(id)}" ${id === active ? "selected" : ""}>${esc(name)}</option>`;
+const prefButton = (key, text, cls = "link") =>
+  `<button type="button" class="${cls}" data-pref="${key}">${text}</button>`;
+function settings(forDesign = false, page = "models") {
   hideModes();
-  const modes = Object.entries(styles)
-    .map(
-      ([id, m]) =>
-        `<label class="work-choice" data-style="${id}"><input type="radio" name="work-mode" value="${id}" ${id === workMode ? "checked" : ""}/>${ic(m.icon)}<span><b>${m.name}</b><small>${m.detail}</small></span></label>`,
-    )
-    .join("");
-  const opts = [
-    ...env.settings.profiles,
-    ...Object.keys(env.providers)
-      .filter((id) => env.providers[id])
-      .map((id) => ({
-        id,
-        label: names[id],
-        sub: `${id === "micu" ? "Micu" : "DeepSeek"} · 环境变量已配置`,
-      })),
-  ];
-  const rows = opts
-    .map(
-      (p) =>
-        `<div class="model-row"><label><input type="radio" name="provider" value="${p.id}" ${p.id === selected ? "checked" : ""}><span><b>${esc(p.label)}</b><small>${esc(p.sub || `${p.model} · ${new URL(p.base_url).host}`)}</small></span></label>${p.base_url ? iconBtn("editModel", "编辑连接", "pen", p.id) : ""}</div>`,
-    )
-    .join("");
+  const prefs = env.settings;
+  setup = {
+    ...structuredClone(prefs.options),
+    mode: modeId,
+    detected: { ...prefs.detected },
+  };
+  const tabs = Object.entries(tabNames());
   dialog(
-    `${ic("settings")} 工作台设置`,
+    `${ic("settings")} ${tr("工作台设置", "Settings")}`,
     `
     <div class="preferences">
-    <section class="work-panel"><div class="pref-head"><h3>工作模式</h3><span class="trace-line"></span></div>
-    <div role="radiogroup" aria-label="工作模式" class="work-choices">${modes}</div>
-    <div class="device-status"><b>本机工具</b><span>${ic("board")}嘉立创 EDA <i class="${env.eda ? "ok" : ""}">${env.eda ? "已找到 CLI" : "未找到"}</i></span><span>${ic("cube")}FreeCAD <i class="${env.freecad ? "ok" : ""}">${env.freecad ? "已找到 Python" : "未配置"}</i></span>
-    <details><summary>接入与验证</summary>将 lceda-pro.exe 所在目录加入 Path。将 ALECE_FREECAD_PYTHON 指向 FreeCAD 自带的 python.exe，也可使用 CODEX_FREECAD_PYTHON。重启后，在专业或超能模式打开已核对的 PCB，选择「导出板框 STEP」。找到程序不代表运行验证通过。</details></div></section>
-    <section class="model-panel"><div id="modelList"><div class="pref-head"><h3>${rows ? "模型快捷切换" : "连接模型"}</h3>${rows ? btn("editModel", ic("plus") + "添加模型", "link") : '<span class="trace-line"></span>'}</div>
-    ${
-      rows
-        ? `<div role="radiogroup" aria-label="当前模型" id="models">${rows}</div>
-    <div class="probe-row">${btn("probe", "测试连接", "outline")}<small>发送 1 次测试，可能计费</small></div>`
-        : `<div class="model-empty"><b>添加第一个模型</b><p>准备好服务商提供的接口地址、模型 ID 和 API Key，即可开始设计。</p>${btn("editModel", ic("plus") + "添加模型", "primary")}</div>`
-    }
-    <details class="disclosure"><summary>模型、费用与数据</summary>支持 OpenAI 兼容的 Chat Completions 和 Responses。切换不发送内容。请求会包含需求、追问和补充，必要时包括原版规格、候选接线和板尺寸，不上传整个工程。普通预览最多 4 次请求，超能模式最多 5 次，查找器件另计。测试仅发固定 JSON，不带工程。</details>
-    <details class="disclosure"><summary>使用已有环境变量</summary>设置 ALECE_DEEPSEEK_API_KEY 或 ALECE_MICU_API_KEY 后重启工作台。也可直接点「添加模型」，不需要设置环境变量。</details></div>
-    <div id="modelEditor" hidden></div>
-    <label class="remember"><input type="checkbox" id="remember" ${env.settings.startup ? "checked" : ""}/>下次启动沿用所选模型</label>
-    <div id="prefFeedback" role="status"></div></section></div>
-    <div class="pref-foot"><small id="prefNote">${forDesign ? "尚未发送。已保留输入，选好模型后请再次发送。" : "切换后保留对话与输入，待确认图纸需重新预览。"}</small><span class="spacer"></span>${btn("close", "取消")}${btn("apply", "应用设置", "primary")}</div>`,
+      <nav class="pref-nav" aria-label="${tr("设置分类", "Settings pages")}">
+      ${tabs.map(([id, [icon, label]]) => `<button type="button" data-page="${id}" aria-controls="pane-${id}">${ic(icon)}<span>${label}</span></button>`).join("")}
+      <img class="pref-brand" src="/wordmark-light.svg" alt="" /></nav>
+      ${tabs.map(([id, [, label]]) => `<section class="pref-page" id="pane-${id}" aria-label="${label}" hidden></section>`).join("")}
+    </div>
+    <div class="pref-foot"><div><div id="prefFeedback" role="status"></div><small id="prefNote">${forDesign ? tr("尚未发送。选好模型后，再次发送即可。", "Not sent. Choose a model, then send again.") : tr("设置仅保存在这台电脑上。", "Settings are saved on this computer.")}</small></div><span class="spacer"></span>${btn("close", tr("取消", "Cancel"))}${btn("apply", tr("应用设置", "Apply"), "primary")}</div>`,
     "settings-dialog",
   );
-  const choose = () => {
-    if ($("#models"))
-      $("#modelList [data-act=probe]").disabled = !chosenModel();
-    $("#remember").disabled = !chosenModel();
-    prefFeedback("");
+  modelPane();
+  modePane();
+  toolsPane();
+  generalPane();
+  const body = $(".preferences");
+  body.addEventListener("input", () => prefFeedback(""));
+  body.onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.page) return switchPage(b.dataset.page);
+    if (b.dataset.tool) return selectTool(b.dataset.tool, b.dataset.method);
+    if (b.dataset.pref) changePolicy(b.dataset.pref);
   };
-  if ($("#models")) $("#models").onchange = choose;
-  choose();
-  if (env.settings.warning) prefFeedback(env.settings.warning, true);
-  $(".preferences").addEventListener("input", () => prefFeedback(""));
-  modal.addEventListener(
-    "close",
-    () => {
-      if ($("#apiKey")) $("#apiKey").value = "";
-    },
-    { once: true },
+  switchPage(page);
+  if (prefs.warning) prefFeedback(prefs.warning, true);
+  // A close event may still be queued from the guide that opened Settings.
+  const cleanup = () => {
+    if (modal.open && body.isConnected) return;
+    modal.removeEventListener("close", cleanup);
+    const secret = body.querySelector("#apiKey");
+    if (secret) secret.value = "";
+    if (body.isConnected) setup = null;
+  };
+  modal.addEventListener("close", cleanup);
+}
+function permissionSettings(key) {
+  settings(false, "modes");
+  const control = $(`[data-allow=${key}]`);
+  control.focus();
+  prefFeedback(
+    tr(
+      `请先开启「${control.getAttribute("aria-label")}」，再回到原方案继续。`,
+      `Enable ${control.getAttribute("aria-label")} to continue.`,
+    ),
   );
 }
-const chosenModel = () => $("#models input:checked")?.value ?? null;
+function switchPage(page) {
+  for (const b of $all(".pref-nav button")) {
+    const active = b.dataset.page === page;
+    b.setAttribute("aria-current", active ? "page" : "false");
+    $("#pane-" + b.dataset.page).hidden = !active;
+  }
+  prefFeedback("");
+}
 function prefFeedback(text, failed = false) {
   const line = $("#prefFeedback");
   if (!line) return;
   line.textContent = text;
   line.classList.toggle("failed", failed);
+  $("#prefNote").hidden = !!text;
+}
+function modelPane() {
+  const choices = [
+    ...env.settings.profiles,
+    ...Object.keys(env.providers)
+      .filter((id) => env.providers[id])
+      .map((id) => ({ id, label: names[id] })),
+  ];
+  const add = (cls) =>
+    btn("editModel", ic("plus") + tr("添加模型", "Add model"), cls);
+  $("#pane-models").innerHTML =
+    `<div id="modelList"><div class="pref-head"><h3>${tr("模型接入", "Models")}</h3>${choices.length ? add("outline") : ""}</div>
+    ${
+      choices.length
+        ? `<label class="field" for="models">${tr("当前模型", "Current model")}</label>
+      <select id="models">${option("", tr("点击选择模型", "Choose a model"), selected || "")}${choices.map((item) => option(item.id, item.label, selected)).join("")}</select>
+      <div id="connectionInfo"></div>
+      <div class="probe-row">${btn("probe", ic("cable") + tr("测试连接", "Test connection"), "outline")}<small>${tr("发起 1 次测试请求，可能计费。", "One test request. Charges may apply.")}</small></div>`
+        : `<div class="model-empty"><b>${tr("添加第一个模型", "Connect your first model")}</b><p>${tr("准备好服务商提供的接口地址、模型 ID 和 API Key，即可开始设计。也可以接入正在本机运行的模型。", "Enter the endpoint, model ID and API key from your provider, or connect a local model server.")}</p>${add("primary")}</div>`
+    }
+    </div><div id="modelEditor" hidden></div>
+    <label class="remember"><input type="checkbox" id="remember" ${checked(env.settings.startup)}>${tr("下次启动沿用所选模型", "Remember this model on startup")}</label>
+    <div class="pref-help"><details><summary>${tr("模型、费用与数据", "Models, billing and data")}</summary>${tr("支持 OpenAI 兼容的 Chat Completions 和 Responses。切换不发送内容。设计时按需发送需求、追问、规格、候选接线和板尺寸，不上传整个工程。普通预览最多 4 次请求，超能模式最多 5 次，查找器件另计。连接测试只发固定 JSON。", "Supports Chat Completions and Responses. Switching sends nothing. A design request may include specifications, questions, wiring and dimensions, not the entire project. Up to 4 calls per preview, 5 in Super, plus parts searches. Tests send only fixed JSON.")}</details>
+    <details><summary>${tr("使用已有环境变量", "Environment variables")}</summary>${tr("可设置 ALECE_DEEPSEEK_API_KEY 或 ALECE_MICU_API_KEY 后重启工作台。", "Set ALECE_DEEPSEEK_API_KEY or ALECE_MICU_API_KEY and restart the workbench.")}</details></div>`;
+  const update = () => {
+    const item = choices.find((x) => x.id === chosenModel());
+    $("#remember").disabled = !item;
+    if (!$("#models")) return;
+    $("#modelList [data-act=probe]").disabled = !item;
+    const detail = $("#connectionInfo");
+    if (!item) {
+      detail.innerHTML = `<small>${tr("从已配置的连接中选择。应用设置后，新请求将使用该模型。", "Choose a saved connection. New requests will use it after you apply.")}</small>`;
+    } else if (!item.base_url) {
+      detail.innerHTML = `<span class="tool-state ready">${tr("环境变量已配置", "From environment")}</span><small>${tr("在系统环境变量中管理此连接。", "Manage this connection in your environment variables.")}</small>`;
+    } else {
+      const format = {
+        chat: "Chat Completions",
+        responses: "Responses",
+        llama: "llama.cpp",
+      }[item.protocol];
+      detail.innerHTML = `<div><b>${esc(item.model)}</b><small>${format} · ${esc(item.base_url)}</small></div>${btn("editModel", ic("pen") + tr("编辑连接", "Edit"), "link", item.id)}`;
+    }
+  };
+  if ($("#models"))
+    $("#models").onchange = () => {
+      update();
+      if (chosenModel() !== selected) {
+        prefFeedback(
+          tr(
+            "应用后保留输入和对话，待确认的图纸需重新预览。",
+            "Your conversation and input stay. Pending drawings need a new preview.",
+          ),
+        );
+      }
+    };
+  update();
 }
 function editModel(id) {
-  const row = env.settings.profiles.find((x) => x.id === id);
-  const editor = $("#modelEditor");
+  const row = env.settings.profiles.find((x) => x.id === id),
+    editor = $("#modelEditor");
   editor.dataset.id = id || "";
   editor.hidden = false;
   $("#modelList").hidden = true;
   $("#remember").disabled = false;
-  editor.innerHTML = `<div class="pref-head"><h3>${row ? "编辑" : "添加"}模型</h3>${btn("backModels", "返回列表", "link")}</div>
-  <label>接口格式<select id="apiFormat"><option value="chat">OpenAI 兼容 · Chat Completions</option><option value="responses">OpenAI 兼容 · Responses</option><option value="llama">本机 llama.cpp · 结构化输出（关闭思考）</option></select></label>
-  <small id="llamaHelp" hidden>用于本机运行的模型。服务需支持 JSON Schema；按模板请求关闭思考，不会自动改用其他模型。</small>
-  <label>连接名称 <small>选填</small><input id="apiLabel" autocomplete="off" maxlength="100" placeholder="例如：实验室模型"/></label>
-  <label>Base URL<input type="url" id="apiBase" spellcheck="false" autocomplete="off" placeholder="https://api.example.com/v1" maxlength="320"/></label>
-  <label>模型 ID<input id="apiModel" spellcheck="false" autocomplete="off" placeholder="服务商提供的模型名" maxlength="160"/></label>
-  <label>API Key<input type="password" id="apiKey" autocomplete="new-password" spellcheck="false" maxlength="1024" placeholder="${row ? "留空保留原密钥，换地址或协议请重填" : "本机回环服务可留空"}"/></label>
-  <small>密钥由 Windows 当前用户加密保存，不写入工程。远程仅支持 HTTPS。</small>
-  <div class="probe-row">${btn("probe", "测试连接", "outline")}<small>1 次请求，可能计费</small>${row ? btn("removeModel", "删除连接", "danger") : ""}</div>`;
+  editor.innerHTML = `<div class="pref-head"><h3>${row ? tr("编辑模型", "Edit model") : tr("添加模型", "Add model")}</h3>${btn("backModels", tr("返回列表", "Back to models"), "link")}</div>
+  <div class="pref-grid"><label>${tr("接口格式", "API format")}<select id="apiFormat"><option value="chat">Chat Completions</option><option value="responses">Responses</option><option value="llama">llama.cpp · ${tr("关闭思考", "No thinking")}</option></select></label>
+  <label>${tr("连接名称", "Name")} <small>${tr("选填", "Optional")}</small><input id="apiLabel" autocomplete="off" maxlength="100" placeholder="${tr("例如：实验室模型", "e.g. Lab model")}"/></label></div>
+  <small id="llamaHelp" hidden>${tr("仅限本机服务，需支持 JSON Schema。按模板请求关闭思考，不会自动改用其他模型。", "Local server only. Requires JSON Schema. Requests no thinking via template; no model fallback.")}</small>
+  <label>Base URL<input type="url" id="apiBase" spellcheck="false" autocomplete="off" maxlength="320"/></label>
+  <label>${tr("模型 ID", "Model ID")}<input id="apiModel" spellcheck="false" autocomplete="off" placeholder="${tr("服务商提供的模型名", "Model name from your provider")}" maxlength="160"/></label>
+  <label>API Key<input type="password" id="apiKey" autocomplete="new-password" spellcheck="false" maxlength="1024" placeholder="${row ? tr("留空保留原密钥，换地址或协议请重填", "Leave blank to keep the key for the same URL and protocol") : tr("本机回环服务可留空", "Optional for localhost")}"/></label>
+  <small>${tr("密钥由 Windows 当前用户加密保存，不写入工程。远程仅支持 HTTPS。", "Windows encrypts this key for your account. It stays out of the project. HTTPS required for remote servers.")}</small>
+  <div class="probe-row">${btn("probe", tr("测试连接", "Test connection"), "outline")}<small>${tr("1 次请求，可能计费", "One request. Charges may apply.")}</small>${row ? btn("removeModel", tr("删除连接", "Delete"), "danger") : ""}</div>`;
   if (row) {
     $("#apiFormat").value = row.protocol;
     $("#apiBase").value = row.base_url;
@@ -189,25 +356,320 @@ function editModel(id) {
     $("#apiModel").value = row.model;
   }
   const format = $("#apiFormat");
-  const explainFormat = () => {
-    const local = format.value === "llama";
-    $("#llamaHelp").hidden = !local;
-    $("#apiBase").placeholder = local
-      ? "http://127.0.0.1:8080/v1"
-      : "https://api.example.com/v1";
+  format.onchange = () => {
+    $("#llamaHelp").hidden = format.value !== "llama";
+    $("#apiBase").placeholder =
+      format.value === "llama"
+        ? "http://127.0.0.1:8080/v1"
+        : "https://api.example.com/v1";
   };
-  format.addEventListener("change", explainFormat);
-  explainFormat();
-  $("[data-act=apply]").textContent = "保存并选用";
+  format.onchange();
+  $("[data-act=apply]").textContent = tr("保存并选用", "Save and use");
   prefFeedback("");
   $("#apiLabel").focus();
+}
+function modePane() {
+  const pane = $("#pane-modes"),
+    current = setup.modes[setup.mode],
+    base = current.base;
+  const custom = setup.mode.startsWith("custom-");
+  const info = env.settings.instructions[base];
+  const flags = current.permissions;
+  const keys = Object.keys(styles);
+  const choices = Object.entries(setup.modes)
+    .map(([key, item]) => {
+      const m = styleFor(item.base);
+      return `<label class="work-choice"><input type="radio" name="work-mode" value="${key}" ${checked(key === setup.mode)}>${ic(m.icon)}<span>${esc(item.name || m.name)}</span></label>`;
+    })
+    .join("");
+  const permissions = [
+    [
+      "parts",
+      tr("查询器件库", "Parts lookup"),
+      tr(
+        "按需求在嘉立创 EDA 中查找和核对零件。",
+        "Look up components in the LCEDA library.",
+      ),
+    ],
+    [
+      "draw",
+      tr("绘制新工程", "Draw projects"),
+      tr(
+        "确认后新建工程副本，原版保持不变。",
+        "Create a new copy after confirmation. Keep the original unchanged.",
+      ),
+    ],
+    [
+      "step",
+      tr("调用 FreeCAD", "Run FreeCAD"),
+      tr(
+        "从已核对的 PCB 导出板框和安装孔的 STEP 模型。",
+        "Export a checked board outline and holes as STEP.",
+      ),
+      !["pro", "super"].includes(base) &&
+        tr("专业或超能模式可用。", "Professional or Super only."),
+    ],
+    [
+      "auto",
+      tr("允许自动绘制", "Automatic drawing"),
+      tr(
+        "发送前仍需勾选本次授权，通过检查后开始绘制。",
+        "Requires a one-time opt-in before sending. Draws after checks.",
+      ),
+      base !== "super"
+        ? tr("仅超能模式可用。", "Super only.")
+        : (!flags.draw || !flags.parts) &&
+          tr("请先开启查库和绘制。", "Enable lookup and drawing first."),
+    ],
+  ];
+  pane.innerHTML = `<div class="pref-head"><h3>${tr("工作模式", "Work modes")}</h3>${prefButton("new", ic("plus") + tr("自定义模式", "Custom mode"), "outline")}</div>
+    <div class="work-choices" role="radiogroup" aria-label="${tr("当前模式", "Active mode")}">${choices}</div>
+    ${
+      custom
+        ? `<div class="pref-grid"><label>${tr("模式名称", "Mode name")}<input id="modeName" maxlength="20" value="${esc(current.name)}"></label>
+      <label>${tr("基础模式", "Based on")}<select id="modeBase">${keys.map((key) => option(key, styleFor(key).name, base)).join("")}</select></label></div>`
+        : ""
+    }
+    <p class="mode-intro">${policyDetail(current)}</p>
+    <div class="pref-subhead"><b>${tr("模式提示词", "Mode instructions")}</b>${prefButton("reset", tr("重置此模式", "Reset mode"))}</div>
+    <div class="instructions" lang="zh-CN">${esc(info.planner)}${info.compiler ? `<details><summary>${tr("接线提示词", "Wiring instructions")}</summary>${esc(info.compiler)}</details>` : ""}</div>
+    <label class="prompt-label">${tr("补充提示词", "Additional instructions")} <small>${tr("随设计请求发送，不改变工程校验规则。", "Sent with design requests. Engineering checks still apply.")}</small>
+    <textarea id="modePrompt" rows="2" maxlength="400" placeholder="${tr("例如：优先选择容易手工焊接的元件，并解释原因。", "Prefer hand-solderable parts and explain why.")}">${esc(current.prompt)}</textarea></label>
+    <div class="pref-subhead"><b>${tr("操作权限", "Permissions")}</b><small>${tr("仅对当前模式生效", "For this mode only")}</small></div>
+    <div class="permissions">${permissions.map(([key, title, note, reason]) => `<label class="permission"><span><b>${title}</b><small>${note}${reason ? ` ${reason}` : ""}</small></span><input type="checkbox" role="switch" data-allow="${key}" aria-label="${title}" ${checked(flags[key])} ${reason ? "disabled" : ""}></label>`).join("")}</div>
+    ${custom ? prefButton("remove", tr("删除此模式", "Delete this mode"), "danger") : ""}`;
+  $("[data-pref=new]").disabled = Object.keys(setup.modes).length >= 12;
+  pane.onchange = ({ target: el }) => {
+    if (el.name === "work-mode") {
+      setup.mode = el.value;
+      modePane();
+      $(".work-choice input:checked").focus({ preventScroll: true });
+    } else if (el.id === "modeBase") {
+      current.base = el.value;
+      // Changing the base cannot silently elevate previously disabled capabilities.
+      if (!["pro", "super"].includes(current.base)) flags.step = false;
+      if (current.base !== "super") flags.auto = false;
+      modePane();
+      $("#modeBase").focus({ preventScroll: true });
+    } else if (el.dataset.allow) {
+      flags[el.dataset.allow] = el.checked;
+      if (!flags.draw || !flags.parts) flags.auto = false;
+      modePane();
+      $(`[data-allow=${el.dataset.allow}]`).focus({ preventScroll: true });
+    }
+  };
+  $("#modePrompt").oninput = (e) => (current.prompt = e.target.value);
+  if (custom)
+    $("#modeName").oninput = (e) => {
+      current.name = e.target.value;
+      $(".work-choice:has(:checked) span").textContent =
+        current.name || tr("未命名", "Untitled");
+    };
+}
+function changePolicy(action) {
+  const item = setup.modes[setup.mode];
+  if (action === "new") {
+    if (Object.keys(setup.modes).length >= 12) return;
+    setup.mode =
+      "custom-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+    let number = 1,
+      name;
+    do {
+      name = tr("我的模式 ", "My mode ") + number++;
+    } while (Object.values(setup.modes).some((m) => m.name === name));
+    setup.modes[setup.mode] = { ...structuredClone(item), name };
+  } else if (action === "remove" && setup.mode.startsWith("custom-")) {
+    delete setup.modes[setup.mode];
+    setup.mode = item.base;
+  } else if (action === "reset") {
+    item.prompt = "";
+    item.permissions = {
+      parts: true,
+      draw: true,
+      step: ["pro", "super"].includes(item.base),
+      auto: item.base === "super",
+    };
+  }
+  modePane();
+  if (action === "new") {
+    $("#modeName").focus();
+    $("#modeName").select();
+  }
+  prefFeedback(
+    tr("点击「应用设置」保存更改。", "Click Apply to save your changes."),
+  );
+}
+function toolsPane() {
+  const toolList = [
+    [
+      "eda",
+      "board",
+      tr("嘉立创 EDA 专业版", "LCEDA Pro"),
+      tr(
+        "查询器件、绘制并重新打开工程。选择 lceda-pro.exe。",
+        "Look up parts, draw and reopen projects. Choose lceda-pro.exe.",
+      ),
+      "https://lceda.cn/page/download",
+    ],
+    [
+      "freecad",
+      "cube",
+      "FreeCAD",
+      tr(
+        "导出板框 STEP 模型。选择 FreeCAD.exe 或它自带的 python.exe。",
+        "Export a STEP outline. Choose FreeCAD.exe or its bundled python.exe.",
+      ),
+      tr(
+        "https://www.freecad.org/zh/download/",
+        "https://www.freecad.org/download/",
+      ),
+    ],
+  ];
+  $("#pane-tools").innerHTML =
+    `<div class="pref-head"><h3>${tr("本机工具", "Local tools")}</h3></div>
+    ${toolList
+      .map(([kind, icon, name, usage, link]) => {
+        const action = (method, label, cls = "link") =>
+          `<button class="${cls}" type="button" data-tool="${kind}" data-method="${method}">${label}</button>`;
+        return `<div class="tool-entry"><div class="pref-subhead"><b>${ic(icon)} ${name}</b><span class="tool-state" id="state-${kind}"></span></div>
+        <p>${usage}</p><div class="tool-input"><input type="text" id="path-${kind}" aria-label="${name} ${tr("路径", "path")}" autocomplete="off" spellcheck="false" maxlength="1024" placeholder="${tr("粘贴路径，或点击右侧浏览", "Paste a path or browse")}">${action("browse", ic("folder") + tr("浏览…", "Browse…"), "outline")}</div>
+        <div class="tool-actions">${action("search", ic("refresh") + tr("重新搜索", "Search again"))}${action("check", tr("检查路径", "Check path"))}${action("reset", tr("恢复自动查找", "Use automatic path"))}<a target="_blank" rel="noreferrer noopener" href="${link}">${tr("官方下载", "Download")} ↗</a></div></div>`;
+      })
+      .join("")}
+    <small>${tr("自动查找会检查环境变量、系统路径和常用安装目录。找到程序后，在首次使用时核对运行结果。", "Checks environment variables, PATH and common install folders. Runtime results are verified when the tool is used.")}</small>`;
+  for (const [kind] of toolList) {
+    updateTool(kind);
+    const field = $("#path-" + kind);
+    field.oninput = () => {
+      setup.tools[kind] = field.value.trim();
+      setup.detected[kind] = null;
+      updateTool(kind, true);
+    };
+  }
+}
+function updateTool(kind, editing = false) {
+  const status = $("#state-" + kind),
+    path = setup.detected[kind],
+    manual = setup.tools[kind];
+  if (!editing) $("#path-" + kind).value = manual || path || "";
+  status.classList.toggle("ready", !!path);
+  status.textContent = path
+    ? manual
+      ? tr("已找到 · 手动指定", "Found · Manual")
+      : tr("已找到 · 自动", "Found · Automatic")
+    : editing
+      ? tr("待检查", "Unchecked")
+      : tr("未找到", "Not found");
+  $(`[data-tool=${kind}][data-method=reset]`).hidden = !manual;
+}
+function selectTool(kind, method) {
+  return prefRequest(async () => {
+    const path = $("#path-" + kind).value.trim();
+    const action = method === "reset" ? "search" : method;
+    prefFeedback(
+      action === "browse"
+        ? tr(
+            "请在系统窗口中选择程序…",
+            "Choose the executable in the system dialog…",
+          )
+        : tr("正在检查安装位置…", "Checking the installation…"),
+    );
+    const result = await call("tool_path", { kind, action, path });
+    if (result.cancelled) return prefFeedback("");
+    if (method === "search" && setup.tools[kind]) {
+      if (!result.path)
+        return prefFeedback(
+          tr(
+            "没有自动找到其他安装，已保留手动路径。",
+            "No automatic match. Manual path retained.",
+          ),
+        );
+      if (result.path !== path)
+        return prefFeedback(
+          tr("自动找到：", "Found: ") +
+            result.path +
+            tr(
+              "。选择「恢复自动查找」可改用该路径。",
+              ". Use automatic path to switch.",
+            ),
+        );
+    }
+    setup.detected[kind] = result.path;
+    if (method === "browse" || (method === "check" && setup.tools[kind]))
+      setup.tools[kind] = result.path;
+    if (method === "reset") setup.tools[kind] = "";
+    updateTool(kind);
+    prefFeedback(
+      result.path
+        ? tr(
+            "已找到匹配的程序。应用设置后生效。",
+            "Program found. Apply to use this path.",
+          )
+        : tr(
+            "未找到程序。可以浏览选择或从官网下载。",
+            "Not found. Browse or download the application.",
+          ),
+    );
+  });
+}
+function generalPane() {
+  const controls = [
+    [
+      "language",
+      tr("工作台语言", "Workbench language"),
+      tr(
+        "用于设置和工作台导航。工程内容、提示词与部分工具信息保留原文。",
+        "Settings and workbench navigation. Design content, prompts and some tool messages stay in their original language.",
+      ),
+      [
+        ["zh-CN", "简体中文"],
+        ["en", "English"],
+      ],
+    ],
+    [
+      "send",
+      tr("发送快捷键", "Send shortcut"),
+      tr(
+        "始终可以用 Shift + Enter 换行。",
+        "Shift + Enter always inserts a new line.",
+      ),
+      [
+        ["enter", "Enter"],
+        ["ctrl", "Ctrl + Enter"],
+      ],
+    ],
+    [
+      "text",
+      tr("对话字号", "Chat text size"),
+      tr(
+        "调整对话正文和输入框的文字大小。",
+        "Applies to chat messages and the composer.",
+      ),
+      [
+        ["small", tr("紧凑", "Small")],
+        ["normal", tr("标准", "Default")],
+        ["large", tr("大号", "Large")],
+      ],
+    ],
+  ];
+  const pane = $("#pane-general");
+  pane.innerHTML =
+    `<div class="pref-head"><h3>${tr("常规设置", "General")}</h3></div>` +
+    controls
+      .map(
+        ([id, title, hint, options]) =>
+          `<label class="general-field"><span><b>${title}</b><small>${hint}</small></span><select id="general-${id}" data-general="${id}">${options.map(([key, label]) => option(key, label, setup.general[id])).join("")}</select></label>`,
+      )
+      .join("");
+  pane.onchange = (e) =>
+    (setup.general[e.target.dataset.general] = e.target.value);
 }
 function backModels() {
   $("#modelEditor").replaceChildren();
   $("#modelEditor").hidden = true;
   $("#modelList").hidden = false;
   $("#remember").disabled = !chosenModel();
-  $("[data-act=apply]").textContent = "应用设置";
+  $("[data-act=apply]").textContent = tr("应用设置", "Apply");
   prefFeedback("");
 }
 function profileForm() {
@@ -222,7 +684,7 @@ function profileForm() {
   };
 }
 async function prefRequest(fn) {
-  const controls = $all("#modal :is(input,button,select):enabled"),
+  const controls = $all("#modal :is(input,button,select,textarea):enabled"),
     cancel = (e) => e.preventDefault();
   modal.addEventListener("cancel", cancel);
   controls.forEach((el) => (el.disabled = true));
@@ -237,62 +699,97 @@ async function prefRequest(fn) {
 }
 function probe() {
   return prefRequest(async () => {
-    prefFeedback("正在验证 JSON 响应，不发送工程…");
+    prefFeedback(
+      tr(
+        "正在验证 JSON 响应，不发送工程…",
+        "Testing JSON response without project data…",
+      ),
+    );
     const result = await call("probe", {
       provider: chosenModel(),
       form: profileForm(),
     });
-    prefFeedback(`连接通过 · ${result.model} · ${result.elapsed_ms} ms`);
+    prefFeedback(
+      `${tr("连接通过", "Connected")} · ${result.model} · ${result.elapsed_ms} ms`,
+    );
   });
 }
 function removeModel() {
   const b = $("[data-act=removeModel]");
   if (!b.dataset.confirm) {
     b.dataset.confirm = "yes";
-    b.textContent = "确认删除";
-    prefFeedback("再次点击将删除此连接并应用设置。", true);
+    b.textContent = tr("确认删除", "Confirm delete");
+    prefFeedback(
+      tr(
+        "再次点击将删除此连接并应用设置。",
+        "Click again to delete this connection and apply settings.",
+      ),
+      true,
+    );
     return;
   }
   return applyPrefs(null, $("#modelEditor").dataset.id);
 }
 async function applyPrefs(quick = null, remove = null) {
-  const mode = quick || $("input[name=work-mode]:checked").value;
+  const mode = quick || setup.mode;
   if (quick) hideModes(true);
   const provider = quick ? selected : chosenModel();
   const remember = quick ? !!env.settings.startup : $("#remember").checked;
   const form = quick || remove ? null : profileForm();
+  const options = quick
+    ? env.settings.options
+    : { modes: setup.modes, general: setup.general, tools: setup.tools };
+  const differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  if (!quick && form && (!form.base_url || !form.model)) {
+    switchPage("models");
+    $(!form.base_url ? "#apiBase" : "#apiModel").focus();
+    return prefFeedback(
+      tr(
+        "请填写接口地址和模型 ID，或返回列表放弃这次编辑。",
+        "Enter a URL and model ID or go back to discard this edit.",
+      ),
+      true,
+    );
+  }
   const changed =
-    mode !== workMode ||
+    mode !== modeId ||
     provider !== selected ||
     !!form ||
-    (!!remove && remove === selected);
+    (remove && remove === selected) ||
+    differs(options.modes[mode], policy()) ||
+    differs(options.tools, env.settings.options.tools);
   const save = async () => {
-    const persist =
-      changed ||
-      (remember ? provider : null) !== env.settings.startup ||
-      remove;
-    const prefs = persist
-      ? await call("configure", {
-          mode,
-          provider,
-          remember,
-          form,
-          remove,
-          discard: changed ? draft?.ticket || null : null,
-        })
-      : { ...env.settings, selected: provider };
+    const prefs = await call("configure", {
+      mode,
+      provider,
+      remember,
+      form,
+      remove,
+      options: quick ? null : options,
+      discard: changed ? draft?.ticket || null : null,
+    });
     const providerChanged = prefs.selected !== selected || !!form;
+    const redraw =
+      changed ||
+      differs(prefs.available, env.settings.available) ||
+      differs(prefs.options.general, env.settings.options.general);
+    const languageChanged =
+      prefs.options.general.language !== env.settings.options.general.language;
     loadPreferences(prefs);
     if (!quick) modal.close();
-    if (!changed) return;
-    if (draft?.ticket || (providerChanged && draft && !draft.architecture)) {
+    if (!redraw) return;
+    if (
+      changed &&
+      (draft?.ticket || (providerChanged && draft && !draft.architecture))
+    ) {
       const original = draft.text;
       dismiss();
       if (!words.value && original) words.value = original;
     }
-    $("#autoDraw").checked = false;
+    if (changed) $("#autoDraw").checked = false;
     renderFrame();
-    if (!base) showCanvas();
+    if (!base || (languageChanged && current())) showCanvas();
+    else tabs();
     renderChat();
     if (quick || (providerChanged && words.value)) focusInput();
   };

@@ -1,0 +1,203 @@
+"""Persist real desktop preferences without touching the user's profile or services."""
+
+import json
+import threading
+import time
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from alece import local_tools, mechanical, modes
+from alece.eda.client import LCEDA
+from alece.settings import defaults
+from alece.workbench import Desk, Notice
+from tests.model_fixtures import response
+from tests.test_guidance import GOAL, plan
+from tests.test_modes import FORM, TASK
+
+CUSTOM = "custom-012345abcdef"
+
+
+class Preferences(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.desk = Desk(self.root)
+        self.data = defaults()
+        self.policy = self.data["modes"][CUSTOM] = modes.preset("pro")
+        self.policy.update(name="易焊接", prompt="只选手焊友好的封装。\n列出取舍。")
+
+    def test_legacy_model_migration_and_custom_lifetime(self):
+        alias = self.desk.configure("standard", None, True, form=FORM)["selected"]
+        path = self.desk.settings.path
+        old = json.loads(path.read_text("utf8"))
+        del old["options"], old["active_mode"]
+        path.write_text(json.dumps(old), "utf8")
+        self.assertEqual(self.desk.home()["settings"]["options"], defaults())
+        self.data["general"].update(language="en", send="ctrl", text="large")
+        self.desk.configure(CUSTOM, alias, True, options=self.data)
+        fresh = Desk(self.root)
+        prefs = fresh.home()["settings"]
+        self.assertEqual(prefs["startup"], alias)
+        self.assertEqual(prefs["mode"], CUSTOM)
+        self.assertEqual(prefs["options"], self.data)
+        self.assertNotIn("sealed", str(prefs))
+        self.assertEqual(fresh.configure("teach", alias, True)["options"], self.data)
+        del self.data["modes"][CUSTOM]
+        fresh.configure("pro", alias, True, options=self.data)
+        self.assertNotIn(CUSTOM, fresh.home()["settings"]["options"]["modes"])
+
+    def test_prompt_is_scoped_to_design_not_probe_history_or_project(self):
+        for protocol in ("chat", "responses"):
+            with self.subTest(protocol=protocol):
+                alias = self.desk.configure(
+                    CUSTOM,
+                    None,
+                    True,
+                    form={**FORM, "protocol": protocol},
+                    options=self.data,
+                )["selected"]
+                answers = [
+                    response(FORM["model"], plan(), protocol),
+                    response(FORM["model"], {"ok": True}, protocol),
+                ]
+                with patch("alece.providers.post", side_effect=answers) as post:
+                    card = self.desk.preview(GOAL, provider=alias, work_mode=CUSTOM)
+                    self.desk.probe(alias)
+                    request, probe = [row.args[1] for row in post.call_args_list]
+                instruction = (
+                    request["messages"][0]["content"]
+                    if protocol == "chat"
+                    else request["instructions"]
+                )
+                self.assertIn(self.policy["prompt"], instruction)
+                self.assertIn(
+                    self.desk.home()["settings"]["instructions"]["pro"]["planner"],
+                    instruction,
+                )
+                user = (
+                    request["messages"][1] if protocol == "chat" else request["input"]
+                )
+                for target in (user, probe, card, self.desk.concepts):
+                    self.assertNotIn("手焊友好", str(target))
+                self.assertIsNone(modes.active.get())
+                self.assertIsNone(local_tools.paths.get())
+
+    def test_restricted_actions_stop_before_dispatch(self):
+        self.policy["base"] = "super"
+        self.policy["permissions"] = dict.fromkeys(self.policy["permissions"], False)
+        self.desk.configure(CUSTOM, None, False, options=self.data)
+        with (
+            patch("alece.providers.post", side_effect=AssertionError),
+            patch("threading.Thread.start", side_effect=AssertionError),
+        ):
+            with self.assertRaisesRegex(Notice, "自动绘制"):
+                self.desk.preview(
+                    GOAL,
+                    provider="deepseek",
+                    work_mode=CUSTOM,
+                    task=TASK,
+                    auto_draw=True,
+                )
+            with self.assertRaisesRegex(Notice, "查询"):
+                self.desk.find_parts("preview", query="test")
+            with self.assertRaisesRegex(Notice, "工程绘制"):
+                self.desk.start("ticket")
+            with self.assertRaisesRegex(Notice, "FreeCAD"):
+                self.desk.board_step("sample1", "one", 1.6, CUSTOM)
+        self.assertFalse(self.desk.job)
+        self.assertIsNone(modes.active.get())
+
+    def test_web_mode_cannot_be_overridden_by_a_stale_tab(self):
+        self.desk.configure(CUSTOM, None, False, options=self.data)
+        desk = Desk(self.root, follow_settings=True)
+        with self.assertRaisesRegex(Notice, "模式已变更"):
+            desk.preview(GOAL, provider="deepseek", work_mode="super")
+        with self.assertRaisesRegex(Notice, "自动绘制"):
+            desk.start("auto.earlier", automatic=True)
+
+    def test_invalid_options_cannot_clobber_saved_settings(self):
+        self.desk.configure("standard", None, False)
+        path = self.desk.settings.path
+        before = path.read_bytes()
+        for target, field, bad in (
+            (self.policy, "base", "other"),
+            (self.policy, "prompt", "a" * 401),
+            (self.policy, "name", "常规模式"),
+            (self.policy["permissions"], "auto", True),
+            (self.policy["permissions"], "step", 1),
+            (self.data["general"], "language", "xx"),
+            (self.data["tools"], "freecad", str(self.root / "not-installed.exe")),
+        ):
+            with (
+                self.subTest(field=field),
+                patch.dict(target, {field: bad}),
+                self.assertRaises(Notice),
+            ):
+                self.desk.configure(CUSTOM, None, False, options=self.data)
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_manual_tools_survive_restart_and_follow_worker(self):
+        eda, cad = self.root / "EDA", self.root / "CAD" / "bin"
+        (eda / "resources").mkdir(parents=True)
+        cad.mkdir(parents=True)
+        exe, python = eda / "lceda-pro.exe", cad / "python.exe"
+        for file in (exe, python, cad / "FreeCAD.exe", cad / "FreeCAD.pyd"):
+            file.touch()
+        self.data["tools"].update(eda=str(eda), freecad=str(cad / "FreeCAD.exe"))
+        with patch("alece.local_tools._candidates", return_value=[]):
+            self.desk.configure("pro", None, False, options=self.data)
+            fresh = Desk(self.root)
+            self.assertEqual(
+                fresh.home()["settings"]["detected"],
+                {"eda": str(exe), "freecad": str(python)},
+            )
+            with (
+                patch.object(
+                    fresh,
+                    "result",
+                    return_value={
+                        "state": "review",
+                        "board": {"holes": []},
+                        "version": "v",
+                    },
+                ),
+                patch(
+                    "alece.mechanical.export_step",
+                    side_effect=lambda *_: mechanical.executable(),
+                ),
+            ):
+                self.assertEqual(fresh.board_step("sample1", "v", 1.6, "pro"), python)
+            done = threading.Event()
+            used = []
+
+            def run(*args):
+                used.append(LCEDA(self.root, None).exe)
+                done.set()
+
+            fresh.drafts["temporary"] = (
+                {"description": "test"},
+                None,
+                time.monotonic(),
+            )
+            with patch.object(fresh, "_generate", side_effect=run):
+                fresh.start("temporary")
+                self.assertTrue(done.wait(3))
+            self.assertEqual(used, [str(exe)])
+            self.assertIsNone(local_tools.paths.get())
+            exe.unlink()
+            self.assertFalse(fresh.home()["eda"])
+            self.assertTrue(
+                fresh.configure("teach", None, False)["available"]["freecad"]
+            )
+
+    def test_tool_picker_cancel_and_wrong_executable(self):
+        with patch("alece.local_tools.browse", return_value=None):
+            self.assertTrue(self.desk.tool_path("eda", "browse")["cancelled"])
+        python = self.root / "python.exe"
+        python.touch()
+        for tool in local_tools.KINDS:
+            with self.assertRaises(Notice):
+                self.desk.tool_path(tool, "check", str(python))
+        with self.assertRaises(Notice):
+            self.desk.tool_path("other", "browse")

@@ -54,15 +54,17 @@ const path = require("node:path");
     assert.equal(posts.filter((r) => r === "/api/preview").length, 0);
     assert.equal(
       await p
-        .locator("#models input:checked, #models input[value=local]")
+        .locator('#models option:checked:not([value=""]), #models option[value=local]')
         .count(),
       0,
     );
-    assert.equal(await p.locator("#models input").count(), 2);
+    assert.equal(await p.locator('#models option:not([value=""])').count(), 2);
     assert.ok(await p.isDisabled("#modelList [data-act=probe]"));
     assert.doesNotMatch(await p.innerText("#modal"), /离线|本地解析|不联网/);
     await shot("settings-1631");
     assert.equal(await p.locator(".work-choice").count(), 4);
+    await p.click('[data-page=modes]');
+    await shot("modes-settings");
     await p.check("input[value=super]");
     await p.keyboard.press("Escape");
     assert.match(await p.innerText("#workMode"), /常规模式/);
@@ -92,8 +94,8 @@ const path = require("node:path");
     await p.reload();
     await p.waitForSelector("#workMode[data-mode=teach]");
     await settings();
-    assert.ok(await p.isChecked('#models input[value^="api-"]'));
-    await p.click('#models [data-act="editModel"]');
+    assert.match(await p.inputValue("#models"), /^api-/);
+    await p.click('#connectionInfo [data-act="editModel"]');
     assert.equal(await p.inputValue("#apiKey"), "");
     await p.keyboard.press("Escape");
     await send(process.env.GOAL);
@@ -116,7 +118,7 @@ const path = require("node:path");
     await p.waitForSelector('#log:has-text("任务已停止")');
     assert.equal(starts(), 0);
     await settings();
-    await p.click('#models [data-act="editModel"]');
+    await p.click('#connectionInfo [data-act="editModel"]');
     await click("removeModel");
     await click("removeModel");
     await p.waitForSelector("#modal:not([open])", { state: "attached" });
@@ -126,10 +128,10 @@ const path = require("node:path");
     const oldCount = posts.filter((r) => r === "/api/preview").length;
     await send(process.env.BOARD);
     await p.waitForSelector("#modal[open].settings-dialog");
-    assert.equal(await p.locator("#models input:checked").count(), 0);
-    assert.equal(await p.locator('#models input[value^="api-"]').count(), 0);
+    assert.equal(await p.inputValue("#models"), "");
+    assert.equal(await p.locator('#models option[value^="api-"]').count(), 0);
     assert.ok(await p.isDisabled("#modelList [data-act=probe]"));
-    await p.check("#models input[value=deepseek]");
+    await p.selectOption("#models", "deepseek");
     await apply();
     assert.equal(await p.inputValue("#words"), process.env.BOARD);
     assert.equal(posts.filter((r) => r === "/api/preview").length, oldCount);
@@ -148,6 +150,15 @@ const path = require("node:path");
     await p.click("[data-act=open][data-value=sample1]");
     await p.waitForSelector("[data-act=boardStep]");
     if (process.env.MODE_FREECAD) {
+      await settings();
+      await p.click("[data-page=tools]");
+      const python = await p.inputValue("#path-freecad");
+      assert.match(python, /python\.exe$/i);
+      await p.fill("#path-freecad", "");
+      await p.fill("#path-freecad", python);
+      await p.click("[data-tool=freecad][data-method=check]");
+      await p.waitForSelector('#state-freecad.ready:has-text("手动")');
+      await apply();
       await click("boardStep");
       await click("exportStep");
       await p.waitForSelector("#stepResult a");

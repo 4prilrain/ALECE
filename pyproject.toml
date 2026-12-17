@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alece"
-version = "17.4.3.dev0"
+version = "17.5.dev0"
 description = "Local, independently verified hardware design for LCEDA Pro"
 readme = "README.md"
 license = "AGPL-3.0-only"

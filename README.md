@@ -23,22 +23,24 @@
 
 ## 快速开始
 
-**[下载 Windows x64 版](https://github.com/4prilrain/ALECE/releases/download/dev17.4.3/ALECE-dev17.4.3-windows-x64.zip)** · [dev17.4.3 首个公开预览版与校验值](https://github.com/4prilrain/ALECE/releases/tag/dev17.4.3) · [下载 ESP32 示例工程](https://github.com/4prilrain/ALECE/releases/download/dev17.4.3/ALECE-dev17.4.3-ESP32.zip)
+**[下载 Windows x64 版](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-dev17.5-windows-x64.zip)** · [17.5 更新说明与校验值](https://github.com/4prilrain/ALECE/releases/tag/dev17.5) · [下载 ESP32 示例工程](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-ESP32.zip)
 
 完整解压到一个可写的新文件夹，双击 `ALECE.exe`。无需安装 Python。第一次打开可以直接在左侧查看六个示例工程，或用[首板核对](#离线体验)检查已有文件，不需要密钥。
 
 要让 ALECE 画一块新板子，请准备一个模型接口，并安装、登录嘉立创 EDA 专业版。例如，试着说 **「给我一块 ESP32 最小系统板。」**
 
-1. **连接模型。** 打开右上角设置，点「添加模型」，填写接口地址、模型 ID 和密钥。测试连接后，点「应用设置」。
+1. **连接模型。** 打开「设置 → 模型接入 → 添加模型」，填写接口地址、模型 ID 和密钥。测试连接后点「保存并选用」。已有连接可在「当前模型」下拉框切换。
 2. **描述需求。** 在常规模式下输入目标，点「开始设计」。先看供电、外部设备和使用方式。发现理解有误，直接补充条件。
-3. **生成工程。** 安装并登录嘉立创 EDA 专业版，确保能从终端调用 `lceda-pro.exe`。确认方案后点「生成电路板」，查看 PCB、各页原理图和待核对项。
+3. **生成工程。** 在「设置 → 本机工具」确认已找到嘉立创 EDA 专业版；也可点「浏览」选择 `lceda-pro.exe`，再点「应用设置」。确认方案后点「生成电路板」，查看 PCB、各页原理图和待核对项。
 4. **继续编辑。** 点「打开工程目录」，复制整个 `project` 目录，再用嘉立创 EDA 打开副本里的 `.eprj3`。只复制索引文件会丢失图纸。
+
+**想让 ALECE 记住你的设计偏好？** 在「设置 → 工作模式」中新建一个「手焊优先」模式，写下「优先选容易手工焊接的元件，并说明原因」。下次直接在对话框切换到这个模式。[查看设置与升级说明](docs/preview.md#工作台设置)
 
 <details>
 <summary><strong>模型、费用与数据去向</strong></summary>
 
 - **远程服务**：支持兼容 Chat Completions 或 Responses 的接口。需求、补充条件和相关设计信息（如候选接线、板框尺寸）会发给所选服务，不上传整个工程。测试连接和设计请求都可能计费。
-- **本机推理**：先启动 本机 llama.cpp 服务，再选择「本机 llama.cpp」，填入回环地址（例如 `http://127.0.0.1:8080/v1`）和模型 ID。服务未启用鉴权时密钥可留空。安装包不含模型权重或推理服务。
+- **本机推理**：先启动本机 llama.cpp 服务，再选择「llama.cpp · 关闭思考」，填入回环地址（例如 `http://127.0.0.1:8080/v1`）和模型 ID。服务未启用鉴权时密钥可留空。安装包不含模型权重或推理服务。
 - **密钥**：工作台用当前 Windows 用户的凭据加密保存密钥。请勿把密钥写进需求、项目文件或问题报告。[设置示例与数据位置](docs/preview.md#接入模型)
 
 </details>

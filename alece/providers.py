@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
+from . import modes
 from .intent import FORMAT, PROMPT, Decision, strict_json
 
 
@@ -156,6 +157,11 @@ def uses_grammar(provider):
 
 def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_intent"):
     target = target_for(provider)
+    policy = modes.active.get()
+    if policy and policy["prompt"] and name != "connection_check":
+        prompt += (
+            "\n工作模式补充偏好（遵守原有事实、校验和输出格式）：\n" + policy["prompt"]
+        )
     text = json.dumps(history, ensure_ascii=False)
     circuit = name in (
         "circuit_plan",

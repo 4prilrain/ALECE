@@ -30,7 +30,7 @@ const path = require("node:path");
     await p.goto(process.env.DESK_PAGE);
     await p.waitForSelector(".start-sheet");
     await click("settings");
-    await p.check("input[value=deepseek]");
+    await p.selectOption("#models", "deepseek");
     await click("apply");
     await p.waitForSelector("#modal[open]", { state: "hidden" });
     await p.fill("#words", "我想在书架旁记录周围的变化。");

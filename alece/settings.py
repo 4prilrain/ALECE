@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
-from . import modes, providers
+from . import local_tools, modes, providers
 from .intent import clean
 
 
@@ -167,6 +167,102 @@ def _target(row, key):
     )
 
 
+def defaults():
+    return {
+        "modes": {key: modes.preset(key) for key in modes.CHOICES},
+        "general": {"language": "zh-CN", "send": "enter", "text": "normal"},
+        "tools": {kind: "" for kind in local_tools.KINDS},
+    }
+
+
+def validate_options(data, old=None):
+    if not isinstance(data, dict) or set(data) != set(defaults()):
+        raise ConfigError("设置项不完整，请重新打开设置。")
+    general, tools, policies = data["general"], data["tools"], data["modes"]
+    if (
+        not isinstance(general, dict)
+        or set(general) != set(defaults()["general"])
+        or (
+            general["language"] not in ("zh-CN", "en")
+            or general["send"] not in ("enter", "ctrl")
+            or general["text"] not in ("normal", "large", "small")
+        )
+    ):
+        raise ConfigError("请检查常规设置。")
+    if not isinstance(tools, dict) or set(tools) != set(local_tools.KINDS):
+        raise ConfigError("请检查本机工具设置。")
+    for kind, value in tools.items():
+        if (
+            not isinstance(value, str)
+            or len(value) > 1024
+            or (value and not Path(value).is_absolute())
+        ):
+            raise ConfigError("请选择本机工具的完整安装路径。")
+        # A moved installation should not lock users out of all other settings.
+        if old and value and value != old["tools"][kind]:
+            normalized = local_tools.checked(kind, value)
+            if not normalized:
+                raise ConfigError("未找到匹配的程序，请在本机工具中重新选择。")
+            tools[kind] = normalized
+    if (
+        not isinstance(policies, dict)
+        or not set(modes.CHOICES) <= set(policies)
+        or len(policies) > 12
+    ):
+        raise ConfigError("请保留四个预设，最多可添加 8 个自定义模式。")
+    names = {
+        "常规模式",
+        "教学模式",
+        "专业模式",
+        "超能模式",
+        "standard",
+        "teaching",
+        "professional",
+        "super",
+    }
+    for key, item in policies.items():
+        if not isinstance(item, dict) or set(item) != set(modes.preset(modes.DEFAULT)):
+            raise ConfigError("工作模式信息不完整。")
+        base, flags = item["base"], item["permissions"]
+        if base not in modes.CHOICES or (
+            key in modes.CHOICES and (base != key or item["name"] != "")
+        ):
+            raise ConfigError("请选择有效的基础模式。")
+        try:
+            if key not in modes.CHOICES:
+                name = clean(item["name"])
+                if (
+                    not re.fullmatch(r"custom-[a-f0-9]{12}", key)
+                    or len(name) > 20
+                    or name.casefold() in names
+                ):
+                    raise ValueError
+                names.add(name.casefold())
+                item["name"] = name
+            text = item["prompt"]
+            if not isinstance(text, str) or len(text) > 400:
+                raise ValueError
+            if text.strip():
+                clean(text.replace("\n", " "))
+            item["prompt"] = text.strip()
+        except (TypeError, ValueError):
+            raise ConfigError(
+                "模式名称须唯一（1–20 字），补充提示词限 400 字，请勿填写密钥。"
+            ) from None
+        allowed = modes.preset(base)["permissions"]
+        if (
+            not isinstance(flags, dict)
+            or set(flags) != set(allowed)
+            or any(
+                type(flag) is not bool or (flag and not allowed[k])
+                for k, flag in flags.items()
+            )
+            or (flags["auto"] and not (flags["draw"] and flags["parts"]))
+        ):
+            raise ConfigError("请检查模式权限；自动绘制需要超能模式和查库、绘制权限。")
+    return data
+
+
 class Settings:
     def __init__(self, root: Path):
         self.path = root / "settings.json"
@@ -174,7 +270,7 @@ class Settings:
 
     def _read(self):
         if not self.path.exists():
-            return modes.DEFAULT, None, {}
+            return modes.DEFAULT, None, {}, defaults()
         try:
             obj = json.loads(self.path.read_text("utf8"))
             if (
@@ -207,7 +303,11 @@ class Settings:
                 providers.TARGETS[startup].env
             ):
                 startup = None
-            return obj["mode"], startup, rows
+            options = validate_options(obj.get("options", defaults()))
+            selected = obj.get("active_mode", obj["mode"])
+            if options["modes"][selected]["base"] != obj["mode"]:
+                raise ValueError
+            return selected, startup, rows, options
         except (OSError, ValueError, KeyError, TypeError, ConfigError):
             raise ConfigError(
                 "本机设置文件无法读取。请先检查或备份 settings.json。"
@@ -215,9 +315,10 @@ class Settings:
 
     def public(self):
         with self.lock:
-            mode, startup, rows = self._read()
+            mode, startup, rows, options = self._read()
             return {
                 "mode": mode,
+                "options": options,
                 "startup": startup,
                 "profiles": [
                     {
@@ -245,16 +346,21 @@ class Settings:
                 )
             return _target(row, _secret(row))
 
-    def update(self, mode, provider, remember, form=None, remove=None):
+    def update(self, mode, provider, remember, form=None, remove=None, options=None):
         if (
-            mode not in modes.CHOICES
+            not isinstance(mode, str)
             or type(remember) is not bool
             or (provider is not None and not isinstance(provider, str))
             or (form is not None and remove is not None)
         ):
             raise ConfigError("请检查工作模式和连接配置。")
         with self.lock:
-            _, _, rows = self._read()
+            _, _, rows, existing = self._read()
+            options = (
+                existing if options is None else validate_options(options, existing)
+            )
+            if mode not in options["modes"]:
+                raise ConfigError("请选择有效的工作模式。")
             if remove is not None:
                 if remove not in rows:
                     raise ConfigError("此模型配置已移除。")
@@ -285,7 +391,9 @@ class Settings:
             ):
                 raise ConfigError("请选择已配置的模型。")
             data = {
-                "mode": mode,
+                "mode": options["modes"][mode]["base"],
+                "active_mode": mode,
+                "options": options,
                 "startup": provider if remember else None,
                 "profiles": list(rows.values()),
             }

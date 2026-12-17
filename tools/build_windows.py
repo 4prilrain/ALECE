@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "ALECE-dev17.4.3-windows-x64"
+NAME = "ALECE-dev17.5-windows-x64"
 SAMPLES_SHA256 = "ba87dfed602899570322715da06815eff84cccbcc851bf076f0f2c57f3213dc5"
 
 
@@ -22,7 +22,9 @@ def build(samples):
         raise SystemExit("Use 64-bit Windows Python.")
     blob = samples.read_bytes()
     if sha256(blob).hexdigest() != SAMPLES_SHA256:
-        raise SystemExit("Unexpected sample archive. Use the dev17.4.3 examples ZIP.")
+        raise SystemExit(
+            "Unexpected sample archive. Use ALECE-examples.zip from the dev17.5 release."
+        )
     target = ROOT / "dist" / (NAME + ".zip")
     if target.exists():
         raise SystemExit(f"Not overwriting {target}")
@@ -43,7 +45,7 @@ def build(samples):
         ]:
             shutil.copyfile(src, stage / dest)
         (stage / "BUILD.txt").write_text(
-            f"{NAME}\nSource: https://github.com/4prilrain/ALECE/tree/dev17.4.3\n"
+            f"{NAME}\nSource: https://github.com/4prilrain/ALECE/tree/dev17.5\n"
             f"CPython {sys.version}\n{ssl.OPENSSL_VERSION}\nPyInstaller {pyinstaller.version}\n"
             "The Windows executable bundles the Python runtime, not LCEDA or model weights.\n",
             encoding="utf-8",
@@ -110,5 +112,5 @@ def build(samples):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("samples", type=Path, help="ALECE-dev17.4.3-examples.zip")
+    parser.add_argument("samples", type=Path, help="ALECE-examples.zip")
     build(parser.parse_args().samples)

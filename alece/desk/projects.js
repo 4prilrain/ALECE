@@ -314,12 +314,12 @@ function projectCanvas(d) {
       p.parts +
       " 件主板元件</p></div>"
     );
-  return `<section class="start-sheet"><div class="folio">${ic("pen")} 新建设计</div>
-    <h2>${styles[workMode].heading}</h2>
-    <p>${styles[workMode].lead}</p>
-    <div class="synthesis">${!selected ? btn("settings", ic("settings") + "设置模型连接", "primary") : ""}
-    ${btn("compose", ic("pen") + "写下我的想法", selected ? "primary" : "outline")}</div>
-    <div class="folio">从一句话开始 · 点一下可以改写</div><div class="routes">${prompts
+  return `<section class="start-sheet"><div class="folio">${ic("pen")} ${tr("新建设计", "New design")}</div>
+    <h2>${styleFor(workMode).heading}</h2>
+    <p>${workMode === "pro" && !allowed("step") ? policyDetail(policy()) : styleFor(workMode).lead}</p>
+    <div class="synthesis">${!selected ? btn("settings", ic("settings") + tr("设置模型连接", "Connect model"), "primary") : ""}
+    ${btn("compose", ic("pen") + tr("写下我的想法", "Write my idea"), selected ? "primary" : "outline")}</div>
+    <div class="folio">${tr("从一句话开始 · 点一下可以改写", "Start with an example · Click to edit")}</div><div class="routes">${tr(prompts, [["Remind me", "Tell me when the washing machine stops."], ["Keep count", "Count how often I open my cupboard each day."], ["Hands-free", "Use a foot switch to flip reference pictures while drawing."]])
       .map(([kind, text], i) =>
         btn(
           "fill",
@@ -329,7 +329,7 @@ function projectCanvas(d) {
         ),
       )
       .join("")}</div>
-    <p class="sheet-note">${!selected ? "可以先看示例或写下需求。选好模型后，只有点发送才会开始设计。" : workMode === "super" ? "只向所选模型发送需求。自动绘制需要本次授权，关键条件缺失时暂停。" : "先看使用方案，再判断哪些部分能画。点发送才会请求模型，绘图前会另外确认。"}</p></section>`;
+    <p class="sheet-note">${document.documentElement.lang === "en" ? (selected ? "Send to preview a design. Drawing requires confirmation." : "Explore examples or write a request. Only Send contacts a model.") : !selected ? "可以先看示例或写下需求。选好模型后，只有点发送才会开始设计。" : allowed("auto") ? "只向所选模型发送需求。自动绘制需要本次授权，关键条件缺失时暂停。" : "先看使用方案，再判断哪些部分能画。点发送才会请求模型，绘图前会另外确认。"}</p></section>`;
 }
 function projectNext(d) {
   if (d?.study) return '<div class="actions">'+btn('folder','打开工程目录','primary')+btn('resumeIdea','回到设计方案','outline')+'</div>';
@@ -453,7 +453,7 @@ function projectNext(d) {
       : "") +
     advice +
     '<p class="caution">未验证实物，暂不能下单。</p>' +
-    (env.eda ? "" : btn("settings", "未找到 EDA · 查看设置", "link")) +
+    (env.eda ? "" : btn("settings", "未找到 EDA · 查看设置", "link", "tools")) +
     '<div class="actions"><button class="primary" data-act="start" id="start" ' +
     (env.eda ? "" : "disabled") +
     ">" +

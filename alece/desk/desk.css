@@ -1,9 +1,9 @@
 :root {
-  --ink: #113b3e;
-  --muted: #5c7373;
+  --ink: #173d2d;
+  --muted: #586e61;
   --paper: #fbfaf5;
-  --mint: #d4f2e9;
-  --teal: #006e63;
+  --mint: #daefdf;
+  --solder: #006B32;
   --copper: #ff762f;
   --edge: #d6ded9;
   --night: #0d292e;
@@ -15,7 +15,7 @@
     sans-serif;
   color: var(--ink);
   background: var(--paper);
-  accent-color: var(--teal);
+  accent-color: var(--solder);
 }
 * {
   box-sizing: border-box;
@@ -138,19 +138,19 @@ code,
 }
 .primary,
 .send {
-  background: #07474a;
+  background: var(--solder);
   color: white;
   font-weight: 600;
 }
 .primary:hover:not(:disabled),
 .send:hover:not(:disabled) {
-  background: #006359;
+  background: #005126;
 }
 .outline {
   border: 1px solid #b3c4bb;
 }
 .link {
-  color: var(--teal);
+  color: var(--solder);
   font-weight: 600;
   padding: 1px 3px;
 }
@@ -179,19 +179,26 @@ code,
   align-items: center;
 }
 .topbar {
-  background: #fffefa;
-  border-bottom: 1px solid var(--edge);
+  background: var(--solder);
+  color: #fbf8ed;
+  border-bottom: 1px solid #005c2b;
   padding: 0 16px 0 20px;
   gap: 6px;
   min-width: 0;
 }
 .brand {
-  width: 98px;
+  flex: none;
+  width: 122px;
   height: auto;
-  margin-right: 16px;
+  margin-right: 12px;
 }
+.topbar button:hover:not(:disabled) {
+  background: #ffffff24;
+}
+.topbar button:active:not(:disabled) { background: #00291344; }
+.topbar button:focus-visible { outline-color: #fbf8ed; }
 .topbar > .icon {
-  color: #466364;
+  color: #fbf8ed;
 }
 .topbar .ic {
   width: 18px;
@@ -199,7 +206,7 @@ code,
 }
 .divider {
   height: 19px;
-  border-left: 1px solid var(--edge);
+  border-left: 1px solid #ffffff52;
   margin: 0 11px;
 }
 #crumb {
@@ -209,20 +216,21 @@ code,
   min-width: 0;
 }
 #crumb .ic {
-  color: var(--teal);
+  color: #ddf2df;
 }
 #crumb b {
   font-size: 14px;
 }
 #crumb .slash {
-  color: #8ca3a2;
+  color: #b2dabe;
 }
 #crumb > span:not(.slash) {
   text-overflow: ellipsis;
   overflow: hidden;
 }
 #crumb small {
-  background: #edf1eb;
+  color: #fffefa;
+  background: #ffffff24;
   padding: 0 6px;
   border-radius: 4px;
   font-size: 11px;
@@ -264,11 +272,11 @@ code,
   background: #fffefa;
   height: 37px;
   font-weight: 600;
-  color: #125451;
+  color: var(--solder);
   flex: none;
 }
 .new .ic {
-  color: #037567;
+  color: var(--solder);
 }
 .new:hover:not(:disabled) {
   background: var(--mint);
@@ -324,8 +332,8 @@ code,
   color: var(--muted);
 }
 #projects button.chosen {
-  background: #d7ede4;
-  color: #064d47;
+  background: var(--mint);
+  color: var(--solder);
 }
 #projects button.chosen:before {
   content: "";
@@ -335,7 +343,7 @@ code,
   top: calc(50% - 13px);
   position: absolute;
   border-radius: 0 3px 3px 0;
-  background: #078471;
+  background: var(--solder);
 }
 .history small {
   font-family: var(--mono);
@@ -417,7 +425,7 @@ dd {
   background: var(--copper);
 }
 #tabs .active .ic {
-  color: #087967;
+  color: var(--solder);
 }
 #tabs .icon {
   margin-left: 4px;
@@ -603,7 +611,7 @@ svg#drawing {
   background: #f2f6ef;
   padding: 9px 12px;
   margin: 6px 0;
-  border-left: 2px solid var(--teal);
+  border-left: 2px solid var(--solder);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -718,7 +726,7 @@ td:nth-child(1) {
 }
 td button {
   font: 13px var(--mono);
-  color: #00705f;
+  color: var(--solder);
   padding: 5px;
 }
 td button.active,
@@ -877,7 +885,7 @@ body.focus #agent {
   color: var(--muted);
 }
 .added b {
-  color: #00795c;
+  color: var(--solder);
 }
 .removed b {
   color: #b84e1e;
@@ -907,7 +915,7 @@ body.focus #agent {
 #presets .ic {
   width: 15px;
   height: 15px;
-  color: #0b796c;
+  color: var(--solder);
 }
 #presets button:hover {
   border-color: #98b7ae;
@@ -921,8 +929,8 @@ body.focus #agent {
   box-shadow: 0 2px 3px #1846370a;
 }
 .editor:focus-within {
-  border-color: #078775;
-  box-shadow: 0 0 0 2px #73e6c648;
+  border-color: var(--solder);
+  box-shadow: 0 0 0 2px #67b67a38;
 }
 .editor:before {
   position: absolute;
@@ -1020,7 +1028,7 @@ textarea::placeholder {
   color: var(--muted);
 }
 #status li.now {
-  color: var(--teal);
+  color: var(--solder);
   font-weight: 600;
 }
 #status li.done {
@@ -1030,8 +1038,8 @@ textarea::placeholder {
   color: var(--copper);
 }
 #statusbar {
-  background: #073e46;
-  color: #d0e9e4;
+  background: #064626;
+  color: #e0f1e4;
   font-size: 12px;
   gap: 18px;
   padding: 0 17px;
@@ -1055,7 +1063,7 @@ textarea::placeholder {
 #statusbar i {
   height: 7px;
   width: 7px;
-  background: #73e6c6;
+  background: #82eda2;
   border-radius: 50%;
 }
 #statusbar .warn {
@@ -1066,12 +1074,12 @@ textarea::placeholder {
 }
 #statusbar .version {
   font: 12px var(--mono);
-  color: #a6d2c7;
-  border-left: 1px solid #3e6869;
+  color: #b6daba;
+  border-left: 1px solid #467459;
   padding-left: 15px;
 }
 #statusbar .review-status {
-  color: #a0efd6;
+  color: #abedb7;
 }
 dialog {
   width: min(490px, 93vw);
@@ -1220,7 +1228,7 @@ dialog .actions {
     grid-template-rows: 44px minmax(0, 1fr) 25px;
   }
   .brand {
-    width: 71px;
+    width: 96px;
   }
   .topbar > .icon {
     width: 28px;
@@ -1477,7 +1485,7 @@ dialog .actions {
   margin-top: 3px;
   width: 15px;
   height: 15px;
-  color: var(--teal);
+  color: var(--solder);
 }
 .impact .diff-title {
   align-items: center;
@@ -1490,7 +1498,7 @@ dialog .actions {
 }
 .impact .diff-title button,
 .impact .origin {
-  color: var(--teal);
+  color: var(--solder);
   font-size: 12px;
   padding: 2px 4px;
   gap: 4px;
@@ -1500,7 +1508,7 @@ dialog .actions {
   height: 14px;
 }
 .impact .added {
-  color: #00735c;
+  color: var(--solder);
 }
 .impact .removed {
   color: #a13d1d;
@@ -1652,7 +1660,7 @@ dialog .actions {
   align-items: center;
   gap: 9px;
   font-weight: 600;
-  color: var(--teal);
+  color: var(--solder);
   font-size: 13px;
 }
 .folio .ic {
@@ -1674,7 +1682,7 @@ button.route {
 }
 .route small {
   font: 12px var(--mono);
-  color: var(--teal);
+  color: var(--solder);
   border-left: 2px solid #de6b25;
   padding-left: 10px;
 }
@@ -1695,7 +1703,7 @@ button.route {
   font-style: normal;
 }
 .route .ic {
-  color: var(--teal);
+  color: var(--solder);
 }
 button.route:hover,
 button.route:focus-visible {
@@ -1709,7 +1717,7 @@ button.route:focus-visible {
   background: #fffef9;
   padding: clamp(17px, 2.5vw, 34px);
   border: 1px solid #cadbd3;
-  border-top: 3px solid var(--teal);
+  border-top: 3px solid var(--solder);
   margin-block: auto;
 }
 .idea h2 {
@@ -1796,7 +1804,7 @@ button.route:focus-visible {
   height: 23px;
   width: 32px;
   margin-inline: 7px;
-  color: var(--teal);
+  color: var(--solder);
 }
 #log [data-act="candidate"] {
   white-space: normal;
@@ -1835,7 +1843,7 @@ button.route:focus-visible {
   text-align: left;
 }
 .rail b {
-  color: var(--teal);
+  color: var(--solder);
 }
 .rail span {
   display: flex;
@@ -1928,7 +1936,7 @@ button.route:focus-visible {
 }
 .payload {
   background: #e6f5ed;
-  border-left: 3px solid var(--teal);
+  border-left: 3px solid var(--solder);
   padding: 12px;
   margin: 16px 0;
   color: #134c45;
@@ -2004,7 +2012,7 @@ button.route:focus-visible {
   font: 600 16px/1.5 var(--mono);
 }
 .parts-sheet h4 span {
-  color: var(--teal);
+  color: var(--solder);
   font-size: 14px;
 }
 .parts-sheet a,
@@ -2056,7 +2064,7 @@ dialog.wire-dialog {
 }
 #wireForm legend {
   font: 600 13px var(--mono);
-  color: var(--teal);
+  color: var(--solder);
 }
 #wireForm fieldset label {
   margin-top: 3px;
@@ -2065,13 +2073,13 @@ dialog.wire-dialog {
   display: none;
 }
 #wireForm .link {
-  color: var(--teal);
+  color: var(--solder);
 }
 #wireForm button[type="submit"] {
   margin-top: 9px;
 }
 .wiring-sheet {
-  border-bottom: 2px solid var(--teal);
+  border-bottom: 2px solid var(--solder);
   padding-bottom: 16px;
 }
 .wiring-sheet[data-state="blocked"] h3 {
@@ -2094,7 +2102,7 @@ dialog.wire-dialog {
   margin: 10px 0;
   font: 12px/1.5 var(--mono);
   color: #27554a;
-  border-left: 2px solid var(--teal);
+  border-left: 2px solid var(--solder);
 }
 .wiring-sheet table {
   width: 100%;
@@ -2111,7 +2119,7 @@ dialog.wire-dialog {
   vertical-align: top;
 }
 .wiring-sheet th {
-  color: var(--teal);
+  color: var(--solder);
   font-weight: 600;
 }
 @media (max-width: 500px) {
@@ -2139,7 +2147,7 @@ dialog.wire-dialog {
   display: flex;
   gap: 7px;
   align-items: center;
-  color: var(--teal);
+  color: var(--solder);
   font: 12px/1.5 var(--mono);
   margin: 10px 0;
 }
@@ -2219,7 +2227,7 @@ dialog.sheet-zoom {
   margin: 15px 0;
   padding: 13px 16px;
   background: #eff5ef;
-  border-left: 2px solid var(--teal);
+  border-left: 2px solid var(--solder);
   overflow-wrap: anywhere;
 }
 .link-counts {
@@ -2231,7 +2239,7 @@ dialog.sheet-zoom {
 }
 .link-counts b {
   font: 600 18px var(--mono);
-  color: var(--teal);
+  color: var(--solder);
   margin-right: 3px;
 }
 .module-links .wire-path {
@@ -2243,12 +2251,12 @@ dialog.sheet-zoom {
 }
 #hostOptions {
   padding: 0 14px 10px;
-  border-left: 2px solid var(--teal);
+  border-left: 2px solid var(--solder);
   background: #eff5ef;
   display: flow-root;
 }
 #hostOptions summary {
-  color: var(--teal);
+  color: var(--solder);
   cursor: pointer;
   font-size: 13px;
 }
@@ -2352,7 +2360,7 @@ dialog.sheet-zoom {
 }
 .pad-lead {
   font: 15px/1.6 var(--mono);
-  color: var(--teal);
+  color: var(--solder);
 }
 .pad-peers {
   font-size: 12px;
@@ -2360,7 +2368,7 @@ dialog.sheet-zoom {
 }
 .pad-peers button {
   font: 13px/1.4 var(--mono);
-  color: var(--teal);
+  color: var(--solder);
   background: #e6f1ec;
   border-radius: 2px;
 }
@@ -2382,7 +2390,7 @@ dialog.sheet-zoom {
 }
 .pad-tasks summary {
   cursor: pointer;
-  color: var(--teal);
+  color: var(--solder);
 }
 .pad-tasks span {
   font-size: 12px;
@@ -2397,13 +2405,13 @@ dialog.sheet-zoom {
   font-weight: 650;
 }
 .pad-tasks .task-connected {
-  color: var(--teal);
+  color: var(--solder);
 }
 .pad-tasks code {
   display: block;
   font: 12px/1.75 var(--mono);
   padding: 1px 12px;
-  color: var(--teal);
+  color: var(--solder);
   background: #eff5ef;
 }
 @media (max-width: 600px) {
@@ -2427,7 +2435,7 @@ dialog.sheet-zoom {
 .guide-review {
   padding: 10px 14px;
   margin: 14px 0;
-  border-left: 2px solid var(--teal);
+  border-left: 2px solid var(--solder);
   background: #eaf5ef;
   color: #254f48;
 }
@@ -2436,7 +2444,7 @@ dialog.sheet-zoom {
   margin: 10px 0;
 }
 .decided b {
-  color: var(--teal);
+  color: var(--solder);
 }
 .engineering {
   margin-top: 18px;
@@ -2444,7 +2452,7 @@ dialog.sheet-zoom {
   border-block: 1px solid var(--edge);
 }
 .engineering summary {
-  color: var(--teal);
+  color: var(--solder);
   cursor: pointer;
 }
 .discrepancy,
@@ -2452,7 +2460,7 @@ dialog.sheet-zoom {
   padding: 15px 18px;
   margin-block: 18px;
   background: #eaf5ef;
-  border-left: 3px solid var(--teal);
+  border-left: 3px solid var(--solder);
   overflow-wrap: anywhere;
 }
 .discrepancy {
@@ -2476,7 +2484,7 @@ dialog.sheet-zoom {
   border-top: 1px solid #163d3c24;
 }
 .intent-row b {
-  color: var(--teal);
+  color: var(--solder);
   min-width: 6em;
 }
 .intent-row div {
@@ -2542,7 +2550,7 @@ dialog.guide-dialog {
   background: #f9faf5;
 }
 .guide-options button:hover {
-  border-color: var(--teal);
+  border-color: var(--solder);
 }
 .guide-options small {
   display: block;
@@ -2552,12 +2560,12 @@ dialog.guide-dialog {
 }
 .guide-options button[aria-pressed="true"] {
   background: #dff5e9;
-  border-color: var(--teal);
-  box-shadow: inset 0 0 0 1px var(--teal);
+  border-color: var(--solder);
+  box-shadow: inset 0 0 0 1px var(--solder);
 }
 .guide-options button[aria-pressed="true"] b:before {
   content: "✓ ";
-  color: var(--teal);
+  color: var(--solder);
 }
 .guide-other {
   display: flex;
@@ -2615,11 +2623,11 @@ dialog.guide-dialog {
   }
 }
 
-/* The four-position selector is shared by the chat strip and the setup sheet. */
+/* Chat mode shortcut and preferences. */
 #workMode {
   font-size: 13px;
   padding: 5px 8px;
-  color: var(--teal);
+  color: var(--solder);
   background: #eff6f1;
   gap: 6px;
 }
@@ -2664,7 +2672,7 @@ dialog.guide-dialog {
   flex: 1;
 }
 #modeList [aria-checked="true"] {
-  color: var(--teal);
+  color: var(--solder);
   background: #e3f3eb;
 }
 #modeList small {
@@ -2675,318 +2683,244 @@ dialog.guide-dialog {
   font-size: 13px;
   color: #803f15;
 }
-#autoPermit label,
-.remember,
-.probe-row,
-.pref-foot,
-.pref-head,
-.model-row,
-.model-row label,
-.work-choice,
-.device-status span,
-.pilot,
-.mode-sheet strong {
+#workMode { min-width: 0; max-width: 58%; }
+#workMode span, .work-choice span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#modeList span { min-width: 0; overflow-wrap: anywhere; }
+:root[data-text="large"] :is(#log, #words, #words::placeholder) { font-size: 16px; }
+:root[data-text="small"] :is(#log, #words, #words::placeholder) { font-size: 13px; }
+#autoPermit label, .remember, .pilot, .mode-sheet strong,
+.pref-head, .pref-foot, .pref-subhead, .probe-row, .permission,
+.tool-input, .tool-actions, .general-field, #connectionInfo {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
 }
-#autoPermit label,
-.remember,
-.work-choice,
-.model-row label {
-  cursor: pointer;
-}
-#autoPermit input,
-.remember input,
-.model-row input,
-.work-choice input {
-  flex: none;
+#autoPermit label, .remember, .permission, .work-choice { cursor: pointer; }
+#autoPermit input, .remember input, .work-choice input { flex: none; }
+#stepThickness {
+  display: block; width: 100%; margin-top: 4px; padding: 6px 8px;
+  border: 1px solid #bbcbc3; border-radius: 4px; color: var(--ink); font: inherit;
 }
 dialog.settings-dialog {
   padding: 0;
-  width: min(878px, 94vw);
-  max-height: 91dvh;
+  width: min(936px, 94vw);
+  height: min(722px, 91dvh);
+  max-height: 96dvh;
   overflow: hidden;
   background: #fffefa;
+  border: 0;
 }
-.settings-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-.settings-dialog .sectionHead {
+.settings-dialog[open] { display: flex; flex-direction: column; }
+.settings-dialog::backdrop { background: #0e241c59; }
+.settings-dialog .sectionHead, .pref-foot {
   flex: none;
   margin: 0;
-  border-bottom: 1px solid var(--edge);
-  padding: 14px 19px 14px 25px;
-  background: #f6f7f1;
+  padding: 13px 22px;
+  gap: 12px;
 }
-.settings-dialog h2 {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.settings-dialog h2 .ic {
-  width: 20px;
-  height: 20px;
-  color: var(--teal);
-}
-.settings-dialog .sectionHead:after {
-  content: "";
-  order: -1;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 78px;
-  height: 3px;
-  background: var(--copper);
-}
+.settings-dialog .sectionHead { border-bottom: 1px solid var(--edge); }
+.settings-dialog h2 { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.settings-dialog h2 .ic { width: 20px; height: 20px; color: var(--solder); }
 .preferences {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  overflow-y: auto;
+  grid-template-columns: 188px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
-  overscroll-behavior: contain;
-}
-.preferences section {
-  padding: 22px 26px 20px;
-  min-width: 0;
-}
-.pref-head {
-  justify-content: space-between;
-  min-height: 29px;
-  margin-bottom: 12px;
-}
-.pref-head h3 {
-  margin: 0;
-  font-size: 16px;
-}
-.pref-head .link {
-  font-size: 13px;
-  gap: 4px;
-}
-.trace-line {
-  display: block;
   flex: 1;
-  height: 1px;
-  background: var(--edge);
-  margin-left: 9px;
-  position: relative;
+  font-size: 14px;
 }
-.trace-line:after {
+.pref-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 21px 12px 15px;
+  gap: 5px;
+  background: #f3f6f0;
+  border-right: 1px solid var(--edge);
+  overflow: auto;
+}
+.pref-nav button {
+  position: relative;
+  gap: 12px;
+  justify-content: flex-start;
+  color: #415c4d;
+  padding: 10px 14px;
+  min-height: 40px;
+}
+.pref-nav button[aria-current="page"] {
+  background: #dfeee1;
+  color: var(--solder);
+  font-weight: 650;
+}
+.pref-nav button[aria-current="page"]:after {
   content: "";
-  background: #fffefa;
-  position: absolute;
-  right: 0;
-  top: -3px;
-  border: 2px solid var(--copper);
-  border-radius: 50%;
   height: 4px;
   width: 4px;
-}
-.work-choice {
-  position: relative;
-  padding: 13px 10px 13px 14px;
-  gap: 13px;
-  border-bottom: 1px solid var(--edge);
-}
-.work-choice:first-child {
-  border-top: 1px solid var(--edge);
-}
-.work-choice > input {
-  order: 3;
-}
-.work-choice > .ic {
-  height: 21px;
-  width: 21px;
-  color: #426560;
-  align-self: flex-start;
-  margin-top: 1px;
-}
-.work-choice > span {
-  flex: 1;
-}
-.work-choice small {
-  font-size: 13px;
-  line-height: 1.6;
-  margin-top: 3px;
-}
-.work-choice:hover,
-.model-row:has(input:enabled):hover {
-  background: #f3f7f2;
-}
-.work-choice:has(:checked) {
-  background: #e9f5ed;
-  box-shadow: inset 3px 0 var(--teal);
-}
-.work-choice:has(:checked) b,
-.work-choice:has(:checked) .ic {
-  color: var(--teal);
-}
-.work-choice[data-style="super"] > .ic {
-  color: #bb5417;
-}
-.device-status {
-  padding-top: 15px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 5px 16px;
-  font-size: 13px;
-}
-.device-status > b {
-  grid-row: span 2;
-}
-.device-status span {
-  min-width: 0;
-}
-.device-status i {
-  font-style: normal;
-  color: #93511e;
-  font-size: 12px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
   margin-left: auto;
 }
-.device-status i.ok {
-  color: var(--teal);
+.pref-brand {
+  flex: none;
+  width: 92px;
+  height: auto;
+  margin: auto 14px 4px;
+  padding-top: 14px;
 }
-.device-status details {
-  grid-column: 1/-1;
-  margin: 4px 0;
-}
-.model-panel {
-  border-left: 1px solid var(--edge);
-  background: #fbfbf7;
-}
-#models {
-  max-height: 265px;
-  overflow-y: auto;
-  border-block: 1px solid var(--edge);
-}
-.model-row + .model-row {
-  border-top: 1px solid var(--edge);
-}
-.model-row {
-  padding-right: 8px;
-}
-.model-row label {
-  flex: 1;
-  padding: 11px 9px;
-  min-width: 0;
-  gap: 12px;
-}
-.model-row:has(:checked) {
-  background: #e9f5ed;
-}
-.model-empty {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--edge);
-  margin-bottom: 16px;
-}
-.model-empty p {
-  font-size: 13px;
-  line-height: 1.75;
-  color: var(--muted);
-  margin: 6px 0 14px;
-}
-.model-row label span {
+.pref-page {
+  padding: 24px clamp(20px, 3vw, 38px) 26px;
+  overflow: auto;
+  overscroll-behavior: contain;
   min-width: 0;
   overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
 }
-.model-row small {
-  margin-top: 1px;
+.pref-head { margin-bottom: 22px; min-height: 33px; }
+.pref-head, .pref-subhead, .general-field, .permission { justify-content: space-between; }
+.pref-head h3 { font-size: 20px; margin: 0; letter-spacing: -.02em; }
+.pref-subhead { margin: 18px 0 9px; }
+.pref-page button, .pref-page a { font-size: 13px; }
+.pref-page .primary, .pref-foot .primary { padding: 8px 17px; font-size: 14px; }
+.pref-page button.outline { padding: 6px 12px; }
+.pref-page button.danger { color: #9e401a; margin-left: auto; }
+.pref-page .field, #modelEditor label, .pref-grid label, .prompt-label {
+  display: block; font-size: 13px; min-width: 0; font-weight: 600;
 }
-.model-row .icon {
-  color: var(--teal);
-}
-.probe-row {
-  margin: 15px 0;
-  flex-wrap: wrap;
-  font-size: 13px;
-}
-.probe-row button {
-  padding: 5px 11px;
-}
-.probe-row .danger {
-  color: #963510;
-  margin-left: auto;
-}
-.preferences details {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.75;
-}
-.preferences details summary {
-  color: #315958;
-  font-size: 13px;
-}
-.preferences .disclosure {
-  margin: 9px 0;
-}
-.remember {
-  margin: 16px 0 5px;
-  font-size: 13px;
-}
-.pref-foot {
-  flex: none;
-  gap: 12px;
-  border-top: 1px solid var(--edge);
-  padding: 14px 25px;
-  background: #f6f7f1;
-}
-.pref-foot .primary {
-  padding: 8px 17px;
-}
-#modelEditor label {
-  display: block;
-  font-size: 13px;
-  margin: 10px 0;
-}
-#modelEditor label small {
-  display: inline;
-  margin-left: 5px;
-}
-#modelEditor input,
-#modelEditor select,
-#stepThickness {
-  display: block;
-  width: 100%;
-  height: 35px;
-  border: 1px solid #bbcbc3;
-  background: #fff;
-  border-radius: 4px;
-  padding: 4px 8px;
-  font: inherit;
+.pref-page :is(input:not([type=checkbox], [type=radio]), select, textarea) {
+  background-color: white;
   color: var(--ink);
-  margin-top: 4px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #b7c7ba;
+  border-radius: 5px;
+  font: 14px/1.5 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  padding: 7px 10px;
+  margin-top: 5px;
+  height: 38px;
 }
-#modelEditor input:focus,
-#modelEditor select:focus {
-  outline: 2px solid var(--teal);
+.pref-page select { cursor: pointer; text-overflow: ellipsis; }
+.pref-page :is(select, textarea, input):focus-visible {
+  outline: 2px solid var(--solder);
   outline-offset: -1px;
 }
-#prefFeedback {
+.pref-page #models { height: 44px; font-size: 15px; font-weight: 600; }
+#connectionInfo { margin-top: 12px; justify-content: space-between; flex-wrap: wrap; }
+#connectionInfo b { font: 13px var(--mono); }
+#connectionInfo > div { min-width: 0; }
+.model-empty { padding: 0 0 7px; }
+.model-empty p, .tool-entry p, .mode-intro {
+  font-size: 13px; line-height: 1.7; color: var(--muted); margin: 6px 0 14px;
+}
+.probe-row { flex-wrap: wrap; margin-top: 18px; }
+.remember { margin-top: 18px; font-size: 13px; }
+.pref-help { border-top: 1px solid var(--edge); margin-top: 24px; padding-top: 6px; }
+.pref-page details { margin: 12px 0; font-size: 13px; color: var(--muted); }
+.pref-page summary { color: var(--ink); font-weight: 500; }
+.pref-page details[open] summary { margin-bottom: 6px; }
+.pref-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+#modelEditor label, #pane-modes .pref-grid { margin: 12px 0; }
+#modelEditor .pref-grid label { margin: 0 0 5px; }
+#modelEditor label small, .prompt-label small { display: inline; margin-left: 6px; font-weight: 400; }
+#modelEditor #apiBase, #modelEditor #apiModel, .tool-input input[type=text] { font: 13px var(--mono); }
+.work-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.work-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 7px;
   font-size: 13px;
-  color: var(--teal);
-  overflow-wrap: anywhere;
+  padding: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
 }
-#prefFeedback:not(:empty) {
-  margin-top: 10px;
+.work-choice input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.work-choice:hover { border-color: #92b69e; }
+.work-choice:has(:checked) { color: var(--solder); border-color: var(--solder); background: #edf7ee; font-weight: 650; }
+.work-choice:has(:focus-visible) { outline: 2px solid #e97127; outline-offset: 1px; }
+.mode-intro { margin: 10px 0 15px; }
+.instructions {
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 10px 14px;
+  border-left: 3px solid var(--solder);
+  background: #f2f6ef;
+  color: #354d40;
 }
-#prefFeedback.failed {
-  color: #9c3e1a;
+.instructions details { margin: 6px 0 0; }
+.instructions summary { color: var(--solder); }
+.prompt-label { margin-top: 14px; }
+.pref-page #modePrompt { min-height: 66px; height: auto; resize: vertical; }
+.permission, .general-field { padding: 11px 0; border-top: 1px solid var(--edge); gap: 18px; }
+.permissions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 26px; }
+.permission { align-items: flex-start; gap: 12px; }
+.permission input { margin-top: 2px; }
+.permission small, .general-field small { margin-top: 2px; }
+.permission:has(:disabled) { cursor: default; color: var(--muted); }
+.permission input {
+  appearance: none; position: relative; flex: none; width: 34px; height: 20px;
+  border-radius: 11px; background: #8a9b8d; cursor: pointer;
+}
+.permission input:after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px;
+  background: white; border-radius: 50%;
+}
+.permission input:checked { background: var(--solder); }
+.permission input:checked:after { left: 17px; }
+.permission input:disabled { opacity: .45; cursor: default; }
+.general-field { padding: 18px 0; }
+.general-field select { max-width: 174px; flex: none; }
+.tool-entry { border-bottom: 1px solid var(--edge); padding-bottom: 22px; margin-bottom: 20px; }
+.tool-entry .pref-subhead b { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.tool-entry .ic { color: var(--solder); }
+.tool-state { display: inline-flex; align-items: center; gap: 7px; color: #974009; font-size: 12px; }
+.tool-state:before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.tool-state.ready { color: var(--solder); }
+.tool-input input[type=text] { margin: 0; }
+.tool-actions { margin: 12px 0 0; gap: 7px 16px; flex-wrap: wrap; }
+.tool-actions a { color: var(--solder); margin-left: auto; text-underline-offset: 3px; }
+.pref-foot { border-top: 1px solid var(--edge); background: #fafbf6; }
+.pref-foot > div:first-child { min-width: 0; max-height: 5em; overflow: auto; }
+#prefFeedback { font-size: 13px; color: var(--solder); overflow-wrap: anywhere; }
+#prefFeedback.failed { color: #9c3e1a; }
+@media (max-width: 740px) {
+  dialog.settings-dialog { width: 96vw; height: 94dvh; max-width: 96vw; }
+  .settings-dialog .sectionHead, .pref-foot { padding: 10px 14px; gap: 6px; }
+  .preferences { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .pref-nav { flex-direction: row; gap: 3px; border: 0; border-bottom: 1px solid var(--edge); padding: 6px 8px; }
+  .pref-nav button { justify-content: center; padding: 6px; font-size: 13px; min-height: 35px; flex: 1; }
+  .pref-nav .ic, .pref-nav button[aria-current="page"]:after, .pref-brand { display: none; }
+  .pref-page { padding: 16px 14px; scrollbar-gutter: auto; }
+  .pref-head { margin-bottom: 15px; flex-wrap: wrap; }
+  .pref-head h3 { font-size: 17px; }
+  .permissions { grid-template-columns: minmax(0,1fr); }
+  .pref-grid, .general-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .general-field select { max-width: 100%; }
+  .work-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tool-entry .pref-subhead, .pref-foot { flex-wrap: wrap; }
+  .tool-actions { gap: 9px; }
+  .tool-actions a { margin-left: 3px; }
+  .pref-foot > div:first-child:has(#prefFeedback:not(:empty)) { flex-basis: 100%; }
+  .pref-foot #prefNote { display: none; }
 }
 #stepResult a {
-  color: var(--teal);
+  color: var(--solder);
   font-weight: 600;
 }
 .mode-sheet {
   margin: 14px 0;
   padding: 11px 13px;
   background: #f3f6ef;
-  border-left: 2px solid var(--teal);
+  border-left: 2px solid var(--solder);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 .mode-sheet strong {
-  color: var(--teal);
+  color: var(--solder);
 }
 .mode-sheet p {
   margin: 5px 0;
@@ -3011,27 +2945,6 @@ dialog.settings-dialog {
   font-size: 13px;
 }
 @media (max-width: 740px) {
-  .preferences {
-    display: block;
-  }
-  .preferences section {
-    padding: 15px;
-  }
-  .settings-dialog .sectionHead,
-  .pref-foot {
-    padding: 10px 15px;
-  }
-  .work-choice {
-    padding: 10px 8px;
-    gap: 9px;
-  }
-  .model-panel {
-    border: 0;
-    border-top: 1px solid var(--edge);
-  }
-  .pref-foot small {
-    display: none;
-  }
   #workMode {
     gap: 4px;
     font-size: 12px;
@@ -3066,7 +2979,7 @@ dialog.settings-dialog {
   position: absolute;
   content: "";
   inset: 19px auto 19px 1px;
-  border-left: 2px solid var(--teal);
+  border-left: 2px solid var(--solder);
 }
 .report .measure-view h3 {
   margin: 5px 0;
@@ -3086,7 +2999,7 @@ dialog.settings-dialog {
 }
 .measure-view summary,
 #measureForm summary {
-  color: var(--teal);
+  color: var(--solder);
   font-size: 13px;
   cursor: pointer;
 }
@@ -3114,7 +3027,7 @@ dialog.measure-dialog {
 }
 #measureForm label:has(input:checked) {
   background: #eef8f3;
-  border-color: var(--teal);
+  border-color: var(--solder);
 }
 #measureForm input {
   margin: 5px 0 0;
@@ -3123,7 +3036,7 @@ dialog.measure-dialog {
 #measureForm strong {
   display: inline-block;
   font: 600 13px/1.6 var(--mono);
-  color: var(--teal);
+  color: var(--solder);
   margin-left: 9px;
 }
 #measureForm small {
