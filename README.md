@@ -115,6 +115,14 @@ python -X utf8 -m unittest discover -s tests -t .
 | `.github/` | 问题反馈模板和预留的工作流目录 |
 | `tools/` | Windows 发行包构建与版本资源 |
 
+## 参赛信息
+
+ALECE 参与嘉立创 EDA AI 驱动硬件开发工具生态热身赛，参赛赛道为 **AI Agent 赛道**。
+
+**#嘉立创EDA AI生态热身赛**
+
+[赛事官网](https://oshwhub.com/activities/ai-hardware-tool-ecosystem)
+
 ## 许可证
 
 ALECE 源代码采用 [GNU Affero 通用公共许可证](LICENSE)，仅限第 3 版（`AGPL-3.0-only`）。
