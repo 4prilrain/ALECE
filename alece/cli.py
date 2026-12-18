@@ -6,7 +6,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import benchmark, host, investigation, station
+from . import benchmark, health, host, investigation, station
 from .assembly import assemble, audit_assembly
 from .dialog import ask, compare
 from .eda.client import write
@@ -22,6 +22,10 @@ def main(argv=None):
         prog="alece", description="ALECE · 控制台与环境站硬件模块"
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    diagnostic = commands.add_parser(
+        "health", help="检查工作台环境和 EDA CLI，不请求模型"
+    )
+    diagnostic.add_argument("--json", action="store_true", help="输出脱敏的 JSON 结果")
     bus = commands.add_parser("plan-bus", help="预览主控端上拉的 3.3 V I2C 无源扩展板")
     bus.add_argument("spec", type=Path, help="i2c.fanout/1 规格文件")
     bus.add_argument("--out", dest="root", type=Path, required=True)
@@ -183,6 +187,8 @@ def main(argv=None):
         "station-status", help="离线核对环境站版本，绝不重放"
     ).add_argument("root", type=Path)
     args = parser.parse_args(argv)
+    if args.command == "health":
+        return health.run(Path.cwd() / "runs", as_json=args.json)
     root = (
         getattr(args, "root", None)
         or Path("runs") / f"{args.command}-{datetime.now():%Y%m%d-%H%M%S-%f}"

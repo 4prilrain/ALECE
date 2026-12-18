@@ -1,0 +1,191 @@
+"""Explicit desktop preflight. No model requests, project access or raw tool output."""
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from . import local_tools, mechanical, providers
+from .settings import ConfigError, Settings
+
+
+def settings_root(runs):
+    local = os.getenv("LOCALAPPDATA")
+    return Path(local).resolve() / "ALECE" if local else runs.resolve() / ".settings"
+
+
+def writable(directory):
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=directory, prefix=".alece-probe-") as probe:
+            probe.write(b"ok")
+            probe.flush()
+    except OSError:
+        return False
+    return True
+
+
+def cli_status(exe):
+    # Never accept a command, options or executable path from the HTTP request.
+    try:
+        result = subprocess.run(
+            [exe, "--help"],
+            cwd=Path(exe).parent,
+            timeout=8,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            env={
+                k: v
+                for k, v in os.environ.items()
+                if k.upper()
+                in {
+                    "SYSTEMROOT",
+                    "WINDIR",
+                    "TEMP",
+                    "TMP",
+                    "USERPROFILE",
+                    "APPDATA",
+                    "LOCALAPPDATA",
+                    "PATH",
+                }
+            },
+        )
+    except subprocess.TimeoutExpired:
+        return "timeout"
+    except OSError:
+        return "failed"
+    text = result.stdout.decode("utf-8-sig", errors="replace")
+    if result.returncode or not all(
+        re.search(rf"(?m)^\s*{cmd}\b", text) for cmd in ("open", "session", "invoke")
+    ):
+        return "failed"
+    return "ok"
+
+
+def diagnose(projects, settings, *, provider=None, english=False, startup=False):
+    checks = []
+
+    def tr(zh, en):
+        return en if english else zh
+
+    def add(key, label, ok, good, bad, *, optional=False):
+        state = "ok" if ok else "optional" if optional else "attention"
+        checks.append(
+            {"id": key, "label": label, "state": state, "message": good if ok else bad}
+        )
+
+    add(
+        "workspace",
+        tr("工程目录", "Workspace"),
+        writable(projects),
+        tr("可创建并删除临时文件。", "Write and cleanup succeeded."),
+        tr(
+            "请将工作台解压到可写目录，并检查磁盘空间。",
+            "Extract to a writable folder and check disk space.",
+        ),
+    )
+    try:
+        prefs = settings.public()
+    except (ConfigError, OSError):
+        prefs = None
+    add(
+        "settings",
+        tr("本机设置", "Settings"),
+        prefs is not None and writable(settings.path.parent),
+        tr("设置可读取，目录可写。", "Readable settings and writable folder."),
+        tr(
+            "备份 settings.json，检查格式和目录权限。",
+            "Back up settings.json and check its format and permissions.",
+        ),
+    )
+    if prefs is not None:
+        if startup:
+            provider = prefs["startup"]
+        saved = {p["id"] for p in prefs["profiles"]}
+        saved.update(
+            k for k, v in providers.TARGETS.items() if os.getenv(v.env, "").strip()
+        )
+        add(
+            "model",
+            tr("模型配置", "Model"),
+            isinstance(provider, str) and provider in saved,
+            tr("已选择。未测试密钥与网络。", "Selected. Key and network not tested."),
+            "请在「模型接入」中选择连接、勾选「下次启动沿用所选模型」并应用。"
+            if startup and saved
+            else tr(
+                "请在「模型接入」中选择已有连接。",
+                "Select a saved connection in Models.",
+            )
+            if saved
+            else tr(
+                "请在「模型接入」中添加连接。离线体验无需模型。",
+                "Add a connection in Models. Offline examples need none.",
+            ),
+        )
+        tools = local_tools.discover(prefs["options"]["tools"])
+        exe = tools["eda"]
+        add(
+            "eda",
+            "LCEDA Pro",
+            bool(exe),
+            tr("已找到程序。", "Installation found."),
+            tr(
+                "请安装专业版或重新选择 lceda-pro.exe 并应用设置。",
+                "Install Pro or select lceda-pro.exe and apply settings.",
+            ),
+        )
+        if exe:
+            status = cli_status(exe)
+            add(
+                "cli",
+                "EDA CLI",
+                status == "ok",
+                tr(
+                    "帮助命令正常。未检查登录或绘图。",
+                    "Help responded. Sign-in and drawing not tested.",
+                ),
+                tr(
+                    "等待超过 8 秒，请检查程序是否响应。",
+                    "Timed out after 8 s. Check that Pro responds.",
+                )
+                if status == "timeout"
+                else tr(
+                    "未确认所需命令。请检查专业版版本及路径。",
+                    "Required commands unavailable. Check the Pro version and path.",
+                ),
+            )
+        add(
+            "freecad",
+            "FreeCAD",
+            bool(tools["freecad"]) and mechanical.SCRIPT.is_file(),
+            tr(
+                "已找到 STEP 导出环境，未执行导出。",
+                "STEP tools found. Export not tested.",
+            ),
+            tr(
+                "仅导出 STEP 时需要。请选择 FreeCAD 安装目录。",
+                "Only needed for STEP export. Select the FreeCAD folder.",
+            ),
+            optional=True,
+        )
+    return {
+        "schema": "alece.health/1",
+        "ok": all(c["state"] != "attention" for c in checks),
+        "checks": checks,
+    }
+
+
+def run(runs, *, as_json=False):
+    settings = Settings(settings_root(runs))
+    report = diagnose(runs / "workbench", settings, startup=True)
+    if as_json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        for row in report["checks"]:
+            print(f"[{row['state']}] {row['label']}：{row['message']}")
+    return 0 if report["ok"] else 1

@@ -97,6 +97,8 @@ python -m alece --help
 python -X utf8 -m unittest discover -s tests -t .
 ```
 
+**Preflight (source checkout, not in the dev17.5 ZIP):** Open Settings → Local tools → Run diagnostics, or run `python -X utf8 -m alece health`. No model requests. [Details and JSON output](docs/cli.en.md#diagnostics)
+
 - [CLI guide](docs/cli.en.md) · Build an approved proposal, audit saved records and diagnose or repair a connection in a copy.
 - [Preview notes (Chinese)](docs/preview.md) · Model setup, EDA prerequisites, results and limits.
 - [Build and test (Chinese)](docs/build.md) · Optional replay data, UI checks and Windows packaging.

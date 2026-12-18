@@ -236,7 +236,11 @@ function settings(forDesign = false, page = "models") {
   body.onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.page) return switchPage(b.dataset.page);
+    if (b.dataset.page) {
+      if (b.dataset.page !== "tools") $("#healthResult").textContent = "";
+      return switchPage(b.dataset.page);
+    }
+    if (b.id === "diagnose") return diagnose();
     if (b.dataset.tool) return selectTool(b.dataset.tool, b.dataset.method);
     if (b.dataset.pref) changePolicy(b.dataset.pref);
   };
@@ -527,7 +531,8 @@ function toolsPane() {
     ],
   ];
   $("#pane-tools").innerHTML =
-    `<div class="pref-head"><h3>${tr("本机工具", "Local tools")}</h3></div>
+    `<div class="pref-head"><h3>${tr("本机工具", "Local tools")}</h3><button type="button" id="diagnose" class="outline">${ic("refresh")}${tr("环境诊断", "Run diagnostics")}</button></div>
+    <div class="health-box"><small>${tr("检查已应用的工具路径和当前所选模型，调用 EDA 的 --help。不请求模型，不打开工程。", "Checks applied tool paths and the selected model. Runs EDA --help without contacting models or opening projects.")}</small><div id="healthResult" role="status"></div></div>
     ${toolList
       .map(([kind, icon, name, usage, link]) => {
         const action = (method, label, cls = "link") =>
@@ -548,7 +553,25 @@ function toolsPane() {
     };
   }
 }
+function diagnose() {
+  return prefRequest(async () => {
+    const output = $("#healthResult");
+    output.textContent = "";
+    if (Object.keys(setup.tools).some((k) => setup.tools[k] !== env.settings.options.tools[k]))
+      return prefFeedback(tr("工具路径尚未保存。请先应用设置，再运行诊断。", "Apply changes to tool paths before running diagnostics."), true);
+    prefFeedback(tr("正在检查本机环境…", "Checking this computer…"));
+    const result = await call("health", {
+      provider: chosenModel(),
+      english: document.documentElement.lang === "en",
+    });
+    output.innerHTML = result.checks.map((row) =>
+      `<div class="health-line"><b>${esc(row.label)}</b><span class="tool-state ${row.state === "ok" ? "ready" : ""}">${esc(row.state === "ok" ? tr("正常", "OK") : row.state === "optional" ? tr("可选", "Optional") : tr("待处理", "Check"))}</span><span>${esc(row.message)}</span></div>`
+    ).join("");
+    prefFeedback(result.ok ? tr("基础环境检查通过。", "Basic checks passed.") : tr("有待处理项，仍可查看离线示例。", "Some checks need attention. Offline examples remain available."), !result.ok);
+  });
+}
 function updateTool(kind, editing = false) {
+  $("#healthResult").textContent = "";
   const status = $("#state-" + kind),
     path = setup.detected[kind],
     manual = setup.tools[kind];

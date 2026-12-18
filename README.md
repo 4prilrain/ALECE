@@ -99,6 +99,8 @@ python -m alece --help
 python -X utf8 -m unittest discover -s tests -t .
 ```
 
+**环境诊断（当前源码，未包含在 dev17.5 安装包中）：** 打开「设置 → 本机工具 → 环境诊断」，或运行 `python -X utf8 -m alece health`。检查工具路径、CLI、模型配置和目录写入，不请求模型。[判读结果及 JSON 输出](docs/cli.md#环境诊断)
+
 - [命令行指南](docs/cli.md) · 从提案生成工程，离线复核快照，在副本中定位和修订错接。
 - [发行说明](docs/preview.md) · 模型设置、EDA 环境、已验证的能力和已知问题。
 - [构建与测试](docs/build.md) · 从源码启动、安装可选回放示例、运行回归和构建 Windows 包。

@@ -27,6 +27,7 @@ from . import (
     fabrication,
     first_article,
     fragment,
+    health,
     intake,
     io_route,
     io_sheet,
@@ -284,6 +285,11 @@ class Desk:
         if not path.is_dir() or path.resolve() != path:
             raise Notice("找不到这个版本，请返回工作台刷新工程列表。")
         return path
+
+    def health(self, provider=None, english=False):
+        return health.diagnose(
+            self.projects, self.settings, provider=provider, english=english
+        )
 
     def ping(self):
         return {"ok": True}
@@ -2303,6 +2309,7 @@ ROUTES = {
     "/api/" + op: getattr(Desk, op)
     for op in (
         "ping",
+        "health",
         "configure",
         "tool_path",
         "probe",
@@ -2433,11 +2440,7 @@ class LocalApp(ThreadingHTTPServer):
 
 
 def launch(runs):
-    root = (
-        Path(os.environ["LOCALAPPDATA"]).resolve() / "ALECE"
-        if os.getenv("LOCALAPPDATA")
-        else None
-    )
+    root = health.settings_root(runs)
     with LocalApp(runs, root) as app:
         edge = (
             Path(os.environ.get("ProgramFiles(x86)", ""))

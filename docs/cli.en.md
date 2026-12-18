@@ -6,6 +6,13 @@ Run these PowerShell commands from the repository root with Python 3.11+. These 
 
 Each proposal needs a fresh output directory. The examples below use `runs/keys` for buttons and `runs/bus` for I²C. If you started with the README’s offline example, use `runs/readme-i2c` for the build and audit instead. Only the button workflow supports the repair experiment.
 
+## Diagnostics
+
+From a source checkout run `python -X utf8 -m alece health` or add `--json` for the `alece.health/1` report. The UI checks the selected saved model; the CLI checks the remembered startup connection. Neither decrypts credentials nor calls a provider. Apply changes to tool paths first.
+
+This creates missing workspace/settings directories, tests temporary file creation and cleanup, checks the configured or discovered EDA via `--help` (8 seconds), and looks for optional FreeCAD files. It does not test sign-in, connectivity, drawing or export. Exit codes: `0` basic checks OK, `1` attention needed, `2` invocation error.
+
+
 ## Create a proposal
 
 ### Button board · model required

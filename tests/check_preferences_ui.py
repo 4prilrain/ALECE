@@ -44,7 +44,10 @@ def run():
         thread = threading.Thread(target=app.serve_forever, daemon=True)
         thread.start()
         try:
-            with patch("alece.local_tools.browse", return_value=str(tool)):
+            with (
+                patch("alece.local_tools.browse", return_value=str(tool)),
+                patch("alece.health.cli_status", return_value="ok") as probe,
+            ):
                 subprocess.run(
                     ["node", str(Path(__file__).with_suffix(".cjs"))],
                     check=True,
@@ -54,6 +57,7 @@ def run():
         finally:
             app.shutdown()
             thread.join(3)
+        probe.assert_called_once_with(str(tool))
         assert [pair[0] for pair in calls] == ["one", "two"]
         assert "易于手焊" in calls[0][1] and "易于手焊" not in calls[1][1]
         saved = app.desk.settings.public()
