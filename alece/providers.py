@@ -24,7 +24,6 @@ class Target:
     path: str
     model: str
     env: str
-    agent: str
     protocol: str = "responses"
     scheme: str = "https"
 
@@ -35,15 +34,7 @@ TARGETS = {
         "/chat/completions",
         "deepseek-flash",
         "ALECE_DEEPSEEK_API_KEY",
-        "ALECE/0.1",
-        "chat",
-    ),
-    "micu": Target(
-        "www.micuapi.ai",
-        "/v1/responses",
-        "gpt-6.3-astra",
-        "ALECE_MICU_API_KEY",
-        "codex_cli_rs/0.77.0 (external; ALECE/0.1)",
+        protocol="chat",
     ),
 }
 LIMIT = 512 * 1024
@@ -209,10 +200,9 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
     return {
         "model": target.model,
         "store": False,
-        "stream": provider == "micu",
+        "stream": False,
         "instructions": prompt,
         "input": [{"role": "user", "content": [{"type": "input_text", "text": text}]}],
-        **({"reasoning": {"effort": "low"}} if provider == "micu" else {}),
         "max_output_tokens": 4096
         if name == "system_outline"
         else 3072
@@ -244,7 +234,7 @@ def post(target, body, key):
             headers={
                 **({"Authorization": "Bearer " + key} if key else {}),
                 "Content-Type": "application/json",
-                "User-Agent": target.agent,
+                "User-Agent": "ALECE/0.1",
                 "Accept": "text/event-stream, application/json"
                 if body["stream"]
                 else "application/json",

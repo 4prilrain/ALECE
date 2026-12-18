@@ -110,6 +110,7 @@ function loadPreferences(prefs) {
   env.settings = prefs;
   Object.assign(env, prefs.available);
   applyGeneral(prefs.options.general);
+  for (const id of Object.keys(env.providers)) names[id] ??= id;
   for (const item of prefs.profiles) names[item.id] = item.label;
   modeId = prefs.mode;
   workMode = policy().base;
@@ -299,7 +300,7 @@ function modelPane() {
     </div><div id="modelEditor" hidden></div>
     <label class="remember"><input type="checkbox" id="remember" ${checked(env.settings.startup)}>${tr("下次启动沿用所选模型", "Remember this model on startup")}</label>
     <div class="pref-help"><details><summary>${tr("模型、费用与数据", "Models, billing and data")}</summary>${tr("支持 OpenAI 兼容的 Chat Completions 和 Responses。切换不发送内容。设计时按需发送需求、追问、规格、候选接线和板尺寸，不上传整个工程。普通预览最多 4 次请求，超能模式最多 5 次，查找器件另计。连接测试只发固定 JSON。", "Supports Chat Completions and Responses. Switching sends nothing. A design request may include specifications, questions, wiring and dimensions, not the entire project. Up to 4 calls per preview, 5 in Super, plus parts searches. Tests send only fixed JSON.")}</details>
-    <details><summary>${tr("使用已有环境变量", "Environment variables")}</summary>${tr("可设置 ALECE_DEEPSEEK_API_KEY 或 ALECE_MICU_API_KEY 后重启工作台。", "Set ALECE_DEEPSEEK_API_KEY or ALECE_MICU_API_KEY and restart the workbench.")}</details></div>`;
+    <details><summary>${tr("使用已有环境变量", "Environment variables")}</summary>${tr("要使用 DeepSeek，可设置 ALECE_DEEPSEEK_API_KEY 后重启工作台。其他服务请用「添加模型」。", "For DeepSeek, set ALECE_DEEPSEEK_API_KEY and restart the workbench. For other services, choose Add model.")}</details></div>`;
   const update = () => {
     const item = choices.find((x) => x.id === chosenModel());
     $("#remember").disabled = !item;

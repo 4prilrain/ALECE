@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from alece import architecture, intake, providers
 from alece.workbench import Desk, Notice
-from tests.model_fixtures import response
+from tests.model_fixtures import offline_responses, response
 from tests.test_guidance import plan
 
 GOAL = "给我一块12V无刷电机驱动板，四路输出，单锂电池输入。"
@@ -125,6 +125,7 @@ class IntakeTests(TestCase):
             ]
         )
 
+    @offline_responses()
     def test_temperature_is_scoped_to_official_flash_outline(self):
         self.assertEqual(
             providers.payload("deepseek", {}, name="system_outline")["temperature"], 0.2
@@ -133,7 +134,7 @@ class IntakeTests(TestCase):
             "temperature", providers.payload("deepseek", {}, name="circuit_plan")
         )
         self.assertNotIn(
-            "temperature", providers.payload("micu", {}, name="system_outline")
+            "temperature", providers.payload("responses", {}, name="system_outline")
         )
 
     def test_port_count_word_order_is_not_a_reason_to_reject_the_plan(self):

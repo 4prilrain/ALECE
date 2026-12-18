@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from alece import architecture, requirements
-from tests.check_general_live import GROUPS, PROMPT
+from tests.check_general_live import PROMPT
 
 
 def review(text, name, **kwargs):
@@ -74,7 +74,10 @@ class ControllerClaims(TestCase):
         archive = Path(__file__).parent / "fixtures/controller.json"
         data = json.loads(archive.read_text("utf8"))
         self.assertEqual(data["case"]["prompt"], PROMPT)
-        self.assertEqual(tuple(t["group"] for t in data["trials"]), GROUPS)
+        # Archived protocol labels are not a list of live endpoints.
+        self.assertEqual(
+            tuple(t["group"] for t in data["trials"]), ("qwen", "deepseek", "responses")
+        )
         for trial in data["trials"]:
             with self.subTest(model=trial["group"]):
                 self.assertTrue(trial["reopened"] and trial["same_provider"])

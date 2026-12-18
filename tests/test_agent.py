@@ -11,6 +11,7 @@ from alece import investigation as tasks
 from alece.eda.client import write
 from alece.repair import assess
 from alece.workflow import fingerprint
+from tests.model_fixtures import offline_responses
 from tests.test_console import KEYS
 from tests.test_intent import chat, responses
 from tests.test_repair import ID, SAMPLE, wrong
@@ -21,6 +22,7 @@ PROPOSE = agent.choice("propose_rewire", "J1.3", "KEY_UNDO")
 
 class DecisionTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(offline_responses())
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         work = Path(tmp.name).resolve()
@@ -105,9 +107,9 @@ class DecisionTests(unittest.TestCase):
             tasks.run(self.root, provider="deepseek")
         self.assertEqual(self.post.call_count, 1)
 
-    def test_micu_transport_and_restricted_projection(self):
+    def test_responses_transport_and_restricted_projection(self):
         self.post.side_effect = [responses(TRACE), responses(PROPOSE)]
-        final = self.start("micu")
+        final = self.start("responses")
         self.assertEqual((final["status"], final["calls"]), ("proposed", 2))
         for call in self.post.call_args_list:
             payload = call.args[1]
@@ -136,7 +138,7 @@ class DecisionTests(unittest.TestCase):
         self.post.side_effect = [chat(TRACE), chat(PROPOSE)]
         self.start("deepseek", step=True)
         with self.assertRaises(ValueError):
-            tasks.run(self.root, provider="micu")
+            tasks.run(self.root, provider="responses")
         final = tasks.run(self.root, provider="deepseek")
         self.assertEqual(final["status"], "proposed")
         self.assertEqual(tasks.run(self.root, provider="deepseek"), final)
@@ -146,7 +148,7 @@ class DecisionTests(unittest.TestCase):
         data = wrong()
         del data["placed"]
         self.configure(data)
-        final = self.start("micu")
+        final = self.start("responses")
         self.assertEqual(final["status"], "blocked")
         self.credential.assert_not_called()
         self.post.assert_not_called()
@@ -182,9 +184,9 @@ class DecisionTests(unittest.TestCase):
     def test_interrupted_request_never_replayed(self):
         self.post.side_effect = KeyboardInterrupt
         with self.assertRaises(KeyboardInterrupt):
-            self.start("micu")
+            self.start("responses")
         with self.assertRaisesRegex(ValueError, "未完成"):
-            tasks.run(self.root, provider="micu")
+            tasks.run(self.root, provider="responses")
         self.assertEqual(self.post.call_count, 1)
 
     def test_unknown_field_stops_no_fallback(self):
@@ -198,7 +200,7 @@ class DecisionTests(unittest.TestCase):
 
     def test_escalation_is_terminal(self):
         self.post.side_effect = [responses(agent.choice("escalate"))]
-        self.assertEqual(self.start("micu")["status"], "review")
+        self.assertEqual(self.start("responses")["status"], "review")
         self.write_eda.assert_not_called()
 
     def test_passed_project_is_read_only(self):

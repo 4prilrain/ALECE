@@ -12,6 +12,7 @@ from alece import agent, benchmark, investigation, providers
 from alece.eda.client import write
 from alece.repair import assess
 from alece.workflow import read
+from tests.model_fixtures import offline_responses
 from tests.test_agent import PROPOSE, TRACE
 from tests.test_console import KEYS
 from tests.test_intent import chat, responses
@@ -22,6 +23,7 @@ FINISH = agent.choice("finish")
 
 class BenchmarkTests(TestCase):
     def setUp(self):
+        self.enterContext(offline_responses())
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         work = Path(tmp.name).resolve()
@@ -99,7 +101,7 @@ class BenchmarkTests(TestCase):
         self.assertEqual(self.credential.call_count, 2)
         self.assertEqual(report["guard"]["calls"], 0)
         self.assertEqual(benchmark.show(self.root, report), 0)
-        for channel, tokens in [("deepseek", 138), ("micu", 174)]:
+        for channel, tokens in [("deepseek", 138), ("responses", 174)]:
             result = report["results"][channel]
             self.assertEqual((result["correct"], result["calls"]), (2, 3))
             self.assertEqual(result["usage"]["input_tokens"], tokens)
@@ -126,7 +128,7 @@ class BenchmarkTests(TestCase):
             responses(FINISH),
         ]
         results = self.check()["results"]
-        for name, correct in [("deepseek", 1), ("micu", 2)]:
+        for name, correct in [("deepseek", 1), ("responses", 2)]:
             outcome = benchmark.stages(results[name])
             self.assertEqual(
                 outcome,
@@ -170,7 +172,7 @@ class BenchmarkTests(TestCase):
         self.assertEqual(failed["cases"]["clean"]["status"], "not_attempted")
         self.assertIsNone(failed["usage"]["input_tokens"])
         self.assertIsInstance(failed["usage"]["elapsed_ms"], int)
-        self.assertEqual(r["results"]["micu"]["correct"], 2)
+        self.assertEqual(r["results"]["responses"]["correct"], 2)
         self.assertEqual(self.post.call_count, 5)
         with self.assertRaises(FileExistsError):
             self.check()

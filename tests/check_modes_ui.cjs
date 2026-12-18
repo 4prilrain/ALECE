@@ -58,7 +58,10 @@ const path = require("node:path");
         .count(),
       0,
     );
-    assert.equal(await p.locator('#models option:not([value=""])').count(), 2);
+    assert.deepEqual(
+      await p.locator('#models option:not([value=""])').allTextContents(),
+      ["DeepSeek Flash"],
+    );
     assert.ok(await p.isDisabled("#modelList [data-act=probe]"));
     assert.doesNotMatch(await p.innerText("#modal"), /离线|本地解析|不联网/);
     await shot("settings-1631");

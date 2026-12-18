@@ -18,7 +18,7 @@ CASES = (
 
 def run(with_recheck=False):
     previous = json.loads(ARCHIVE.read_text("utf8"))["final_plans"][1]
-    for name in ("deepseek", "micu"):
+    for name in providers.TARGETS:
         prompts = CASES + (
             (previous["text"],) if with_recheck and name == "deepseek" else ()
         )
@@ -62,7 +62,7 @@ if __name__ == "__main__":
         "--live",
         action="store_true",
         required=True,
-        help="May incur up to 16 billable requests; never uses a drawing ticket.",
+        help="May incur up to 8 billable requests; never uses a drawing ticket.",
     )
     parser.add_argument(
         "--recheck",

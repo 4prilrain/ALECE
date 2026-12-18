@@ -7,11 +7,6 @@ from .eda.client import write
 from .investigation import require
 from .workflow import fingerprint, read
 
-SAMPLES = {
-    "fault": Path("runs/repair-propose-04"),
-    "clean": Path("runs/console-04"),
-    "blocked": Path("runs/repair-block-04/attempt"),
-}
 CASES = {
     "fault": ("investigate", 2, "proposed"),
     "clean": ("clean", 1, "clean"),

@@ -6,13 +6,12 @@ partial run. The workbench only reads evidence; it never starts CAD on open.
 
 import argparse
 import json
-import os
 import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
 
-from . import first_article, pad_check, pcb_import
+from . import first_article, local_tools, pad_check, pcb_import
 from .eda.client import LCEDA, write
 from .sheet import require
 from .workbench import Desk, writer
@@ -24,9 +23,9 @@ def create(runs, name):
     path = desk.resolve(name)
     require(name.startswith("fab-"), "需要制造副本。")
     root = runs / "first-article" / name
-    exe = Path(os.environ["CODEX_FREECAD_PYTHON"]).resolve(strict=True)
+    exe = local_tools.locate("freecad")
     require(
-        root == root.resolve() and not root.exists() and exe.is_file(),
+        root == root.resolve() and not root.exists() and exe is not None,
         "目标已存在、路径异常或缺少 FreeCAD。",
     )
     with single_writer(), writer(runs):
@@ -67,7 +66,7 @@ def create(runs, name):
         )
         write(root / "source.json", source)
         script = Path(__file__).parent / "skills" / "fit_step.py"
-        subprocess.run([str(exe), str(script), str(root)], timeout=120, check=True)
+        subprocess.run([exe, str(script), str(root)], timeout=120, check=True)
         fit = read(root / "fit.json")
         require(
             desk.result(name)["fabrication"] == fab

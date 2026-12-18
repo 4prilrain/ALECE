@@ -1,6 +1,21 @@
 """Fixed provider responses for workbench tests. Never infer a design from the prompt."""
 
 import json
+from unittest.mock import patch
+
+from alece import providers
+
+
+def offline_responses():
+    """Scope the second adapter to a single offline test, never the live CLI."""
+    target = providers.Target(
+        "responses.example.invalid",
+        "/v1/responses",
+        "fixture-model",
+        "TEST_RESPONSES_KEY",
+    )
+    return patch.dict(providers.TARGETS, {"responses": target})
+
 
 BRIEF = {
     "goal": "核对输入的电路规格",

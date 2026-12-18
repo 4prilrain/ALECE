@@ -39,7 +39,8 @@ def main(argv=None):
     evaluate = commands.add_parser(
         "compare", help="用固定三题比较需求理解，每家最多 3 次调用"
     )
-    evaluate.add_argument("--provider", choices=(*TARGETS, "both"), default="both")
+    comparisons = (*TARGETS, "both") if len(TARGETS) == 2 else tuple(TARGETS)
+    evaluate.add_argument("--provider", choices=comparisons, default="deepseek")
     evaluate.add_argument("--out", dest="root", type=Path)
     review = commands.add_parser(
         "replay", help="离线复算既有对照，分列原始、当时和当前结果"
@@ -93,12 +94,10 @@ def main(argv=None):
     commands.add_parser("agent-audit", help="离线复核调查记录和原始证据").add_argument(
         "root", type=Path
     )
-    bench = commands.add_parser(
-        "agent-check", help="同证据对照；双渠道合计最多 6 次请求"
-    )
-    bench.add_argument("--provider", choices=(*TARGETS, "both"), required=True)
-    for case, default in benchmark.SAMPLES.items():
-        bench.add_argument("--" + case, type=Path, default=default)
+    bench = commands.add_parser("agent-check", help="同证据对照；每个渠道最多 3 次请求")
+    bench.add_argument("--provider", choices=comparisons, required=True)
+    for case in benchmark.CASES:
+        bench.add_argument("--" + case, type=Path, required=True)
     bench.add_argument("--out", dest="root", type=Path)
     commands.add_parser(
         "agent-check-audit", help="离线重算调查对照，不请求模型"
@@ -304,7 +303,7 @@ def main(argv=None):
             if args.command == "agent-check":
                 report = benchmark.check(
                     root,
-                    {k: getattr(args, k) for k in benchmark.SAMPLES},
+                    {k: getattr(args, k) for k in benchmark.CASES},
                     args.provider,
                 )
             else:

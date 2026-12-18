@@ -10,7 +10,7 @@ Each proposal needs a fresh output directory. The examples below use `runs/keys`
 
 ### Button board · model required
 
-`plan` is an alias for `ask`. Choose `--provider deepseek` or `--provider micu` explicitly. This step does not launch EDA, but sends the request to that service and may incur charges.
+`plan` is an alias for `ask`. Specify `--provider deepseek` explicitly. This step does not launch EDA, but sends the request to that service and may incur charges.
 
 This example asks for Undo, Redo, Play/Pause and Mute, from left to right. Sample output follows the command:
 
@@ -37,7 +37,9 @@ Use the legacy `ask` command for conversational Chinese button requests. A model
 python -m alece ask '把复制放左手边，粘贴放右手边，做成两个按钮。' --provider deepseek --interactive
 ```
 
-Replace `deepseek` with `micu` to use the other provider. **Your request goes to the selected service and may incur charges.** Enter keys at the hidden prompt, never in commands, requests or project files.
+For other compatible services, choose Settings → Models → Add model in the workbench. **Your request goes to the selected service and may incur charges.** In the CLI, enter keys at the hidden prompt, never in commands, requests or project files.
+
+For `agent-check`, specify `--provider deepseek` and supply three snapshot directories for the same design: `--fault` (one miswire), `--clean` (correct wiring), and `--blocked` (multiple miswires).
 
 ### I²C fan-out · offline
 

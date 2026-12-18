@@ -2,7 +2,7 @@
   "previews": [
     {
       "iteration": "a",
-      "provider": "micu",
+      "provider": "responses",
       "text": "在图书馆练琴，我想用脚踩踏板让电脑上的乐谱翻到下一页，不用手机，也不要发出声音。",
       "plan": {
         "blocks": [
@@ -199,7 +199,7 @@
     },
     {
       "iteration": "b",
-      "provider": "micu",
+      "provider": "responses",
       "text": "在图书馆练琴，我想用脚踩踏板让电脑上的乐谱翻到下一页，不用手机，也不要发出声音。",
       "plan": {
         "blocks": [
@@ -331,7 +331,7 @@
     },
     {
       "iteration": "c",
-      "provider": "micu",
+      "provider": "responses",
       "text": "在图书馆练琴，我想用脚踩踏板让电脑上的乐谱翻到下一页，不用手机，也不要发出声音。",
       "plan": {
         "blocks": [
@@ -417,7 +417,7 @@
     },
     {
       "iteration": "d",
-      "provider": "micu",
+      "provider": "responses",
       "text": "在图书馆练琴，我想用脚踩踏板让电脑上的乐谱翻到下一页，不用手机，也不要发出声音。",
       "plan": {
         "blocks": [

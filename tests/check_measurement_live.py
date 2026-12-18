@@ -1,4 +1,4 @@
-"""Opt-in, paid paired trials. Isolated catalog lookup only; no drawing or writes to user projects."""
+"""Opt-in, paid measurement trials. Isolated catalog lookup only; no drawing or writes to user projects."""
 
 import argparse
 import json
@@ -21,7 +21,7 @@ CASES = (
 
 
 def run(catalog):
-    for provider in ("deepseek", "micu"):
+    for provider in providers.TARGETS:
         for text, path in CASES:
             with providers.measure() as calls:
                 # Keep the isolated run for inspection if native completion is uncertain.
@@ -66,7 +66,7 @@ def run(catalog):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--live", action="store_true", required=True, help="Up to 16 paid model calls."
+        "--live", action="store_true", required=True, help="Up to 8 paid model calls."
     )
     parser.add_argument(
         "--catalog",

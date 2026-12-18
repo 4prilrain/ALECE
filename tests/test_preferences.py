@@ -137,6 +137,19 @@ class Preferences(unittest.TestCase):
                 self.desk.configure(CUSTOM, None, False, options=self.data)
             self.assertEqual(path.read_bytes(), before)
 
+    def test_freecad_environment_requires_the_bundled_interpreter(self):
+        cad = self.root / "CAD" / "bin"
+        cad.mkdir(parents=True)
+        python = cad / "python.exe"
+        python.touch()
+        with (
+            patch.dict("os.environ", {"ALECE_FREECAD_PYTHON": str(python)}, clear=True),
+            patch("alece.local_tools.shutil.which", return_value=None),
+        ):
+            self.assertIsNone(mechanical.executable())
+            (cad / "FreeCAD.pyd").touch()
+            self.assertEqual(mechanical.executable(), python)
+
     def test_manual_tools_survive_restart_and_follow_worker(self):
         eda, cad = self.root / "EDA", self.root / "CAD" / "bin"
         (eda / "resources").mkdir(parents=True)

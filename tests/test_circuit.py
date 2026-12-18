@@ -182,7 +182,9 @@ class SynthesisTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.desk = Desk(Path(tmp.name))
         self.log = []
-        self.enterContext(patch.dict("os.environ", {"ALECE_MICU_API_KEY": "test-only"}))
+        self.enterContext(
+            patch.dict("os.environ", {"ALECE_DEEPSEEK_API_KEY": "test-only"})
+        )
         self.enterContext(patch("alece.providers.credential", return_value=None))
 
     def passive_outline(self):
@@ -206,7 +208,7 @@ class SynthesisTest(unittest.TestCase):
             ],
             self.log,
         ):
-            result = self.desk.preview(TEXT, provider="micu")
+            result = self.desk.preview(TEXT, provider="deepseek")
         self.assertEqual(
             [r[0] for r in self.log],
             ["system_outline", "circuit_plan", "circuit_plan", "circuit_review"],
@@ -233,7 +235,7 @@ class SynthesisTest(unittest.TestCase):
             [reply({**graph(), "domain_mv": 5000})] * 2,
         ):
             with capture([self.passive_outline(), *seq], self.log):
-                d = self.desk.preview(TEXT + "另需通信", provider="micu")
+                d = self.desk.preview(TEXT + "另需通信", provider="deepseek")
             self.assertNotIn("ticket", d)
             self.assertEqual(d["state"], "concept")
         self.assertFalse(self.desk.drafts)
@@ -263,6 +265,6 @@ class SynthesisTest(unittest.TestCase):
             ) as send,
             self.assertRaises(Notice),
         ):
-            self.desk.preview(TEXT, provider="micu")
+            self.desk.preview(TEXT, provider="deepseek")
         send.assert_called_once()
         self.assertFalse(self.desk.drafts)

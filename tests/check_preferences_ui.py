@@ -24,9 +24,7 @@ def run():
     with (
         TemporaryDirectory() as tmp,
         LocalApp(Path(tmp)) as app,
-        patch.dict(
-            os.environ, {"ALECE_MICU_API_KEY": "", "ALECE_DEEPSEEK_API_KEY": ""}
-        ),
+        patch.dict(os.environ, {"ALECE_DEEPSEEK_API_KEY": ""}),
         patch("alece.providers.post", side_effect=answer),
     ):
         root = Path(__file__).resolve().parents[1] / "runs"

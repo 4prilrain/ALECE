@@ -19,6 +19,7 @@ from alece import (
 from alece.sheet import preflight
 from alece.workbench import Desk, Notice
 from tests.check_acceptance import plan
+from tests.model_fixtures import offline_responses
 from tests.test_active_sheet import FRAME, IDENTITY, observe
 from tests.test_fragment import MON, nets, observation, settings, slot
 from tests.test_interconnect import host_row
@@ -183,6 +184,7 @@ class Intent(TestCase):
                 architecture.review("不用手机、摄像头", plan(word, "读数"))["blocked"]
             )
 
+    @offline_responses()
     def test_replay_recorded_plans_without_retry_or_treating_questions_as_answers(self):
         path = Path(__file__).parent / "fixtures/measurement.json"
         rounds = json.loads(path.read_text("utf8"))["rounds"]

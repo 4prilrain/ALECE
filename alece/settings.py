@@ -161,7 +161,7 @@ def _target(row, key):
     return (
         row["id"],
         providers.Target(
-            url.netloc, path, row["model"], "", "ALECE/0.1", row["protocol"], url.scheme
+            url.netloc, path, row["model"], "", row["protocol"], url.scheme
         ),
         key,
     )
@@ -293,16 +293,15 @@ class Settings:
                 ):
                     raise ValueError
                 rows[row["id"]] = row
-            # Older versions used "local" for both a parser and no saved model.
+            # A retired or unavailable preset must not lock out saved profiles
+            # or cause a different connection to be selected automatically.
             startup = obj["startup"]
-            if startup == "local":
-                startup = None
-            if startup not in (None, *providers.TARGETS, *rows):
+            if startup is not None and not isinstance(startup, str):
                 raise ValueError
-            if startup in providers.TARGETS and not os.getenv(
-                providers.TARGETS[startup].env
-            ):
-                startup = None
+            if startup not in rows:
+                preset = providers.TARGETS.get(startup)
+                if not preset or not os.getenv(preset.env):
+                    startup = None
             options = validate_options(obj.get("options", defaults()))
             selected = obj.get("active_mode", obj["mode"])
             if options["modes"][selected]["base"] != obj["mode"]:

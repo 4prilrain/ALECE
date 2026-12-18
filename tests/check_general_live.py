@@ -10,14 +10,14 @@ from alece import providers
 from alece.workbench import Desk, Notice
 
 PROMPT = "设计一块ESP32最小系统板"
-GROUPS = ("qwen", "deepseek", "micu")
+GROUPS = ("local", "deepseek")
 
 
 def trial(group, port, model):
     with TemporaryDirectory(prefix="alece-one-shot-") as tmp:
         desk = Desk(Path(tmp).resolve())
         provider = group
-        if group == "qwen":
+        if group == "local":
             provider = desk.configure(
                 "standard",
                 None,

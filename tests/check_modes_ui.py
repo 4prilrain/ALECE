@@ -42,13 +42,7 @@ def run():
             return_value={"state": "failed", "message": "模拟结束"},
         ) as create,
         patch("alece.station.create", side_effect=AssertionError),
-        patch.dict(
-            os.environ,
-            {
-                "ALECE_DEEPSEEK_API_KEY": "dummy-test-only",
-                "ALECE_MICU_API_KEY": "dummy-test-only",
-            },
-        ),
+        patch.dict(os.environ, {"ALECE_DEEPSEEK_API_KEY": "dummy-test-only"}),
     ):
         root = Path(__file__).resolve().parents[1] / "runs"
         app.desk.boards = root / "examples"

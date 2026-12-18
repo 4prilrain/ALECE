@@ -49,8 +49,7 @@ def _candidates(kind):
     if kind == "eda":
         yield shutil.which("lceda-pro.exe") or shutil.which("lceda-pro")
     else:
-        for var in ("ALECE_FREECAD_PYTHON", "CODEX_FREECAD_PYTHON"):
-            yield os.getenv(var)
+        yield os.getenv("ALECE_FREECAD_PYTHON")
         yield shutil.which("freecad.exe")
     for var in ("ProgramFiles", "LOCALAPPDATA", "ProgramFiles(x86)"):
         root = os.getenv(var)

@@ -23,7 +23,6 @@ const btn = (act, text, cls = "", value = "") =>
 
 const names = {
   deepseek: "DeepSeek Flash",
-  micu: "GPT-6.3 Astra",
 };
 const device = (light) =>
   `<svg class="device" aria-hidden="true" viewBox="0 0 190 128"><use href="#device"/>${light ? '<use href="#sensor"/>' : ""}</svg>`;

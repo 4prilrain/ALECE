@@ -1,6 +1,6 @@
 """Headless FreeCAD: test a native STEP against an approved layout and bench envelopes.
 
-Invoke with CODEX_FREECAD_PYTHON, one directory containing board.step and source.json.
+Invoke with FreeCAD's bundled Python, one directory containing board.step and source.json.
 The lead lengths are those of library models, not measurements of delivered parts.
 """
 

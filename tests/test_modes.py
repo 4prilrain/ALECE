@@ -71,13 +71,16 @@ class Modes(unittest.TestCase):
     def test_legacy_startup_and_removed_connections_do_not_select_another_model(self):
         alias = self.desk.configure("teach", None, True, form=FORM)["selected"]
         path = self.desk.settings.path
-        old = {**json.loads(path.read_text("utf8")), "startup": "local"}
-        path.write_text(json.dumps(old), "utf8")
-        fresh = Desk(self.root)
-        prefs = fresh.home()["settings"]
-        self.assertEqual(prefs["mode"], "teach")
-        self.assertIsNone(prefs["startup"])
-        self.assertEqual(prefs["profiles"][0]["id"], alias)
+        old = json.loads(path.read_text("utf8"))
+        for retired in ("local", "retired-preset"):
+            path.write_text(json.dumps({**old, "startup": retired}), "utf8")
+            fresh = Desk(self.root)
+            prefs = fresh.home()["settings"]
+            self.assertEqual(prefs["mode"], "teach")
+            self.assertIsNone(prefs["startup"])
+            self.assertEqual(prefs["profiles"][0]["id"], alias)
+            with self.assertRaises(Notice):
+                fresh.probe(retired)
         fresh.configure("pro", None, False)
         self.assertIsNone(json.loads(path.read_text("utf8"))["startup"])
         fresh.configure("pro", alias, True)
@@ -190,7 +193,7 @@ class Modes(unittest.TestCase):
 
             def do_POST(self):
                 data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                seen.append((self.path, data, self.headers.get("Authorization")))
+                seen.append((self.path, data, self.headers))
                 raw = response(
                     data["model"],
                     {"ok": True},
@@ -219,9 +222,10 @@ class Modes(unittest.TestCase):
                     self.assertEqual(
                         self.desk.probe(None, form)["model"], FORM["model"]
                     )
-                    path, data, key = seen[-1]
+                    path, data, headers = seen[-1]
                     self.assertEqual(path, "/v1" + suffix)
-                    self.assertIsNone(key)
+                    self.assertNotIn("Authorization", headers)
+                    self.assertEqual(headers["User-Agent"], "ALECE/0.1")
                     self.assertFalse(data["stream"])
                     self.assertNotIn("reasoning", data)
                     self.assertNotIn("description", str(data))

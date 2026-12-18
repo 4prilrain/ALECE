@@ -68,9 +68,7 @@ def run():
         }
         with (
             patch.dict(ROUTES, allowed, clear=True),
-            patch.dict(
-                os.environ, {"ALECE_DEEPSEEK_API_KEY": "", "ALECE_MICU_API_KEY": ""}
-            ),
+            patch.dict(os.environ, {"ALECE_DEEPSEEK_API_KEY": ""}),
             patch(
                 "alece.providers.post",
                 side_effect=[response("test-instruct", v) for v in replies],

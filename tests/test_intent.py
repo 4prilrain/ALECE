@@ -5,7 +5,7 @@ import json
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,6 +14,7 @@ from alece.cli import main
 from alece.dialog import ask, compare
 from alece.intent import Decision, clean, guard
 from alece.workflow import approved, read
+from tests.model_fixtures import offline_responses
 
 READY = {"decision": "ready", "keys": ["复制", "粘贴"]}
 TEXT = "两个按键，右起依次是粘贴、复制。"
@@ -36,7 +37,7 @@ def chat(answer=READY):
 
 def responses(answer=READY):
     reply = {
-        "model": "gpt-6.3-astra",
+        "model": "fixture-model",
         "status": "completed",
         "output": [
             {"type": "reasoning"},
@@ -55,9 +56,35 @@ def responses(answer=READY):
     )
 
 
+class PublicTargetTests(unittest.TestCase):
+    def test_only_declared_preset_is_available_without_a_profile(self):
+        self.assertEqual(set(providers.TARGETS), {"deepseek"})
+        self.assertEqual(providers.target_for("deepseek").host, "api.deepseek.com")
+        with self.assertRaises(providers.ProviderError):
+            providers.target_for("responses")
+
+    def test_retired_provider_or_missing_snapshots_never_trigger_a_request(self):
+        for args in (
+            ["compare", "--provider", "retired-preset"],
+            ["agent-check", "--provider", "deepseek"],
+        ):
+            with (
+                self.subTest(args=args),
+                redirect_stderr(io.StringIO()),
+                patch("alece.providers.credential", side_effect=AssertionError),
+                self.assertRaises(SystemExit) as exc,
+            ):
+                main(args)
+            self.assertEqual(exc.exception.code, 2)
+
+
+@offline_responses()
 class ProtocolTests(unittest.TestCase):
     def test_contract_matches_both_protocols(self):
-        for name, data, tokens in [("deepseek", chat(), 46), ("micu", responses(), 58)]:
+        for name, data, tokens in [
+            ("deepseek", chat(), 46),
+            ("responses", responses(), 58),
+        ]:
             outcome, meta = providers.decode(name, data)
             self.assertEqual(outcome.record(), READY)
             self.assertEqual(meta["input_tokens"], tokens)
@@ -72,13 +99,13 @@ class ProtocolTests(unittest.TestCase):
             {"decision": "ready", "keys": ["复制", "生成文件"]},
             {"decision": "ready", "keys": "ab"},
         ]:
-            for name, data in [("deepseek", chat(bad)), ("micu", responses(bad))]:
+            for name, data in [("deepseek", chat(bad)), ("responses", responses(bad))]:
                 with self.assertRaises(providers.ProviderError):
                     providers.decode(name, data)
 
     def test_no_implicit_fallback(self):
         for name, data in [
-            ("micu", responses().replace("gpt-6.3-astra", "different-model")),
+            ("responses", responses().replace("fixture-model", "different-model")),
             ("deepseek", chat().replace("deepseek-flash", "other")),
         ]:
             with self.assertRaisesRegex(providers.ProviderError, "型号"):
@@ -92,7 +119,7 @@ class ProtocolTests(unittest.TestCase):
             'data: {"type":"error"}',
         ]:
             with self.assertRaises(providers.ProviderError):
-                providers.decode("micu", raw)
+                providers.decode("responses", raw)
 
     def test_cutoff_and_duplicate_json(self):
         for raw in [
@@ -108,10 +135,15 @@ class ProtocolTests(unittest.TestCase):
             conn = factory.return_value
             conn.getresponse.return_value.status = 307
             with self.assertRaises(providers.ProviderError) as exc:
-                providers.request("micu", [{"user": TEXT}], "example-not-a-key")
+                providers.request("responses", [{"user": TEXT}], "example-not-a-key")
             conn.request.assert_called_once()
             self.assertEqual(conn.request.call_args.args[:2], ("POST", "/v1/responses"))
-            self.assertEqual(factory.call_args.args[0], "www.micuapi.ai")
+            self.assertEqual(factory.call_args.args[0], "responses.example.invalid")
+            request = conn.request.call_args.kwargs
+            self.assertEqual(request["headers"]["User-Agent"], "ALECE/0.1")
+            body = json.loads(request["body"])
+            self.assertFalse(body["stream"])
+            self.assertNotIn("reasoning", body)
             self.assertNotIn("example-not-a-key", str(exc.exception))
             conn.close.assert_called_once()
 
@@ -122,7 +154,7 @@ class ProtocolTests(unittest.TestCase):
             patch("alece.providers.post") as post,
         ):
             with self.assertRaises(providers.ProviderError):
-                providers.credential("micu")
+                providers.credential("responses")
             post.assert_not_called()
 
     def test_error_text_is_private(self):
@@ -135,6 +167,7 @@ class ProtocolTests(unittest.TestCase):
 
 class DialogueTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(offline_responses())
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name) / "plan"
@@ -202,7 +235,14 @@ class DialogueTests(unittest.TestCase):
     def test_no_proposal_for_unsupported_request(self):
         with patch("alece.providers.post", return_value=responses()):
             result = main(
-                ["ask", TEXT + "加蓝牙", "--provider", "micu", "--out", str(self.root)]
+                [
+                    "ask",
+                    TEXT + "加蓝牙",
+                    "--provider",
+                    "responses",
+                    "--out",
+                    str(self.root),
+                ]
             )
         self.assertEqual(result, 3)
         self.assertFalse(self.root.exists())
@@ -242,7 +282,7 @@ class DialogueTests(unittest.TestCase):
 
     def test_private_text_not_sent(self):
         with patch("alece.providers.post") as post, self.assertRaises(ValueError):
-            ask(self.root, "API_KEY=example-not-a-key", "micu")
+            ask(self.root, "API_KEY=example-not-a-key", "responses")
         post.assert_not_called()
         with self.assertRaises(ValueError):
             clean("A" * 401)
@@ -250,12 +290,12 @@ class DialogueTests(unittest.TestCase):
     def test_no_rebilling_existing_run(self):
         self.root.mkdir()
         with patch("alece.providers.post") as post, self.assertRaises(FileExistsError):
-            ask(self.root, TEXT, "micu")
+            ask(self.root, TEXT, "responses")
         post.assert_not_called()
 
     def test_reject_changed_interpretation(self):
         with patch("alece.providers.post", return_value=responses()):
-            _, _, token = ask(self.root, TEXT, "micu")
+            _, _, token = ask(self.root, TEXT, "responses")
         target = self.root / "request.json"
         data = read(target)
         data["interpretation"]["rounds"][-1]["checked"]["keys"].reverse()
@@ -278,7 +318,7 @@ class DialogueTests(unittest.TestCase):
         stats = read(self.root / "summary.json")["providers"]
         self.assertEqual(stats["deepseek"]["model_pass"], 2)
         self.assertEqual(stats["deepseek"]["system_pass"], 3)
-        self.assertEqual(stats["micu"]["model_pass"], 3)
+        self.assertEqual(stats["responses"]["model_pass"], 3)
         self.assertNotIn("expected", str(post.call_args_list))
 
     def test_failure_is_not_substituted(self):

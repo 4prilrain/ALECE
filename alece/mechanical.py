@@ -16,12 +16,8 @@ THICKNESSES = (0.8, 1.0, 1.2, 1.6, 2.0)
 
 def executable():
     tools = local_tools.paths.get()
-    if tools is not None:
-        return Path(tools["freecad"]) if tools["freecad"] and SCRIPT.is_file() else None
-    path = Path(
-        os.getenv("ALECE_FREECAD_PYTHON") or os.getenv("CODEX_FREECAD_PYTHON", "")
-    )
-    return path if path.is_absolute() and path.is_file() and SCRIPT.is_file() else None
+    path = tools["freecad"] if tools is not None else local_tools.locate("freecad")
+    return Path(path) if path and SCRIPT.is_file() else None
 
 
 def geometry(board, thickness):

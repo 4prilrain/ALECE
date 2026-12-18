@@ -10,7 +10,7 @@
 
 ### 按键板 · 需要模型
 
-`plan` 是 `ask` 的别名，须明确指定 `--provider deepseek` 或 `--provider micu`。这一步不启动 EDA，但会向所选模型发送需求，可能计费。
+`plan` 是 `ask` 的别名，请显式指定 `--provider deepseek`。这一步不启动 EDA，但会向所选模型发送需求，可能计费。
 
 ```powershell
 python -m alece plan '四键控制台，从左到右是撤销、重做、播放暂停、静音。' --provider deepseek --out runs/keys
@@ -35,7 +35,9 @@ J1.1 接 3.3 V，J1.2 接地。按下有效低电平。主控、USB、固件不�
 python -m alece ask '把复制放左手边，粘贴放右手边，做成两个按钮。' --provider deepseek --interactive
 ```
 
-可将 `deepseek` 换成 `micu`。**需求会发给所选服务，可能产生费用。** 请按隐藏提示输入密钥，不要把密钥写进需求、命令或工程文件。
+如需使用其他兼容服务，请在工作台的「设置 → 模型接入 → 添加模型」中配置。**需求会发给所选服务，可能产生费用。** 在命令行中按隐藏提示输入密钥，不要把密钥写进需求、命令或工程文件。
+
+运行 `agent-check` 时，请用 `--fault`、`--clean`、`--blocked` 分别指定同一设计的单点错接、正确接线和多点错接快照目录，并显式选择 `--provider deepseek`。
 
 ### I²C 分线板 · 可离线运行
 

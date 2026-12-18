@@ -12,7 +12,7 @@ from alece import providers, station
 from alece.cli import main
 from alece.station_intent import PROMPT, local, parse
 from alece.workflow import fingerprint, read
-from tests.model_fixtures import response
+from tests.model_fixtures import offline_responses, response
 from tests.model_fixtures import station as station_reply
 
 BASIC = "我想在书桌上看温湿度，用小屏幕显示。"
@@ -152,7 +152,7 @@ class Words(TestCase):
         with patch("alece.providers.credential", side_effect=AssertionError):
             for text in ("", "温湿度\n加串口", "温湿度，密钥：不允许", "温度" * 201):
                 with self.assertRaises(ValueError):
-                    station.preview(text, provider="micu")
+                    station.preview(text, provider="deepseek")
             with self.assertRaises(ValueError):
                 station.preview("想看温湿度", provider="auto")
 
@@ -172,8 +172,9 @@ class Agent(TestCase):
             with self.assertRaises(ValueError):
                 parse(x)
 
+    @offline_responses()
     def test_both_adapters_with_offline_replies_and_no_replay(self):
-        for name in ("deepseek", "micu"):
+        for name in ("deepseek", "responses"):
             model = providers.TARGETS[name].model
             for old, text, op in [(None, BASIC, "keep"), (source(), FULL, "add")]:
                 val = json.dumps({"decision": "propose", "light": op, "serial": op})
@@ -416,6 +417,7 @@ class Versions(TestCase):
         self.assertFalse(self.dest.exists())
 
 
+@offline_responses()
 class StationModelCheck(TestCase):
     def scenario(self, provider, error=False):
         from alece.station_check import evaluate
@@ -457,7 +459,7 @@ class StationModelCheck(TestCase):
             self.assertTrue(self.scenario(name)["passed"])
 
     def test_runner_stops_on_provider_error(self):
-        self.assertFalse(self.scenario("micu", True)["passed"])
+        self.assertFalse(self.scenario("responses", True)["passed"])
 
     def test_replay_keeps_unnecessary_clarification_as_failure(self):
         from alece.station_check import replay
@@ -488,7 +490,7 @@ class StationModelCheck(TestCase):
         from alece.station_check import replay
 
         first = source()
-        report = self.scenario("micu")
+        report = self.scenario("responses")
         with (
             patch(
                 "alece.station._version", side_effect=[first, source(True, True)] * 2
@@ -524,5 +526,5 @@ class StationModelCheck(TestCase):
                 [it["event"] for it in events], ["started", "skipped", "interrupted"]
             )
             self.assertEqual(events[1]["provider"], "deepseek")
-            self.assertEqual(events[2]["provider"], "micu")
+            self.assertEqual(events[2]["provider"], "responses")
             self.assertFalse(list(log.parent.glob("*.json")))
