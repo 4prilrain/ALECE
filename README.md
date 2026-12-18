@@ -14,6 +14,7 @@
 <p align="center">
   <a href="#快速开始">快速开始</a> ·
   <a href="#示例解析">示例</a> ·
+  <a href="showcase/README.md">Showcase</a> ·
   <a href="#离线体验">离线体验</a> ·
   <a href="#开发指南">开发</a> ·
   <a href="README.en.md">English</a>
@@ -75,6 +76,18 @@ ALECE 在独立的嘉立创 EDA 会话中重开工程，得到以下[检查结�
 
 不是每个需求都能自动生成整板。器件资料不足或接线有冲突时，工作台可能只给出方案、局部电路或待确认的问题。[了解绘图范围与验收方法 →](docs/preview.md)
 
+## 可复现实验
+
+[Showcase 案例库](showcase/README.md) 收录四层环境站的两版图纸、ESP32 最小系统、四路驱动板和三个离线反例。**无需模型、密钥或 EDA。** 下载当前源码并解压，安装 Python 3.11 或更高版本，在仓库根目录打开 PowerShell，无需安装第三方包。
+
+| 验收目标 | 运行命令 | 预期结果 |
+| :-- | :-- | :-- |
+| 识别滤波参数偏差 | `python -X utf8 -m showcase filter` | 两路各 159.15 Hz；换掉 C1 后仅第一路变为 15,915.49 Hz |
+| 定位错接并限制修订 | `python -X utf8 -m showcase keys` | 定位 J1.3；两处错接停止，恢复后通过 |
+| 核对孔径公差 | `python -X utf8 -m showcase holes` | 19 项尺寸符合；增加 0.01 mm 后仅 X101.A 冲突 |
+
+运行 `python -X utf8 -m showcase` 可一次复跑三项。只复核已有输入，不修改工程，不代表实物测试。
+
 ## 离线体验
 
 **有现成的 PCB？** 在工作台点「首板核对」，选择嘉立创专业版的 `.epcb2` 板文件。可以对照器件图纸和工艺规则检查孔径、焊盘与间距；缺少依据的尺寸会保留为待核对项。检查不会改写工程，也不需要启动 EDA。[示例文件与规则说明 →](docs/pcb-rules/README.md)
@@ -113,6 +126,7 @@ python -X utf8 -m unittest discover -s tests -t .
 | `alece/desk/` | 本地工作台与交互界面 |
 | `alece/eda/` | 嘉立创 EDA 工程读写与回读 |
 | `alece/skills/` | 板级建模与装配检查等扩展能力 |
+| `showcase/` | 工程案例、离线实验及预期结果 |
 | `examples/` | 示例需求与输入数据 |
 | `tests/` | 自动化测试与界面回归检查 |
 | `docs/` | 品牌素材、PCB 规则说明与示例配图 |

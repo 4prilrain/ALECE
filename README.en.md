@@ -14,6 +14,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#board-walkthrough">Example</a> ·
+  <a href="showcase/README.md">Showcase</a> ·
   <a href="#try-it-offline">Offline</a> ·
   <a href="#development">Develop</a> ·
   <a href="README.md">中文</a>
@@ -74,6 +75,10 @@ ALECE saved the project and reopened it in a separate LCEDA Pro session. Here’
 > **Do not fabricate or power this design as supplied.** It has not been bench-tested. Clean rule checks cannot establish safe operation. Startup and stall currents, protection, connector ratings and copper temperature rise still need review.
 
 Not every request results in a complete board. Missing part data or conflicting connections may leave you with a proposal, a partial circuit or questions to resolve. [Design scope and verification →](docs/preview.md)
+
+## Reproducible cases
+
+The [Showcase](showcase/README.md) includes both station revisions, an ESP32 project, a four-channel driver and three offline checks. From the source root with Python 3.11+, run `python -X utf8 -m showcase` or append `filter`, `keys` or `holes`. Expect a cutoff shift from 159.15 to 15,915.49 Hz, a J1.3 mismatch and a two-fault stop, and one X101.A tolerance conflict. These are offline checks, not new EDA runs or hardware tests.
 
 ## Try it offline
 

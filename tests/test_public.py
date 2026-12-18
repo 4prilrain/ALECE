@@ -45,6 +45,11 @@ class PublicChecks(unittest.TestCase):
         self.assertTrue(list(check("test.txt", b"sk-" + b"x" * 25)))
         self.assertFalse(list(check("test.txt", b"http://127.0.0.1:1234")))
 
+    def test_showcase(self):
+        output = command("showcase")
+        for label in ("[filter]", "[keys]", "[holes]"):
+            self.assertIn(label, output)
+
     def test_bus(self):
         with TemporaryDirectory() as temp:
             for name, margin in [("i2c", 50), ("i2c-three", 45)]:
