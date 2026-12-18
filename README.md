@@ -89,6 +89,8 @@ python -m alece plan-bus examples/i2c.json --out runs/readme-i2c
 
 ## 开发指南
 
+[![CI](https://github.com/4prilrain/ALECE/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4prilrain/ALECE/actions/workflows/ci.yml) · [检查范围及本地复现](docs/build.md#ci)
+
 从源码运行需要 **Python 3.11+**，核心程序只使用标准库。在仓库根目录打开 PowerShell：
 
 ```powershell
@@ -112,7 +114,7 @@ python -X utf8 -m unittest discover -s tests -t .
 | `examples/` | 示例需求与输入数据 |
 | `tests/` | 自动化测试与界面回归检查 |
 | `docs/` | 品牌素材、PCB 规则说明与示例配图 |
-| `.github/` | 问题反馈模板和预留的工作流目录 |
+| `.github/` | 问题反馈模板与 [CI 工作流](.github/workflows/ci.yml) |
 | `tools/` | Windows 发行包构建与版本资源 |
 
 ## 参赛信息

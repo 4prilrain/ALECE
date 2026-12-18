@@ -45,3 +45,22 @@ py -3.12 -m venv .venv
 ```
 
 产物 `dist/ALECE-dev17.5-windows-x64.zip` 在写出前会解压到新目录运行 `ALECE.exe --check`。打包环境和时间会影响二进制摘要；发布页的 `SHA256SUMS.txt` 只对应本次上传的附件。项目源代码许可见 [LICENSE](../LICENSE)，Windows 包另附 Python 运行时和 PyInstaller 许可声明。
+
+## CI
+
+每次推送、拉取请求或手动运行 [CI](../.github/workflows/ci.yml) 时，在 Windows 上分两条路径检查：
+
+- Python 3.11 和 3.12：检查 Git 索引、运行单元测试（含 I²C 余量和孔径正反例）及无回放包启动自检。3.12 另检查 Python 代码和格式。
+- Python 3.12 和 Node 24：解析网页、测试脚本及按宿主方式组合的 EDA 脚本。校验公开回放包 SHA-256，运行带示例的启动自检、八套 Chrome 回归、打包和解压后的 EXE 自检。仅构建验证，不上传安装包、不发版。
+
+本地按本页步骤复现。在干净的公开 Git 工作树中，另执行：
+
+```powershell
+python tools/check_public.py
+python -m pip install ruff==0.17.7
+python -m ruff check .
+python -m ruff format --check .
+node tools/check_scripts.cjs
+```
+
+`check_public.py` 只读取 Git 索引中的文件，检查常见私有路径、配置和凭据特征，不输出命中内容。请在暂存后、推送前运行；推送后的 CI 无法阻止首次泄露，也不能代替人工审查。CI 无需模型密钥，不启动 EDA，不证明真实模型、真实绘板或实物功能通过。
