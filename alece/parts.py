@@ -10,6 +10,7 @@ from . import (
     active_devices,
     component_preferences,
     controllers,
+    external_parts,
     knowledge,
     measurement,
     nominal,
@@ -149,6 +150,8 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
         "preferred_controllers": controllers.preferences(),
     }
     text = card["description"]
+    if external := external_parts.plan(text):
+        body["external_parts"] = external["items"]
     preferred = component_preferences.preferences(text)
     if focus:
         block = blocks[focus - 1]
@@ -194,6 +197,7 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
             if attempts
             else ""
         )
+        + "external_parts 是用户自备或另购的配套件，保留其功能，不因商城缺货或无编号否决方案。只查需要在板上放置的器件、插座或连接器；键帽等纯机械件不查库，不能用轻触开关替代机械轴。"
         + "仅在需要板载主控且用户未指定时，按实际功能和资源优先从 preferred_controllers 中选型，不按列表顺序。"
         + "仅在有对应需求且参数合适时优先考虑 preferred_components，不要为使用优选而增加功能。用户明确要求和计算结果优先。"
         + "优选是系列或型号偏好，不是已核验的订货清单；不合适可另选并说明原因。无源板和外接主控不加主控。"

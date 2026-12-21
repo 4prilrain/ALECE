@@ -19,5 +19,5 @@ alece = "alece.cli:main"
 include = ["alece*"]
 
 [tool.setuptools.package-data]
-"alece" = ["*.html", "station_profiles.json", "desk/*", "skills/board_step.py", "skills/case_step.py", "skills/fit_step.py", "skills/easyeda-index.json"]
+"alece" = ["*.html", "station_profiles.json", "desk/*", "skills/board_step.py", "skills/case_step.py", "skills/fit_step.py", "skills/external_step.py", "skills/easyeda-index.json"]
 "alece.eda" = ["*.js"]

@@ -36,6 +36,35 @@ const assert = require('node:assert/strict');
       assert.equal(await p.locator('[data-act=studyPage]').count(),7);
       await p.locator('[data-act=studyPage]').last().click();
     }
+    await p.click(".new");
+    await p.waitForSelector(".start-sheet");
+    await click('settings');
+    await p.selectOption('#models','deepseek');
+    await click('apply');
+    await p.waitForSelector('#modal[open]',{state:'hidden'});
+    if (!host) {
+      await p.click("#workMode");
+      await p.click("#modeList [data-value=pro]");
+      await p.waitForSelector("#workMode[data-mode=pro]:enabled");
+    }
+    await p.fill("#words",process.env.INPUT_TEXT + "使用4颗MX机械轴体，配1U键帽。");
+    await p.press("#words","Enter");
+    await p.waitForSelector("#externalParts");
+    assert.match(await p.innerText("#externalParts"), /MX 机械轴体 · 4 件/);
+    assert.equal(await p.locator("#externalParts svg rect").count(),4);
+    assert.equal(await p.locator("#start").count(),0);
+    if (process.env.MODE_SCREEN) await p.screenshot({path:require("node:path").join(process.env.MODE_SCREEN,"mx.png")});
+    await click("saveBrief");
+    await p.waitForFunction(()=>sessionStorage.getItem("version")?.startsWith("idea-"));
+    await p.reload();
+    await p.waitForSelector("#externalParts");
+    assert.match(await p.locator("#externalParts").first().textContent(),/键帽 · 4 件/);
+    if (!host) {
+      await click("externalStep");
+      await p.click("#chooseExternal");
+      await p.waitForSelector("#externalResult:text('已取消')");
+      await p.click("#modal [data-act=close]");
+    }
     assert.deepEqual(errors,[]);
   } catch(e){console.error(await p.innerText('#log')); throw e;}
   finally {await browser.close();}

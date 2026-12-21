@@ -120,6 +120,14 @@ def browse(kind):
         if kind == "eda"
         else ("FreeCAD", "freecad.exe;python.exe;freecadcmd.exe")
     )
+    if kind in ("switch", "cap", "socket", "other"):
+        label = {
+            "switch": "轴体",
+            "cap": "键帽",
+            "socket": "热插拔轴座",
+            "other": "自购件",
+        }[kind]
+        dialog.title, pattern = f"选择已按 PCB 顶面定位的{label} STEP", "*.step;*.stp"
     dialog.filter = f"{dialog.title}\0{pattern}\0\0"
     dialog.file, dialog.max_file = c.cast(buf, w.LPWSTR), len(buf)
     # Explorer / file must exist / path must exist / no change-dir / hide read-only

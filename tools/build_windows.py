@@ -81,6 +81,7 @@ def build():
             "skills/board_step.py",
             "skills/case_step.py",
             "skills/fit_step.py",
+            "skills/external_step.py",
             "skills/easyeda-index.json",
         ):
             for f in sorted((ROOT / "alece").glob(pattern)):

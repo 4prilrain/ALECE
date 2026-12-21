@@ -240,7 +240,8 @@ def preferences(text):
         ):
             continue
         if key == "controls" and _matches(
-            r"电容键|机械键|键轴|触摸|外接.{0,4}(?:按键|按钮)", scope
+            r"电容键|机械键|机械轴|键轴|键帽|cherry\s*MX(?![a-z0-9])|MX(?:2A)?\s*(?:轴|[青茶红黑银]轴|switch)|触摸|外接.{0,4}(?:按键|按钮)",
+            scope,
         ):
             relevant.discard("TS-1187A-B-A-B")
         candidates = []

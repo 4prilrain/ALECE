@@ -84,7 +84,7 @@ function studyCanvas(d) {
   return '<div class="report idea native-view" id="idea"><div class="folio">'+ic('board')+' 嘉立创 EDA / '+s.board_mm.join(' × ')+' mm</div><h2>'+esc(s.title)+'</h2><p>'+s.parts+' 件器件 · '+info+'</p>'+warning+'<div class="actions">'+btn('studyPage','PCB','outline',0)+d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('')+'</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="'+d.layout+'"></div>'+summary+'<p>'+esc(s.notes.at(-1))+'</p><details class="engineering"'+(issues?' open':'')+'><summary>工程核对 · DRC '+(s.drc_state==='passed'?s.drc:esc(s.drc_state)+' / '+s.drc)+' · ERC '+s.erc+' · 图框问题 '+s.sheet_errors+'</summary><p>'+esc(s.notes.slice(0,-1).filter(x=>!checks.includes(x)).join(' '))+'</p><p>'+esc(Object.entries(s.violations).map(([k,v])=>k+' × '+v).join(' · '))+'</p></details></div>';
 }
 function canDesign(d) {
-  return !!(d?.architecture && !d.alignment?.blocked && !d.parts?.path && !d.io_trial && !d.measurement && !d.wiring && !d.active_sheet && env.eda && selected && !current());
+  return !!(d?.architecture && !requiresLayout(d) && !d.alignment?.blocked && !d.parts?.path && !d.io_trial && !d.measurement && !d.wiring && !d.active_sheet && env.eda && selected && !current());
 }
 async function designFromWords() {
   const text = draft?.intake || draft?.brief ? draft.text : turns.at(-1)?.partial?.description;
@@ -155,6 +155,55 @@ async function prepareStudy(useModel = false, controls = false) {
   } finally { lock(false); if (useModel || controls) {showCanvas();renderChat();} }
 }
 
+function requiresLayout(d) {
+  return d?.external?.requires_layout;
+}
+function externalLines(plan) {
+  return plan.items.map(x => `${x.label} · ${x.quantity ? x.quantity + " 件" : "数量待定"} · ${x.check}`);
+}
+function externalView(d) {
+  const plan = d.external;
+  if (!plan) return "";
+  let layout = "";
+  if (plan.centres_mm.length) {
+    const [w,h] = plan.size_mm, s = (plan.pitch_mm || 1) - 1;
+    const cells = !plan.pitch_mm ? `<rect width="${w}" height="${h}" fill="#fff" stroke="#76af9b" stroke-width=".5"/>` : plan.centres_mm.map(([x,y],i) =>
+      `<rect x="${x-s/2}" y="${y-s/2}" width="${s}" height="${s}" fill="#fff" stroke="#76af9b" stroke-width=".25" rx="1.5"/><text x="${x}" y="${y+1}" text-anchor="middle" font-size="3.5" fill="#134c45">K${i+1}</text>`).join("");
+    layout = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="124" role="img" aria-label="装配预留区">${cells}</svg>
+      <details><summary>预留区 ${w} × ${h} mm · 查看中心坐标</summary><p>${plan.centres_mm.map(([x,y],i)=>`位置 ${i+1} (${x}, ${y})`).join(" · ")}</p></details>
+      ${allowed("step") && env.freecad ? btn("externalStep", "匹配本地 STEP 模型", "outline") : "<p>专业或超能模式启用 FreeCAD 后，可选择本地 STEP 模型。</p>"}`;
+  }
+  return `<section class="payload" id="externalParts"><b>自购与装配 · 不计入贴片采购</b>${externalLines(plan).map(t=>`<p>${esc(t)}</p>`).join("")}${layout}<small>${esc(plan.note)}</small></section>`;
+}
+async function externalStep() {
+  const source = draft?.save_key || draft?.id;
+  if (!source || !draft.external?.centres_mm.length || !allowed("step")) return;
+  const roles = draft.external.items.filter(x=>!draft.external.pitch_mm || x.role!=="other").map(x=>x.label).join(" → ");
+  dialog("自购件装配 · 本地 STEP", `<p>依次选择：${esc(roles)}。每类选择一个与实物型号相符的可信 STEP 文件，等距键位重复使用同一套模型。</p>
+    <p>可识别指定版本的 Keyboardio MX 轴与 1U R1 键帽并按参考基准定位。其他 STEP 须已定位：预留单元中心为 XY 原点，PCB 顶面 Z=0，正 Z 向上。</p>
+    <p class="sub">检查实体、预留区边界、静态相交体积及导出回读。料号、开孔、轴帽配合和动态行程仍需复核。不上传文件，不写入 PCB。</p>
+    <button id="chooseExternal" class="primary">选择模型并组装</button><p role="status" id="externalResult"></p>`);
+  const pick = $("#chooseExternal"), status = $("#externalResult");
+  pick.onclick = async () => {
+    pick.disabled = true;
+    status.textContent = "等待本地文件选择和 FreeCAD 回读…";
+    try {
+      const result = await call("external_step", {source, work_mode:modeId});
+      if (result.cancelled) { status.textContent = "已取消，未修改草案。"; return; }
+      if (!modal.open || !status.isConnected) return;
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(result.zip), c=>c.charCodeAt(0))], {type:"application/zip"}));
+      link.download = "ALECE-assembly.zip";
+      link.textContent = "下载装配 STEP 和模型对应表";
+      const overlaps = Object.values(result.report.overlap_mm3).some(v=>v>0);
+      status.textContent = `已回读 ${result.report.instances} 个实例。${overlaps ? "检测到实体相交，请核对基准与配合。" : "未检测到静态相交，仍需验证行程和配合。"}`;
+      status.append(link);
+      modal.addEventListener("close",()=>URL.revokeObjectURL(link.href),{once:true});
+      pick.hidden = true;
+    } catch(e) { status.textContent = e.message; }
+    finally { pick.disabled = false; }
+  };
+}
 function systemCanvas(d) {
   if (d.fabrication)
     return fabCanvas(d.fabrication, d.placement, d.first_article);
@@ -188,12 +237,13 @@ function systemCanvas(d) {
             : d.parts
               ? "已查到候选器件，可以核对封装和引脚。"
               : pending.length
-                ? "已拆分功能模块。下一步：查找器件，核对引脚和封装。"
+                ? "已拆分功能模块。下一步：查找板上器件，核对引脚和封装。"
                 : questionSlots(d).length
                   ? `还有 ${questionSlots(d).length} 个使用细节没定。可以逐项回答，也可以直接告诉我。`
                   : "需求已整理。下面是实现思路，不是已画好的电路板。";
   const heading = `<div class="report idea" id="idea"><div class="folio">${d.pad_review ? ic("inspect") + " PCB 副本 · 布局前核对" : ic("pen") + " 设计草案"}</div><h2>${esc(goal)}</h2>
   ${updates.length ? `<div class="decided"><b>你的补充</b><ul>${serialList(updates)}</ul></div>` : ""}
+  ${externalView(d)}
   ${context?.load ? '<p class="design-state">' + esc(context.load) + '</p>' : ""}
   ${context?.unconfirmed.length ? '<p class="caution">模型建议，尚未确认：' + esc(context.unconfirmed.join("、")) + '。不作为你的要求。</p>' : ""}
   ${!d.focus && !d.intake ? btn("downloadBrief", "导出设计底稿 · TXT", "outline") : ""}
@@ -238,6 +288,10 @@ function downloadBrief() {
     "", "待核对", b.insight, b.ask, b.why, "", "建议验收", ...b.checks.map(s => "- " + s)].join("\r\n");
   const details = plan ? ["", "功能与接口建议（非接线表）", ...plan.blocks.map(x =>
     `${x.name}：${x.incoming} → ${x.outgoing}`)] : [];
+  const ext = draft.external;
+  if (ext) details.push("", "自购与装配（不计入贴片采购）", ...externalLines(ext), ext.note,
+    ...(ext.size_mm ? [`预留区 ${ext.size_mm.join(" × ")} mm`] : []),
+    ...ext.centres_mm.map(([x,y],i)=>`位置 ${i+1} · 中心 (${x}, ${y}) mm`));
   const context = draft.delivery?.context;
   if (context?.load) details.push("", context.load);
   if (context?.unconfirmed.length) details.push("模型建议，非用户要求：" + context.unconfirmed.join("、"));
@@ -253,12 +307,12 @@ function downloadBrief() {
 }
 function productCanvas(d) {
   const spec=d.product, p=d.panel;
-  if (!spec) return `<div class="report idea"><h2>整机需求还没有全部覆盖</h2><p>${esc(d.text)}</p><p class="caution">${esc(d.message)}</p></div>`;
+  if (!spec) return `<div class="report idea"><h2>整机需求还没有全部覆盖</h2><p>${esc(d.text)}</p>${externalView(d)}<p class="caution">${esc(d.message)}</p></div>`;
   const labels={ctrl_c:'复制',ctrl_v:'粘贴',ctrl_z:'撤销',ctrl_s:'保存',kick:'底鼓',snare:'军鼓',hat:'闭镲',open_hat:'开镲',clap:'拍手',tom:'嗵鼓',floor:'落地鼓',crash:'吊镲',click:'节拍',bell:'铃声',increment:'加一',decrement:'减一',reset:'归零'};
   const dial={tempo:'节拍速度，按下开关节拍器',volume:'音量',arrows:'方向键',counter:'计数',none:'无'}[spec.dial];
   const cap=Number(p.cap_mm ?? 16);
   const keys=p.keys.map(k=>`<rect x="${Number(k.x)-cap/2}" y="${Number(k.y)-cap/2}" width="${cap}" height="${cap}" rx="2" fill="#e2eee9"/><text x="${Number(k.x)}" y="${Number(k.y)+1}" text-anchor="middle" font-size="3" fill="#162f35">${esc(labels[k.action] || k.action)}</text>`).join('');
-  return `<div class="report idea native-view" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2><p>${esc(spec.rationale)}</p>
+  return `<div class="report idea native-view" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2><p>${esc(spec.rationale)}</p>${externalView(d)}
   <svg viewBox="0 0 ${Number(p.width)} ${Number(p.height)}" width="100%" role="img" aria-label="面板布局示意"><rect width="100%" height="100%" fill="#244146" rx="4"/><g fill="#fcce8c"><text x="12" y="6" font-size="4">USB</text>${p.audio?'<text x="32" y="6" font-size="4">耳机</text>':''}${p.dial?`<circle cx="${Number(p.dial[0])}" cy="${Number(p.dial[1])}" r="7"/>`:''}${p.screen?`<text x="36" y="57" font-size="5">${spec.dial==='tempo'?Number(spec.tempo)+' BPM':'显示屏'}</text>`:''}</g>${keys}</svg>
   <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm · 键面 ${cap} × ${cap} mm</p>
   <p>Pico H · Micro USB 供电${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
@@ -360,6 +414,8 @@ function projectNext(d) {
   if (d?.state === "concept") {
     if (d.alignment?.blocked)
       return (base ? systemCanvas(d) : "") + correctionActions(d);
+    if (requiresLayout(d)) return (base ? systemCanvas(d) : "") +
+      `<div class="actions">${d.save_key ? btn("saveBrief", "保存草案", "primary") : ""}${env.eda && allowed("parts") ? btn("partDialog","查找板上器件","outline") : ""}${btn("edit","修改需求","outline")}</div>`;
     const guided = hasGuide(d);
     const study = readyStudy(d);
     const inputs = study?.type === 'placement' && d.delivery.input_option;
@@ -716,7 +772,7 @@ async function lookupParts(mode) {
 function partReport(d) {
   if (!d.parts) return "";
   const states = {
-    not_found: "未找到精确匹配，请检查订货后缀或改用立创编号。",
+    not_found: "器件库未精确匹配，不代表无货或不可设计。可以自购；板上件仍需核对封装与引脚。",
     ambiguous: "有多个匹配，未自动选择。",
     family: "仅找到相近型号，需指定完整型号。",
     mismatch: "复查时型号或编号不符。",
@@ -799,6 +855,7 @@ function canBuildInterface(d) {
 }
 function deliveryMessage(d) {
   if (d.kind === "product") return d.message;
+  if (requiresLayout(d) && !d.alignment?.blocked) return "自购件已单列，可以继续查板上器件。预留位置和模型需单独核对，尚未写入 PCB。";
   if (d.design_note) return plainDesign() && canDesign(d) && !canBuildInterface(d) ? '我保留了你的要求和已查到的资料。' : d.design_note;
   if (plainDesign() && canDesign(d) && !canBuildInterface(d) && !d.parts) return '我会帮你选零件、检查连接，再给你看电路板（PCB）方案。点「开始设计」或回复“开始吧”就行。';
   if (d.auto_study === 'graph') return '已按器件库的真实引脚设计接线，将在新工程中绘制原理图和 PCB。';
@@ -842,6 +899,9 @@ function advanceDraft(text) {
   if (draft?.kind === 'product') {
     reply = draft.ticket ? '正在按当前方案生成独立工程，不下单或烧录。' : draft.message;
     if (draft.ticket && allowed('draw')) next = () => start();
+  } else if (requiresLayout(draft)) {
+    reply = deliveryMessage(draft);
+    next = downloadBrief;
   } else if (draft?.study) {
     reply = '当前工程已保存在本机。点击「打开工程目录」可用嘉立创 EDA 继续编辑。';
   } else if (draft?.delivery?.input_option && readyStudy(draft)?.type === 'placement' && canDesign(draft)) {

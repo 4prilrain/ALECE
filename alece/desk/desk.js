@@ -1058,6 +1058,8 @@ function action(a, v) {
       return backModels();
     case "probe":
       return probe();
+    case "externalStep":
+      return externalStep();
     case "boardStep":
       return boardStep();
     case "exportStep":

@@ -26,6 +26,7 @@ from . import (
     controllers,
     design_agent,
     design_intent,
+    external_parts,
     fabrication,
     first_article,
     fragment,
@@ -132,6 +133,9 @@ def require_alignment(card):
 
 
 def study_for(card):
+    # Do not issue an ordinary placement/drawing ticket for an unbound assembly.
+    if external_parts.requires_layout(card["description"]):
+        return None
     if card.get("io_trial") or card.get("wiring") or card.get("parts", {}).get("path"):
         return None
     return native_design.descriptor(
@@ -148,9 +152,9 @@ def delivery(card):
         "context": intake.context(text, card["architecture"]["plan"]),
         "signals": spec["signals"] if spec else [],
         "study": study_for(card),
-        "input_option": input_roles.offer(
-            text, card.get("parts", {}).get("results", [])
-        ),
+        "input_option": None
+        if external_parts.requires_layout(text)
+        else input_roles.offer(text, card.get("parts", {}).get("results", [])),
         "budget": signal_bank.load_check(text),
         "hint": signal_bank.next_fact(text) if not spec else None,
         "partial_only": card.get("provider") is None and bool(spec),
@@ -470,6 +474,28 @@ class Desk:
                 "FreeCAD 执行或 STEP 回读失败。请检查板厚、安装孔和运行环境。未修改源工程。"
             ) from None
 
+    @design_action
+    def external_step(self, source, work_mode):
+        if work_mode not in ("pro", "super") or not modes.permitted("step"):
+            raise Notice("请在专业或超能模式下启用 FreeCAD。")
+        if not isinstance(source, str):
+            raise Notice("请重新打开草案。")
+        if saved_outline(source):
+            card = self.result(source)
+        else:
+            with self.lock:
+                card = self.concepts.get(source)
+        if not card or not card.get("architecture"):
+            raise Notice("请重新打开草案。")
+        try:
+            return external_parts.assemble(external_parts.plan(card["description"]))
+        except ValueError as exc:
+            raise Notice(str(exc)) from None
+        except (OSError, KeyError, TypeError, subprocess.SubprocessError):
+            raise Notice(
+                "未通过 STEP 检查。请检查实体、装配基准、预留区边界和 FreeCAD 环境。未修改原文件。"
+            ) from None
+
     def pilot(self, task, stop=False):
         if not isinstance(task, str) or type(stop) is not bool:
             raise Notice("无效的任务。")
@@ -675,11 +701,13 @@ class Desk:
                     corrections.append("规划格式有误，已丢弃回复，改用原话单独设计")
                 plan = card.get("architecture", {}).get("plan")
                 interactive = plan and interaction.relevant(plan, text)
+                reserved = plan and external_parts.requires_layout(card["description"])
                 if (
                     src is None
                     and interactive
                     and not deferred
                     and interaction.can_delegate(text, plan["questions"])
+                    and not reserved
                     and not alignment(card)["blocked"]
                 ):
                     card = product.proposal(
@@ -697,6 +725,7 @@ class Desk:
                     and card["state"] == "concept"
                     and not alignment(card)["blocked"]
                     and not interactive
+                    and not reserved
                     and not study_for(card)
                     and not io_trial.offer(card)
                     and not measurement.options(card)
@@ -818,6 +847,10 @@ class Desk:
             }
         if replies is not None:
             out["text"] = text
+        if (card.get("architecture") or card.get("kind") == "product") and (
+            external := external_parts.plan(card["description"])
+        ):
+            out["external"] = external
         if card.get("architecture"):
             # Do not mutate the signed message used to reopen older drafts.
             out["message"] = "已整理需求。可以从原话直接选型接线，或补充使用要求。"
@@ -827,7 +860,9 @@ class Desk:
                 out["focus"] = brief
             if not out["alignment"]["blocked"]:
                 out["delivery"] = delivery(card)
-                if candidate := io_trial.offer(card):
+                if not external_parts.requires_layout(text) and (
+                    candidate := io_trial.offer(card)
+                ):
                     out["io_trial"] = candidate
                     out["message"] = (
                         "操作板的接法有条件需要核对。"
@@ -919,6 +954,7 @@ class Desk:
             "text": card["description"],
             "alignment": alignment(card),
             "delivery": info,
+            "external": external_parts.plan(card["description"]),
             "save_key": self._remember(card),
         }
 
@@ -1234,7 +1270,11 @@ class Desk:
                     verified["io_trial"]["assignments"] = io_sheet.labels_for(
                         verified["io_trial"], assignments
                     )
-            elif record is None and (candidate := io_trial.offer(verified)):
+            elif (
+                record is None
+                and not external_parts.requires_layout(card["description"])
+                and (candidate := io_trial.offer(verified))
+            ):
                 verified["io_trial"] = candidate
             if record is not None:
                 verified["parts"] = parts.restore(verified, record)
@@ -2376,7 +2416,10 @@ class Desk:
         kind = name.partition("-")[0]
         if kind == "product":
             try:
-                return product.result(path, expected_version)
+                result = product.result(path, expected_version)
+                if external := external_parts.plan(result["description"]):
+                    result["external"] = external
+                return result
             except (
                 OSError,
                 ValueError,
@@ -2408,6 +2451,8 @@ class Desk:
             if "architecture" in card:
                 verified = self._verified_outline(card)
                 result = {**verified, "id": name, "alignment": alignment(verified)}
+                if external := external_parts.plan(verified["description"]):
+                    result["external"] = external
                 if not result["alignment"]["blocked"]:
                     result["delivery"] = delivery(verified)
                 return result
@@ -2512,6 +2557,7 @@ ROUTES = {
         "probe",
         "pilot",
         "board_step",
+        "external_step",
         "inspect_pcb",
         "cancel_draw",
         "home",

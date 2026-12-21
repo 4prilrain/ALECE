@@ -15,7 +15,7 @@ from tests.test_product import GRAPH, PLAN, TEXT, catalog, sheet, simulate_nativ
 def run(available=False):
     replies = [
         response("deepseek-flash", v)
-        for v in (PLAN, GRAPH, PLAN, {**GRAPH, "tempo": 136})
+        for v in (PLAN, GRAPH, PLAN, {**GRAPH, "tempo": 136}, PLAN)
     ]
     with (
         TemporaryDirectory() as tmp,
@@ -26,7 +26,11 @@ def run(available=False):
         patch("alece.board_study.build", side_effect=simulate_native),
         patch("alece.board_study.Sheet.from_page", side_effect=sheet),
         patch("alece.product.export", side_effect=AssertionError("partial route")),
-        patch("alece.mechanical.executable", return_value=None),
+        patch(
+            "alece.mechanical.executable",
+            return_value=None if available else Path("python.exe"),
+        ),
+        patch("alece.local_tools.browse", return_value=None) as picker,
         patch.dict("os.environ", {"ALECE_DEEPSEEK_API_KEY": "offline-dummy-only"}),
     ):
         env = {
@@ -45,7 +49,13 @@ def run(available=False):
         finally:
             app.shutdown()
             worker.join(2)
-        assert mock.call_count == 4 and len(app.desk.home()["items"]) == int(available)
+        if available:
+            picker.assert_not_called()
+        else:
+            picker.assert_called_once_with("switch")
+        assert mock.call_count == 5 and len(app.desk.home()["items"]) == 1 + int(
+            available
+        )
 
 
 if __name__ == "__main__":
