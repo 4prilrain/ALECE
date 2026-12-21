@@ -22,6 +22,7 @@ from . import (
     architecture,
     board_intent,
     board_review,
+    component_preferences,
     controllers,
     design_agent,
     design_intent,
@@ -113,6 +114,12 @@ class Notice(Exception):
     intake = None
 
 
+def check_fixed_selection(queries):
+    for query in queries:
+        if model := component_preferences.disabled(query):
+            raise Notice(f"此方案使用的 {model} 已停用。请在器件优选中启用或更换方案。")
+
+
 def alignment(card):
     return architecture.review(card["description"], card["architecture"]["plan"])
 
@@ -186,6 +193,7 @@ def design_action(fn):
         with (
             installed(prefs["options"]),
             controllers.use(prefs["options"]["controllers"]),
+            component_preferences.use(prefs["options"]["components"]),
             knowledge.sources(prefs["options"]["general"]["third_party"]),
         ):
             token = modes.active.set(policy)
@@ -199,6 +207,7 @@ def design_action(fn):
 
 def describe(prefs):
     prefs["controller_defaults"] = controllers.BUILTINS
+    prefs["component_catalog"] = component_preferences.catalog()
     prefs["controller_limit"] = controllers.LIMIT
     prefs["primary_sources"] = primary_sources.documents()
     # These are the actual per-stage instructions, not a second UI-only prompt.
@@ -956,6 +965,7 @@ class Desk:
                     raise Notice("当前模式未启用器件库查询，可在设置的工作模式中开启。")
                 if peer is not None or not has_eda():
                     raise Notice("请先连接嘉立创 EDA，核对器件库。")
+                check_fixed_selection(mpn for _, mpn, _ in io_trial.specs(info))
                 with writer(self.projects):
                     record = io_trial.lookup(
                         self.projects.parent / "part-lookups", card, info
@@ -1028,9 +1038,14 @@ class Desk:
             if path is not None:
                 if path == "onboard" and controllers.disabled(measurement.MCU[0]):
                     raise Notice(
-                        "测量试算的板载主控已停用。请在主控优选中启用，或使用外接读数方案。"
+                        "测量试算的板载主控已停用。请在器件优选中启用，或使用外接读数方案。"
                     )
                 items = measurement.selected(card, path)
+                check_fixed_selection(
+                    sensor.mpn
+                    for sensor in measurement.SENSORS
+                    if any(item["mpn"] == sensor.code for item in items)
+                )
                 suggested = len(items)
             else:
                 with nullcontext() if query.strip() else self._connection(provider):
@@ -1045,7 +1060,7 @@ class Desk:
                             for item in attempts
                         ],
                     )
-        except parts.DisabledController as exc:
+        except parts.DisabledPart as exc:
             raise Notice(str(exc)) from None
         except providers.ProviderError as exc:
             raise Notice(
@@ -1262,7 +1277,9 @@ class Desk:
             if not option or spec["type"] != "placement":
                 raise Notice("请先核对模组、按键和旋钮数量。")
             try:
-                items = input_roles.selection(option)
+                specs = input_roles.selection_specs(option)
+                check_fixed_selection(mpn for _, mpn in specs)
+                items = [{"mpn": code} for code, _ in specs]
                 with writer(self.projects):
                     snapshot = parts.lookup(
                         self.projects.parent / "part-lookups", items

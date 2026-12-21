@@ -50,6 +50,47 @@ class Preferences(unittest.TestCase):
             Desk(self.root).settings.public()["options"]["controllers"], []
         )
 
+    def test_component_migration_and_legacy_client_preserve_custom_rows(self):
+        self.desk.configure("standard", None, False, options=self.data)
+        path = self.desk.settings.path
+        saved = json.loads(path.read_text("utf8"))
+        del saved["options"]["components"]
+        saved["options"]["controllers"] = [{"model": "CH340C", "enabled": False}]
+        path.write_text(json.dumps(saved), "utf8")
+        desk = Desk(self.root)
+        options = desk.settings.public()["options"]
+        self.assertEqual(options["controllers"], saved["options"]["controllers"])
+        groups = options["components"]
+        self.assertNotIn("CH340C", str(groups))
+        groups["power"] = []
+        groups["resistors"] = [{"model": "0603xyz", "enabled": False}]
+        desk.configure("standard", None, False, options=options)
+        desk.configure("pro", None, False, options=saved["options"])
+        fresh = Desk(self.root).settings.public()["options"]["components"]
+        self.assertEqual(fresh["power"], [])
+        self.assertEqual(fresh["resistors"], [{"model": "0603XYZ", "enabled": False}])
+
+    def test_invalid_components_rejected_before_save(self):
+        groups = self.data["components"]
+        for bad in [
+            None,
+            {},
+            {**groups, "other": []},
+            {**groups, "power": groups["sensors"]},
+            *(
+                {**groups, "power": [{"model": name, "enabled": True}]}
+                for name in ("esp32-c3", "C8963", "12/34", "X1//2", "../2V", "#123abc")
+            ),
+        ]:
+            with self.assertRaises(Notice):
+                self.desk.configure(
+                    "standard", None, False, options={**self.data, "components": bad}
+                )
+        self.assertEqual(
+            self.desk.settings.public()["options"]["components"],
+            defaults()["components"],
+        )
+
     def test_bad_controller_rows_do_not_overwrite_preferences(self):
         row = {"model": "nrf52840", "enabled": False}
         self.data["controllers"] = [row]

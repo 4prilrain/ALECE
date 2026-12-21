@@ -2864,7 +2864,13 @@ dialog.settings-dialog {
 .general-field { padding: 18px 0; }
 #pane-controllers .pref-head { margin-bottom: 8px; }
 #mcuAdd, .mcu-row { display: flex; align-items: center; gap: 12px; }
-#mcuAdd #mcuName { margin: 0; }
+#mcuAdd #mcuName, #mcuAdd #partCategory { margin: 0; }
+#mcuAdd #partCategory { flex: 0 0 30%; color: var(--solder); font-weight: 600; }
+@media (max-width: 740px) {
+  #mcuAdd { flex-wrap: wrap; gap: 8px; }
+  #mcuAdd #partCategory { flex-basis: 100%; }
+  #mcuAdd #mcuName { flex: 1; }
+}
 #mcuAdd button, .mcu-row button { flex: none; }
 #mcuList { margin-bottom: 14px; border-bottom: 1px solid var(--edge); }
 .mcu-row { border-top: 1px solid var(--edge); }
@@ -2872,6 +2878,8 @@ dialog.settings-dialog {
 .mcu-row .permission b { font: 600 14px var(--mono); }
 .mcu-row .permission input { margin: 0; }
 .mcu-row .permission input:not(:checked) + span, .mcu-row button { color: var(--muted); }
+.part-source { flex: none; color: var(--solder); text-decoration: none; }
+.part-source:hover { text-decoration: underline; }
 .mcu-row button:hover { color: #9e401a; }
 .source-list { border-top: 1px solid var(--edge); padding: 14px 0; overflow-wrap: anywhere; }
 .source-list summary { cursor: pointer; font-weight: 600; }

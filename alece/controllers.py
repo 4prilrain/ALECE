@@ -30,9 +30,9 @@ def defaults():
     return [{"model": model, "enabled": True} for model in BUILTINS]
 
 
-def normalize(rows):
+def normalize(rows, *, component=False):
     if not isinstance(rows, list) or len(rows) > LIMIT:
-        raise ValueError(f"主控优选最多保留 {LIMIT} 项。")
+        raise ValueError(f"器件优选每类最多保留 {LIMIT} 项。")
     canonical = {name.upper(): name for name in BUILTINS}
     seen = set()
     result = []
@@ -43,21 +43,28 @@ def normalize(rows):
             or type(row["enabled"]) is not bool
             or not isinstance(row["model"], str)
         ):
-            raise ValueError("主控优选条目无效。")
+            raise ValueError("器件优选条目无效。")
         name = row["model"].strip()
         if (
-            not re.fullmatch(r"[A-Za-z][A-Za-z0-9._+-]{1,46}[A-Za-z0-9]", name)
+            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/+-]{1,46}[A-Za-z0-9]", name)
+            or ("/" in name and (not component or "//" in name))
+            or not re.search(r"[A-Za-z]" if component else r"^[A-Za-z]", name)
             or not re.search(r"[0-9]", name)
             or ".." in name
             or re.fullmatch(r"C\d+", name, re.IGNORECASE)
             or name.upper().startswith("SK-")
         ):
-            raise ValueError("请输入主控系列或型号，不要填写立创编号或说明。")
+            raise ValueError("请输入有效系列或型号，不要填写立创编号或说明。")
         key = name.upper()
         if key in seen:
-            raise ValueError("主控型号重复。")
+            raise ValueError("器件型号重复。")
         seen.add(key)
-        result.append({"model": canonical.get(key, key), "enabled": row["enabled"]})
+        result.append(
+            {
+                "model": key if component else canonical.get(key, key),
+                "enabled": row["enabled"],
+            }
+        )
     return result
 
 

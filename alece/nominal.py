@@ -9,8 +9,7 @@ import math
 import re
 from unicodedata import normalize
 
-from .active_sheet import CAPS, RESISTORS
-from .blocks import PARTS
+from . import component_preferences
 
 SCALE = {
     "": 1,
@@ -62,12 +61,10 @@ def pole(r, c):
 
 
 def hints(text):
-    # Reuse the local component index. These must still go through live lookup.
-    choices = [(mpn, value) for _, mpn, value in [*RESISTORS.values(), *CAPS.values()]]
-    choices.append((PARTS["series"][1], "1kΩ"))
     result = {"reference_parts": {}}
     target = cutoff(text)
     if target:
+        choices = list(component_preferences.passive_values())
         options = [
             (pole(r, c), rn, cn)
             for rn, rv in choices
@@ -75,6 +72,8 @@ def hints(text):
             for cn, cv in choices
             if (c := value_in_si(cv, "F"))
         ]
+        if not options:
+            return result
         hz, rn, cn = min(options, key=lambda row: abs(math.log(row[0] / target)))
         if abs(hz / target - 1) <= 0.1:
             result["reference_parts"] = {

@@ -40,7 +40,23 @@ const path = require("node:path");
     const models = () => p.locator("#mcuList b").allTextContents();
     const defaults = ["ESP32-C3", "ESP32-S3", "STM32F103C8T6", "RP2040", "nRF52840"];
     assert.deepEqual(await models(), defaults);
+    assert.equal(await p.innerText("[data-page=controllers]"), "器件优选");
+    const group = (key) => p.selectOption("#partCategory", key);
+    assert.equal(await p.locator("#partCategory option").count(), 9);
     await shot("controllers");
+    await group("sensors");
+    assert.deepEqual(await models(), ["BME280", "BH1750FVI-TR", "LSM6DS3TR-C"]);
+    assert.match(await p.innerText("#mcuList"), /C92489/);
+    assert.equal(await p.locator(".part-source").first().getAttribute("href"), "https://item.szlcsc.com/93682.html");
+    await shot("sensors");
+    await p.uncheck('[data-mcu="0"]');
+    await p.click('[data-remove-mcu="1"]');
+    await p.fill("#mcuName", "ch340c");
+    await p.press("#mcuName", "Enter");
+    assert.match(await p.innerText("#prefFeedback"), /通信接口/);
+    await p.fill("#mcuName", "tmp117aidrvr");
+    await p.press("#mcuName", "Enter");
+    await group("controllers");
     await p.uncheck('[data-mcu="0"]');
     await p.click('[data-remove-mcu="3"]');
     await p.fill("#mcuName", "esp32-s3");
@@ -107,6 +123,13 @@ const path = require("node:path");
     await p.check('[data-mcu="0"]');
     await p.click("#mcuReset");
     assert.deepEqual(await models(), defaults);
+    assert.equal(await p.innerText("[data-page=controllers]"), "Preferred parts");
+    await group("sensors");
+    const editedSensors = ["BME280", "LSM6DS3TR-C", "TMP117AIDRVR"];
+    assert.deepEqual(await models(), editedSensors);
+    assert.ok(!(await p.isChecked('[data-mcu="0"]')));
+    await p.click("#mcuReset");
+    assert.ok((await models()).includes("BH1750FVI-TR"));
     assert.equal(await p.innerText("[data-page=modes]"), "Work modes");
     await pane("general");
     assert.ok(!(await p.isChecked(thirdParty)));
@@ -142,6 +165,9 @@ const path = require("node:path");
     await pane("controllers");
     assert.ok(!(await p.isChecked('[data-mcu="0"]')));
     assert.ok((await models()).includes("ESP32-C6"));
+    await p.click("#mcuReset");
+    await group("sensors");
+    assert.deepEqual(await models(), editedSensors);
     await p.click("#mcuReset");
     await pane("models");
     await p.selectOption("#models", { label: "本机模型" });
@@ -184,7 +210,11 @@ const path = require("node:path");
             `${width} ${sel}`,
           );
         }
-        if (width === 390 && page === "controllers") await shot("mobile-controllers");
+        if (page === "controllers") {
+          await group("connectors");
+          if (width === 390) await shot("mobile-connectors");
+          assert.ok(await p.locator("#pane-controllers").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+        }
         if (width === 390 && page === "tools") await shot("mobile-tools");
       }
     }

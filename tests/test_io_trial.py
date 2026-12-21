@@ -293,6 +293,18 @@ class TrialTests(unittest.TestCase):
         self.lookup = lookup.start()
         self.addCleanup(lookup.stop)
 
+    def test_disabled_led_stops_both_batches_but_not_replay(self, _):
+        trial = self.desk.check_io(self.key)
+        saved = self.desk.save_brief(trial["save_key"])["id"]
+        prefs = self.desk.settings.public()["options"]
+        prefs["components"]["controls"][1]["enabled"] = False
+        self.desk.configure("standard", None, False, options=prefs)
+        self.lookup.reset_mock()
+        with self.assertRaisesRegex(Notice, "KT-0603R"):
+            self.desk.check_io(self.key)
+        self.assertEqual(self.desk.result(saved)["io_trial"], trial["io_trial"])
+        self.lookup.assert_not_called()
+
     def test_replay_and_revision(self, _):
         d = self.desk
         trial = d.check_io(self.key)

@@ -60,9 +60,9 @@ def hints(text):
     requested = counts(text) if compatible(text) else {}
     result = {}
     if requested.get("按钮"):
-        result[SWITCH[1]] = "常开轻触按键，每个独立键位需一个实例，排针不能替代板载按键"
+        result["按钮"] = "每个独立键位需一个实体按键，排针不能替代板载按键"
     if requested.get("旋钮"):
-        result[ENCODER[1]] = "增量式旋转编码器，非电位器；仅在允许增量输入时使用"
+        result["旋钮"] = "仅在允许增量输入时使用旋转编码器，不能与电位器混用"
     return result
 
 
@@ -174,7 +174,7 @@ def gap(option, rows, spec=None):
     return ""
 
 
-def selection(option):
+def selection_specs(option):
     require(
         type(option) is dict
         and set(option) == {"keys", "knobs"}
@@ -182,19 +182,23 @@ def selection(option):
         and 1 <= sum(option.values()) <= 5,
         "输入数量不符",
     )
-    codes = [
-        layout_rules.WROOM[1],
-        PARTS["header4"][0],
-        RESISTORS[10000][0],
-        CAPS[100][0],
-        CAPS[1000][0],
-        CAPS[10000][0],
+    specs = [
+        (layout_rules.WROOM[1], layout_rules.WROOM[0]),
+        PARTS["header4"][:2],
+        RESISTORS[10000][:2],
+        CAPS[100][:2],
+        CAPS[1000][:2],
+        CAPS[10000][:2],
     ]
     if option["keys"]:
-        codes.append(SWITCH[0])
+        specs.append(SWITCH[:2])
     if option["knobs"]:
-        codes.append(ENCODER[0])
-    return [{"mpn": code} for code in codes]
+        specs.append(ENCODER[:2])
+    return specs
+
+
+def selection(option):
+    return [{"mpn": code} for code, _ in selection_specs(option)]
 
 
 def compile_inputs(option, snapshot):

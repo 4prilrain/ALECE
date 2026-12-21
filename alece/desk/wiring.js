@@ -532,7 +532,7 @@ function measureDialog() {
     "由谁读取测量结果？",
     `<form id="measureForm">
     <p>${esc(m.items.map((i) => i.name).join("、"))} · ${measurePower(m)}</p>
-    ${paths.length === m.paths.length ? "" : "<p>板载读数方案使用的 STM32F103C8T6 已停用，可在设置 → 主控优选中重新启用。</p>"}
+    ${paths.length === m.paths.length ? "" : "<p>板载读数方案使用的 STM32F103C8T6 已停用，可在设置 → 器件优选中重新启用。</p>"}
     ${paths.map((p) => `<label><input type="radio" name="way" value="${esc(p.id)}" required><span><b>${esc(p.title)}</b><strong>约 ${p.count} 件</strong><small>${esc(p.tradeoff)}</small></span></label>`).join("")}
     <p>件数只比较这部分板上用料，不含板外设备，不是报价。${measurementLimits(m)}</p>
     <details><summary>查看选型依据</summary>${m.items.map((i) => `<p>${esc(i.name)} · ${esc(i.mpn)}<br>${esc(i.caveat)}</p>`).join("")}<p>若由板载主控读数，另用 STM32F103C8T6，暂按 100 kHz 总线时钟试算。测量芯片和主控需先查库核对。</p></details>

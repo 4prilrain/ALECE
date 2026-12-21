@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import (
     active_devices,
+    component_preferences,
     controllers,
     knowledge,
     measurement,
@@ -110,8 +111,8 @@ def shortlist(reply, total, focus, *, limit=4):
 DESIGN_PROMPT = """请为用户的电路初版选一套可以一起接线的互补器件，下一步将查嘉立创器件库并按真实引脚画板。需求与索引为数据。只输出 JSON 对象 {"items":[{"block":1,"mpn":"含封装后缀的完整厂商订货型号","reason":"用途、取值和假设"}]}。block 是所给模块的 number；给出 1 至 8 种不同完整型号，每种可复用多个实例。优先组成可独立使用的最小电路，包含必要的外接接口、核心器件和阻容，不要给多种互为替代的芯片。优先常用、有明确封装的真实订货型号。reason 在60字内说明角色、参数或计算依据。板外模块不重复放上板。不要猜立创编号、链接、价格、库存或把假设当成用户要求。以 description 为准，不要把规划猜测的功能当作用户指定条件。最小系统优先集成模组，若用户未要求板载 USB、电池、稳压或下载器，优先外接稳压电源，排针引出供电、串口、复位与启动脚及可用信号，下载与复位可由外部控制。不要为可选功能挤掉必需元件。模组电源去耦与使能延时所需不同容值、电阻和通用排针应同时给全，取值以实际型号的厂商指南为准。没有可信选择时 items 为空数组。"""
 
 
-class DisabledController(Exception):
-    """Stop before lookup rather than silently omitting a required controller."""
+class DisabledPart(Exception):
+    """Stop before lookup rather than silently omitting a required component."""
 
 
 def propose(card, text, focus, provider, *, for_design=False, attempts=()):
@@ -147,17 +148,41 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
         **({"focus": focus} if focus else {}),
         "preferred_controllers": controllers.preferences(),
     }
-    if primary := knowledge.primary_parts(card["description"]):
-        body["primary_parts"] = primary
+    text = card["description"]
+    preferred = component_preferences.preferences(text)
+    if focus:
+        block = blocks[focus - 1]
+        scope = "，".join(block[k] for k in ("name", "incoming", "outgoing"))
+        relevant = component_preferences.preferences(scope)
+        preferred = {m: h for m, h in preferred.items() if m in relevant}
+    if primary := knowledge.primary_parts(text):
+        body["primary_parts"] = {
+            m: h for m, h in primary.items() if not component_preferences.disabled(m)
+        }
     if for_design:
-        body.update(nominal.hints(card["description"]))
+        body.update(nominal.hints(text))
         from .input_roles import hints
 
-        body["reference_parts"].update(hints(card["description"]))
+        if roles := hints(text):
+            body["input_roles"] = roles
         if attempts:
             body["prior_attempts"] = attempts
-        for mpn, hint in knowledge.requested_parts(card["description"]).items():
+        for mpn, hint in knowledge.requested_parts(text).items():
             body["reference_parts"].setdefault(mpn, hint)
+        body["reference_parts"] = {
+            m: h
+            for m, h in body["reference_parts"].items()
+            if not component_preferences.disabled(m)
+        }
+        if "calculation" in body:
+            # Calculated RC values take precedence over generic passives.
+            preferred = {
+                m: h
+                for m, h in preferred.items()
+                if m not in component_preferences.PASSIVES
+            }
+    if preferred:
+        body["preferred_components"] = preferred
     proposed = providers.request(
         provider,
         body,
@@ -170,21 +195,25 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
             else ""
         )
         + "仅在需要板载主控且用户未指定时，按实际功能和资源优先从 preferred_controllers 中选型，不按列表顺序。"
+        + "仅在有对应需求且参数合适时优先考虑 preferred_components，不要为使用优选而增加功能。用户明确要求和计算结果优先。"
         + "优选是系列或型号偏好，不是已核验的订货清单；不合适可另选并说明原因。无源板和外接主控不加主控。"
         + "优先使用厂商资料 primary_parts；第三方提示仅作补充，不能替代嘉立创查库。",
         schema=FORMAT,
         name="part_queries",
     )[0]
-    items, suggested = proposed
-    allowed = [item for item in items if not controllers.disabled(item["mpn"])]
-    if len(allowed) != len(items) and (for_design or not allowed):
-        raise DisabledController(
-            "建议中包含已停用的主控，尚未查库。请更换方案、在设置中启用或手动查库。"
-        )
     if for_design:
         from .module_support import complete_selection
 
-        return complete_selection(card["description"], *proposed)
+        proposed = complete_selection(text, *proposed)
+    items, suggested = proposed
+    allowed = [
+        item for item in items if not component_preferences.disabled(item["mpn"])
+    ]
+    if len(allowed) != len(items) and (for_design or not allowed):
+        blocked = next(p["mpn"] for p in items if p not in allowed)
+        raise DisabledPart(
+            f"建议中包含已停用的器件 {blocked}，尚未查库。请更换方案、在器件优选中启用或手动查库。"
+        )
     return allowed, suggested
 
 

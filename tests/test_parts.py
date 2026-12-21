@@ -7,7 +7,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from alece import architecture, parts, providers, workflow
+from alece import (
+    architecture,
+    component_preferences,
+    nominal,
+    parts,
+    providers,
+    workflow,
+)
 from alece.part_evidence import REFERENCES
 from alece.workbench import Desk, Notice
 from tests.test_architecture import REPLY, TEXT, system
@@ -98,6 +105,83 @@ class PartsTest(unittest.TestCase):
         with self.assertRaisesRegex(Notice, "已停用"):
             self.desk.find_parts(self.key, provider="deepseek", for_design=True)
         self.eda.assert_called_once()
+
+    def test_general_preferences_match_needs_and_respect_manual_lookup(self):
+        opts = self.desk.settings.public()["options"]
+        opts["components"]["sensors"][0]["enabled"] = False
+        opts["components"]["sensors"].append({"model": "SHT31A", "enabled": True})
+        self.desk.configure("standard", None, False, options=opts)
+        self.provider.side_effect = lambda *a, **kw: (
+            kw["parse"]({"items": [candidate("BME280")]}),
+            {},
+        )
+        for design in (False, True):
+            with self.assertRaisesRegex(Notice, "已停用.*BME280"):
+                self.desk.find_parts(self.key, provider="deepseek", for_design=design)
+        self.eda.assert_not_called()
+        with component_preferences.use(opts["components"]):
+            card = {**self.card, "description": "温湿度传感器，不要 USB-C"}
+            with self.assertRaises(parts.DisabledPart):
+                parts.propose(card, "", 0, "deepseek", for_design=True)
+            self.assertEqual(
+                list(self.provider.call_args.args[1]["preferred_components"]),
+                ["SHT31A"],
+            )
+            self.assertEqual(
+                parts.propose(card, "BME280", 0, None)[0][0]["mpn"], "BME280"
+            )
+            self.assertEqual(component_preferences.disabled("C92489"), "BME280")
+        self.assertFalse(component_preferences.disabled("C92489"))
+
+    def test_focused_lookup_never_adds_unrelated_or_negated_preferences(self):
+        card = deepcopy(self.card)
+        card["description"] = "测温度，测环境光，不要USB-C"
+        block = card["architecture"]["plan"]["blocks"][0]
+        block.update(name="环境光采集", incoming="环境光", outgoing="I2C")
+        self.provider.side_effect = lambda *a, **kw: (kw["parse"]({"items": []}), {})
+        parts.propose(card, "", 1, "deepseek")
+        self.assertEqual(
+            list(self.provider.call_args.args[1]["preferred_components"]),
+            ["BH1750FVI-TR"],
+        )
+
+    def test_catalog_is_bounded_and_not_a_fixed_project_bom(self):
+        prefs = component_preferences.preferences
+        self.assertEqual(list(prefs("环境光检测，无需USB-C")), ["BH1750FVI-TR"])
+        self.assertEqual(list(prefs("RS-485")), ["SP3485EN-L/TR"])
+        self.assertEqual(prefs("不要按键，无需USB-C，不要稳压"), {})
+        self.assertEqual(prefs("外接按键，防反接，旋钮"), {})
+        self.assertLessEqual(len(prefs("电源管理，阻容，传感器，通信接口，USB-C")), 12)
+        for group in component_preferences.GROUPS.values():
+            for name, part in group.parts.items():
+                self.assertEqual(parts.term(name), name)
+                self.assertEqual(component_preferences.BY_CODE[part.code], name)
+        groups = component_preferences.defaults()
+        groups["capacitors"] = []
+        with component_preferences.use(groups):
+            self.assertNotIn("calculation", nominal.hints("一阶低通0.16kHz"))
+            self.assertFalse(prefs("去耦电容"))
+
+    def test_disabled_support_part_blocks_completed_selection(self):
+        groups = component_preferences.defaults()
+        for row in groups["resistors"]:
+            if row["model"] == "0603WAF1002T5E":
+                row["enabled"] = False
+        self.provider.side_effect = lambda *a, **kw: (
+            kw["parse"]({"items": [candidate("ESP32-WROOM-32E-N4")]}),
+            {},
+        )
+        with (
+            component_preferences.use(groups),
+            self.assertRaisesRegex(parts.DisabledPart, "0603WAF1002T5E"),
+        ):
+            parts.propose(
+                {**self.card, "description": "ESP32最小系统板"},
+                "",
+                0,
+                "deepseek",
+                for_design=True,
+            )
 
     def test_two_measures_of_incompatibility_are_independent(self):
         row = fixture()
