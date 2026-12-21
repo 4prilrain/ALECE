@@ -51,7 +51,12 @@ def catalog():
                     "code": code,
                     "mpn": mpn,
                     "package": package,
-                    "maker": "test",
+                    "maker": {
+                        "C1591": "SAMSUNG(三星)",
+                        "C1592": "SAMSUNG(三星)",
+                        "C19702": "SAMSUNG(三星)",
+                        "C25804": "UNI-ROYAL(厚声)",
+                    }.get(code, "test"),
                     "symbol": "sym",
                     "device": "dev",
                     "footprint": "fp",

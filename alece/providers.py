@@ -165,6 +165,7 @@ PLAN_STAGES = {
     "circuit_review",
     "system_outline",
     "interaction_graph",
+    "hardware_architecture",
     "part_queries",
     "native_graph",
     "connection_check",

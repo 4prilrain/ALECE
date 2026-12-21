@@ -8,9 +8,9 @@ from unittest.mock import patch
 from alece import (
     component_preferences,
     external_parts,
-    interaction,
     panel_case,
     panel_native,
+    pico_panel,
     product,
     workbench,
 )
@@ -163,22 +163,22 @@ class ExternalParts(unittest.TestCase):
             self.assertIsNone(native(text + extra), extra)
 
     def test_mx_legend_uses_firmware_order(self):
-        actions = list(interaction.EDIT.values())
+        actions = list(pico_panel.EDIT.values())
         self.assertEqual(
-            interaction.mx_key_map(actions, 2),
+            pico_panel.mx_key_map(actions, 2),
             "接口朝上，每行从左到右：第1行：复制、粘贴；第2行：撤销、保存。",
         )
         with self.assertRaisesRegex(ValueError, "顺序"):
-            interaction.check_shortcuts(
+            pico_panel.check_shortcuts(
                 "快捷键依次复制、粘贴、撤销、保存", [actions[i] for i in (0, 2, 1, 3)]
             )
 
     def test_plate_and_npth_follow_the_key_grid(self):
         text = "4颗五脚MX机械轴，2行2列，配1U键帽，热插拔"
         mx = external_parts.native_mx(text)
-        panel = interaction.layout(
+        panel = pico_panel.layout(
             {
-                "actions": list(interaction.EDIT.values()),
+                "actions": list(pico_panel.EDIT.values()),
                 "mx": mx,
                 "pitch_mm": mx["pitch_mm"],
                 "cap_mm": 18,

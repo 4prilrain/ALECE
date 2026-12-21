@@ -1,6 +1,6 @@
 """ALECE's local source cards. Library codes are lookup keys, not live results."""
 
-from . import board_rules, layout_rules, measurement
+from . import board_rules, component_preferences, controllers, layout_rules, measurement
 from .part_evidence import REFERENCES
 
 WROOM, WROOM_CODE, WROOM_PACKAGE = layout_rules.WROOM
@@ -12,6 +12,31 @@ CODES = {
     "ADS131M08IPBS": "C2685451",
     **{mpn: code for code, mpn in board_rules.DRAWINGS},
 }
+
+
+def catalog_cards():
+    pages = {mpn: d[3] for mpn, d in controllers.BUILTINS.items()}
+    pages.update(
+        {
+            m: p.page
+            for group in component_preferences.GROUPS.values()
+            for m, p in group.parts.items()
+        }
+    )
+    for mpn, code in component_preferences.CODES.items():
+        maker, package = component_preferences.SUPPLIER[code]
+        page = pages[mpn]
+        yield {
+            "mpn": mpn,
+            "code": code,
+            "package": package,
+            "kind": "catalog",
+            "title": f"立创商城 · {maker} · {mpn} · {code}",
+            "url": f"https://item.szlcsc.com/{page}.html"
+            if page
+            else f"https://www.lcsc.com/product-detail/{code}.html",
+            "notes": f"{maker} · {package}。优选订货身份，不证明实时库存或电气兼容性。",
+        }
 
 
 def documents():
@@ -26,7 +51,7 @@ def documents():
                 "url": url,
                 "notes": notes,
                 "mpn": mpn,
-                "code": CODES.get(mpn),
+                "code": CODES.get(mpn) or component_preferences.CODES.get(mpn),
                 "package": package,
             }
         )
@@ -47,6 +72,40 @@ def documents():
         WROOM,
         WROOM_PACKAGE,
     )
+    for mpn, title, url, note in (
+        (
+            "ESP32-C3-MINI-1-H4X",
+            "Espressif · ESP32-C3-MINI-1",
+            "https://documentation.espressif.com/esp32-c3-mini-1_datasheet_en.pdf",
+            "4 MB Flash，PCB 天线；按本模组指南复核板边、天线净空和接地焊盘。",
+        ),
+        (
+            "ESP32-S3-WROOM-1-N16R8",
+            "Espressif · ESP32-S3-WROOM-1",
+            "https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf",
+            "16 MB Flash、8 MB PSRAM，按此变体核对存储器占脚和 PCB 天线净空。",
+        ),
+        (
+            "RP2040",
+            "Raspberry Pi · RP2040",
+            "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+            "裸芯片不是开发板。检查外部 Flash、供电、时钟与 USB 外围。",
+        ),
+        (
+            "NRF52840-QIAA-F-R7",
+            "Nordic · nRF52840 Ordering information",
+            "https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/ordering_info.html",
+            "QIAA 的 AA-F 版本，7 英寸卷带，按 aQFN73 引脚图复核，不能套用 QFAA。",
+        ),
+    ):
+        add(
+            "datasheet",
+            title,
+            url,
+            note,
+            mpn,
+            component_preferences.SUPPLIER[component_preferences.CODES[mpn]][1],
+        )
     for mpn, ref in REFERENCES.items():
         notes = ref.facts
         if ref.adc:
@@ -63,6 +122,20 @@ def documents():
             f"封装图纸：{drawing['count']} 个焊盘。检查孔径、引脚与节距。",
             mpn,
         )
+    add(
+        "datasheet",
+        "ADI · MAX98357A",
+        "https://www.analog.com/en/products/max98357a.html",
+        "桥接扬声器功放，不可用作共地耳机 DAC，不能把负输出接地。",
+        "MAX98357AETE+T",
+        "TQFN-16-EP(3x3)",
+    )
+    add(
+        "datasheet",
+        "TI · PCM5102A",
+        "https://www.ti.com/product/PCM5102A",
+        "线级输出，负载至少 1 kΩ。普通低阻耳机需要另加耳放。",
+    )
     api = "https://prodocs.lceda.cn/cn/api/reference/pro-api."
     add(
         "eda",

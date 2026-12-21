@@ -208,6 +208,7 @@ function pilotWait(run, seconds) {
   const line = $(".pilot span");
   if (!line || run.stopped) return;
   const stages = {
+    hardware_architecture: "比较架构与主控选型",
     interaction_graph: "组合按键、输出和程序",
     system_outline: "核对需求和方案",
     part_queries: "选型并到嘉立创查库",

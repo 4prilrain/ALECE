@@ -209,14 +209,16 @@ class KnowledgeTests(unittest.TestCase):
                 data = json.loads(out.getvalue())
                 self.assertEqual(data["third_party"], "disabled")
                 self.assertNotIn("supplement", data)
-                self.assertFalse(data["parts"])
+                self.assertEqual([r["code"] for r in data["parts"]], ["C165948"])
             Settings(root).update("standard", None, False, options=defaults())
             self.assertTrue(hints(desk))
             with redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(
                     cli.main(["knowledge", "C165948", "--primary-only"]), 0
                 )
-            self.assertFalse(json.loads(out.getvalue())["parts"])
+            self.assertEqual(
+                [r["code"] for r in json.loads(out.getvalue())["parts"]], ["C165948"]
+            )
             self.assertTrue(hints(desk))
 
     def test_disabled_supplement_keeps_live_catalog_and_manufacturer_notes(self):

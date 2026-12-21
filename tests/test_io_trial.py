@@ -65,7 +65,11 @@ def catalog(root, items):
                     "code": code,
                     "mpn": mpn,
                     "package": package,
-                    "maker": "factory",
+                    "maker": {
+                        "C2286": "KENTO",
+                        "C21190": "UNI-ROYAL(厚声)",
+                        "C25804": "UNI-ROYAL(厚声)",
+                    }.get(code, "factory"),
                     "device": "d",
                     "symbol": "s",
                     "footprint": "f",

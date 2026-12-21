@@ -168,7 +168,7 @@ class PartsTest(unittest.TestCase):
             ("N沟道 MOS 管", "AO3400A"),
             ("P-MOSFET", "AO3401A"),
             ("NPN 三极管", "MMBT3904LT1G"),
-            ("PNP", "PMBT3906"),
+            ("PNP", "PMBT3906,215"),
             ("双运放", "TLV9002IDR MCP6002T-I/SN"),
             ("单节锂电池充电", "MCP73831T-2ACI/OT"),
             ("锂电池充放电", "IP5306"),
@@ -181,7 +181,7 @@ class PartsTest(unittest.TestCase):
             ("段码液晶", "HT1621B"),
             ("I2S 功放", "MAX98357AETE+T"),
             ("音频编解码器", "ES8311"),
-            ("不要NPN三极管，改用PNP三极管", "PMBT3906"),
+            ("不要NPN三极管，改用PNP三极管", "PMBT3906,215"),
         ]:
             with self.subTest(text=text):
                 self.assertEqual(list(prefs(text)), expected.split())

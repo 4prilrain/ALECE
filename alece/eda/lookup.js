@@ -10,7 +10,8 @@ for (const query of input.queries) {
     rows.push(row);
     try {
         const byCode = /^C[1-9][0-9]+$/.test(query);
-        if (!byCode) {
+        const bound = input.identities?.[query];
+        if (!byCode && !bound) {
             const found = await eda.lib_Device.search(query, lib, undefined, undefined, 25, 1);
             check(Array.isArray(found), 'Search unavailable');
             const family = found.filter(d => typeof modelOf(d)==='string' && modelOf(d).toUpperCase().startsWith(query) && /^C[1-9][0-9]+$/.test(codeOf(d)));
@@ -22,7 +23,7 @@ for (const query of input.queries) {
             }
             row.options = [{mpn:modelOf(exact[0]), code:codeOf(exact[0])}];
         }
-        const code = byCode ? query : row.options[0].code;
+        const code = byCode ? query : (bound || row.options[0].code);
         const hits = await eda.lib_Device.getByLcscIds(code, lib, true);
         check(Array.isArray(hits), 'Lookup unavailable');
         if (hits.length !== 1) {
@@ -34,6 +35,7 @@ for (const query of input.queries) {
             row.status = 'mismatch';
             continue;
         }
+        if (bound) row.options = [{mpn:modelOf(d), code}];
         row.part = {code, mpn:modelOf(d), maker:p.Manufacturer || '', package:p['Supplier Footprint'] || '', device:d.uuid || '', symbol:p.Symbol || '', footprint:p.Footprint || ''};
         // Return only a short physical value, not arbitrary catalog prose.
         if(typeof p.Value==='string' && /^[0-9. ]{1,24}[mkKMuµμnp]?[ΩF]$/u.test(p.Value)) row.nominal=p.Value;

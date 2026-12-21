@@ -28,7 +28,13 @@ class Preferences(unittest.TestCase):
         self.policy.update(name="易焊接", prompt="只选手焊友好的封装。\n列出取舍。")
 
     def test_controller_defaults_migration_and_explicit_empty_list(self):
-        names = ["ESP32-C3", "ESP32-S3", "STM32F103C8T6", "RP2040", "nRF52840"]
+        names = [
+            "ESP32-C3-MINI-1-H4X",
+            "ESP32-S3-WROOM-1-N16R8",
+            "STM32F103C8T6",
+            "RP2040",
+            "NRF52840-QIAA-F-R7",
+        ]
         self.assertEqual(
             self.data["controllers"], [{"model": m, "enabled": True} for m in names]
         )
@@ -154,7 +160,7 @@ class Preferences(unittest.TestCase):
                 )
         self.assertEqual(
             Desk(self.root).settings.public()["options"]["controllers"],
-            [{"model": "nRF52840", "enabled": False}],
+            [{"model": "NRF52840-QIAA-F-R7", "enabled": False}],
         )
 
     def test_legacy_model_migration_and_custom_lifetime(self):

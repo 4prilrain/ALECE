@@ -5,7 +5,7 @@ import random
 import struct
 import wave
 
-from .interaction import EDIT, HID, NOTES, SOUNDS
+from .pico_panel import EDIT, HID, NOTES, SOUNDS
 
 # Start/end frequency, noise mix, decay (s). Synthesize at build time, never in the polling loop.
 VOICES = {

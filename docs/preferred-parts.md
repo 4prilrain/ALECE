@@ -1,16 +1,32 @@
 # 器件优选：通用器件的入选依据
 
-原有 5 款主控由用户指定，沿用原设置。本页评估两批共 40 款通用器件（24 + 16），加上主控，默认共 17 类、45 项。**不以 ALECE 旧工程、布局模板、模拟测试或历史查库结果作为入选证据。**
+默认 17 类、45 项：5 个主控订货型号和 40 个通用型号。每个内置型号唯一对应一个嘉立创 C 号、厂牌和供应商封装。**不以 ALECE 旧工程、布局模板、模拟测试或历史查库结果作为入选证据。**
 
 ## 怎样筛选
 
-1. 先按 DIY 常见用途划分角色，比较能满足该角色的具体订货型号。核对立创商城的品牌、型号、封装、商品编号和现货。优先有较大备货、适合常规装配的器件。首批通用料现货均超过 10 万，专用芯片均超过 5 千；第二批 16 项现货为 6,972 至 1,171,848 件。这是采样结果，不是长期承诺或硬性门槛。
-2. 按能用于复核的资料种类判断资料是否充足，不把重复转载或搜索条数当作独立证据。每项至少有商品规格和一项外部设计参考。电源、总线和保护器件优先查数据手册、评估板和应用电路；传感器还看驱动、示例和公开板图；阻容和连接器看精确料号的 BOM 及尺寸、额定值。
+1. 先按 DIY 常见用途划分角色，比较能满足该角色的具体订货型号。核对立创商城的品牌、型号、封装、商品编号和现货。优先有较大备货、适合常规装配的器件。首批通用料现货均超过 10 万，专用芯片均超过 5 千；第二批的备货见逐项记录。这是采样结果，不是长期承诺或硬性门槛。
+2. 按能用于复核的资料种类判断资料是否充足，不把重复转载或搜索条数当作独立证据。同名替代厂牌的外部案例只能参考电路用途，不能沿用另一厂牌的参数。电源、总线和保护器件优先查数据手册、评估板和应用电路；传感器还看驱动、示例和公开板图；阻容和连接器看精确料号的 BOM 及尺寸、额定值。
 3. 下表把公开 BOM、作者实物记录与厂商测试分开。**BOM** 只说明项目列出该料号；**实物** 表示作者有实物或演示记录，不保证实装批次与 BOM 完全相同；**板级** 表示有该芯片的成品板资料，不证明使用了相同包装后缀或商城编号。厂商测试说明只适用于对应评估板。均不代表 ALECE 已做实物验证。
 
 ## 采购快照及案例
 
 2026-12-22（北京时间）读取立创商城商品详情的 `stockNumber`，单位为件；不含在途、合作库存和单独的 SMT 库存。点击编号重新核对。数字仅为文档快照，程序不会把它作为实时库存发送给模型。
+
+### 主控：每个系列一个默认订货版本
+
+先排除原厂不推荐新设计、库身份不完整或封装脚号不能解释的版本。满足需求后，比较同渠道单价、实际备货、近期销售和生态资料；优先常用封装、可复核的原厂参考设计和明确的生命周期。销量和资料覆盖用于判断普及程度，不是故障率或实测可靠性。下列人民币价格是上述商城采样的首档展示值，非采购报价。
+
+| 需求 | 唯一默认型号 | 商城 | 选用理由及边界 |
+|---|---|---|---|
+| 紧凑联网 | ESP32-C3-MINI-1-H4X | [C41349510](https://item.szlcsc.com/43083447.html) | 4 MB，16.6 × 13.2 mm。¥13.08 / 2,440 件；原厂推荐 H4X，旧 H4、N4 均不推荐新设计；同尺寸旧 H4 本次无现货。比 [WROOM-02-N4](https://item.szlcsc.com/3281215.html) 小，贵 ¥0.57，库中分割地焊盘标识明确。[原厂模组资料](https://documentation.espressif.com/esp32-c3-mini-1_datasheet_en.pdf) |
+| 联网、显示与音频 | ESP32-S3-WROOM-1-N16R8 | [C2913202](https://item.szlcsc.com/3198300.html) | 16 MB Flash + 8 MB PSRAM。¥21.80 / 10,511 件；[N8R8](https://item.szlcsc.com/3198299.html) ¥20.98 / 3,584 件；[N8R2](https://item.szlcsc.com/3198302.html) ¥18.49 / 9,691 件。N16R8 近期销售字段 5,909，另两款分别为 939、984。比 N8R8 多 ¥0.82，Flash 容量翻倍。[原厂模组资料](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf) |
+| 通用控制 | STM32F103C8T6 | [C8734](https://item.szlcsc.com/9243.html) | ST，64 KB，LQFP-48；¥5.52 / 37,125 件，近期销售字段 14,801。[ST 引脚与规格](https://www.st.com/resource/en/datasheet/stm32f103c8.pdf) |
+| USB 和自定义接口 | RP2040 | [C2040](https://item.szlcsc.com/2392.html) | Raspberry Pi 裸芯片，¥4.43 / 55,714 件；另一同名条目 C2961140 回读无厂牌。计入外部 Flash 和供电等成本，不当成 Pico H 开发板。[原厂资料](https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf) |
+| 低功耗蓝牙 | NRF52840-QIAA-F-R7 | [C3606858](https://www.lcsc.com/product-detail/C3606858.html) | [Nordic 订货表](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/ordering_info.html)将旧 QIAA-R 标为不推荐新设计。保留 QIAA 引脚资源，选 AA-F 版本的 7 英寸卷带。厂商 aQFN73，库标 QFN-73(7x7)，实查 74 个焊盘。未取得与上面同口径的国内库存，不能把旧料 C190794 的库存算给新料。 |
+
+**使用规则。** 用户明确指定的完整料号、设计约束和计算值优先。模型可选表外型号或说明理由采用其他版本，不为兼容某个生成器改选主控。停用内置主控系列会阻止自动选用变体；移除仅取消偏好。旧系列名和 `PMBT3906` 自动迁移，重复项保留停用。自定义 C 号只是查询键，不是已验证事实。内置型号直接按编号回查；型号、厂牌或封装冲突就停，不切换同名物料。手动明确输入其他 C 号仍可单独查看。
+
+**回读边界。** 本批 45 个型号均按完整型号经嘉立创 EDA 专业版 CLI 回读。两个 ESP 模组分别在第 49、41 脚出现 9 个同号 GND 焊盘；必须逐个接地，不能按普通一脚一焊盘处理。TLV9002IDR 是多单元符号，身份已核对，但通用接线器暂不自动展开。电阻阻值、电容容量是不同电气需求，不相互合并。离线核对示例：`python -X utf8 -m alece knowledge C3606858 --primary-only`。
 
 ### 第一批：基础器件（24 项）
 
@@ -52,9 +68,9 @@
 | 类别 / 作用 | 厂商型号 | 立创商城 | 现货快照 | 可复核的外部资料与边界 |
 | --- | --- | --- | ---: | --- |
 | MOS 管 · N 沟道 | AO3400A | [C20917](https://item.szlcsc.com/21629.html) | 694,041 | [紫外线检测板 BOM Q2][uv] 与[开关电路 Q2][switch]。按实际栅压核对导通电阻，不能按阈值电压判断完全导通 |
-| MOS 管 · P 沟道 | AO3401A | [C15127](https://item.szlcsc.com/15801.html) | 1,171,848 | [同板 BOM Q1][uv] 与[高边开关 Q1][switch]。检查栅源电压、关断电平和体二极管方向 |
+| MOS 管 · P 沟道 | AO3401A（ElecSuper 静芯） | [C5224202](https://item.szlcsc.com/5925711.html) | 67,537 | 原 [AOS C15127](https://item.szlcsc.com/15801.html) 两次原生回读身份不符。静芯 SOT-23-3L，按该厂规格复核栅源电压、导通电阻和体二极管方向；[高边开关案例][switch]不是该厂牌验证 |
 | 三极管 · NPN | MMBT3904LT1G | [C81464](https://item.szlcsc.com/82615.html) | 1,005,474 | [TI PMP30440 BOM Q3](https://www.ti.com/lit/df/tidrxv8/tidrxv8.pdf)，对应 onsemi 订货号。小信号用途，需核算基极电流 |
-| 三极管 · PNP | PMBT3906 | [C8670](https://item.szlcsc.com/9169.html) | 67,927 | [NXP AN10174 图 5 电路与图 6 实测](https://www.nxp.com/docs/en/application-note/AN10174.pdf#page=3) 列出 PMBT3906。商城选 Nexperia，应用电路不证明采购渠道 |
+| 三极管 · PNP | PMBT3906,215 | [C8670](https://item.szlcsc.com/9169.html) | 67,927 | [NXP AN10174 图 5 电路与图 6 实测](https://www.nxp.com/docs/en/application-note/AN10174.pdf#page=3) 列出 PMBT3906。商城选 Nexperia，应用电路不证明采购渠道 |
 | 双运放 · 低压信号调理 | TLV9002IDR | [C398360](https://item.szlcsc.com/380590.html) | 44,307 | [TI 规格和模型](https://www.ti.com/product/TLV9002)、[温度采样参考设计 §2.2.5](https://www.ti.com/lit/ug/tidueg8a/tidueg8a.pdf#page=7)。适合慢信号，先核对闭环带宽和失调 |
 | 双运放 · 通用低功耗 | MCP6002T-I/SN | [C7377](https://item.szlcsc.com/7854.html) | 98,077 | [Microchip 产品资料](https://www.microchip.com/en-us/product/mcp6002)、[mTouch 演示板](https://ww1.microchip.com/downloads/en/DeviceDoc/41407A.pdf#page=28)。轨到轨不代表带载输出无压差 |
 | 锂电池 · 单节线性充电 | MCP73831T-2ACI/OT | [C424093](https://item.szlcsc.com/417116.html) | 14,801 | [SparkFun 充电板及原理图](https://www.sparkfun.com/sparkfun-lipo-charger-basic-micro-usb.html)。本型号为 4.2 V 终止电压；需核对电芯、充电电流、温升与独立保护，不能替代电源路径管理 |

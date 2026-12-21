@@ -219,6 +219,7 @@ def validate_options(data, old=None):
         data["components"] = component_preferences.normalize(
             data["components"], data["controllers"], old["components"] if old else None
         )
+        component_preferences.validate_bindings(data["controllers"], data["components"])
     except ValueError as exc:
         raise ConfigError(str(exc)) from None
     general, tools, policies = data["general"], data["tools"], data["modes"]

@@ -2885,7 +2885,9 @@ dialog.settings-dialog {
 .general-field { padding: 18px 0; }
 #pane-controllers .pref-head { margin-bottom: 8px; }
 #mcuAdd, .mcu-row { display: flex; align-items: center; gap: 12px; }
-#mcuAdd #mcuName, #mcuAdd #partCategory { margin: 0; }
+#mcuAdd #mcuName, #mcuAdd #partCategory, #mcuAdd #partCode { margin: 0; min-width: 0; }
+#mcuAdd #partCode { flex: 0 1 9em; }
+.mcu-row .permission span { min-width: 0; overflow-wrap: anywhere; }
 #mcuAdd #partCategory { flex: 0 0 30%; color: var(--solder); font-weight: 600; }
 @media (max-width: 740px) {
   #mcuAdd { flex-wrap: wrap; gap: 8px; }

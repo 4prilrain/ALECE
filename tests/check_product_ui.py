@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from alece.workbench import LocalApp
 from tests.model_fixtures import response
-from tests.test_product import GRAPH, PLAN, TEXT, catalog, sheet, simulate_native
+from tests.test_product import GRAPH, PANEL, PLAN, TEXT, catalog, sheet, simulate_native
 
 
 def run(available=False):
@@ -20,6 +20,7 @@ def run(available=False):
     with (
         TemporaryDirectory() as tmp,
         LocalApp(Path(tmp)) as app,
+        patch("alece.product.decide", return_value=PANEL),
         patch("alece.providers.post", side_effect=replies) as mock,
         patch("alece.workbench.has_eda", return_value=available),
         patch("alece.panel_native.lookup", side_effect=lambda _, panel: catalog(panel)),

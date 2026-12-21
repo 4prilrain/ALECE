@@ -11,10 +11,11 @@ from zipfile import ZipFile
 
 from alece import (
     board_study,
+    component_preferences,
     controllers,
-    interaction,
     panel_firmware,
     panel_native,
+    pico_panel,
     product,
     workbench,
 )
@@ -32,6 +33,17 @@ PLAN = {
     ],
     "questions": [],
     "checks": ["检查每个按键能否发出对应的声音"],
+}
+# The adapter contract is a fixture, not a default architecture or a model verdict.
+PANEL = {
+    "family": pico_panel.FAMILY,
+    "mpn": panel_native.CPU,
+    "power": pico_panel.POWER,
+    "firmware": pico_panel.RUNTIME,
+    "audio": pico_panel.OUTPUT,
+    "reason": "适配器测试",
+    "topology": "独立按键",
+    "alternative": "其他主控",
 }
 GRAPH = {
     "actions": ["hat", "kick", "snare", "clap", "tom", "floor", "bell", "crash"],
@@ -115,6 +127,11 @@ def catalog(panel):
             "pins": [list(pair) for pair in labels.items()],
             "pads": list(labels),
         }
+        if code in component_preferences.BY_CODE:
+            maker, package = component_preferences.SUPPLIER[code]
+            r["part"].update(
+                mpn=component_preferences.BY_CODE[code], maker=maker, package=package
+            )
         if q in values:
             r["nominal"] = values[q]
         rows.append(r)
@@ -242,6 +259,7 @@ class Product(TestCase):
             patch.dict("os.environ", {"ALECE_DEEPSEEK_API_KEY": "offline-dummy-only"})
         )
         self.enterContext(patch("alece.workbench.has_eda", return_value=False))
+        self.enterContext(patch.object(product, "decide", return_value=PANEL))
 
     def test_without_eda_never_auto_or_manual(self):
         with patch("alece.providers.request", side_effect=[(PLAN, {}), (GRAPH, {})]):
@@ -355,7 +373,13 @@ class Product(TestCase):
                 "pitch_mm": 20 + i,
             }
             with patch("alece.providers.request", return_value=(graph, {})) as model:
-                card = product.proposal(text, PLAN, "deepseek", "large")
+                card = product.proposal(
+                    text,
+                    PLAN,
+                    "deepseek",
+                    "large",
+                    PANEL if i == 0 else {**PANEL, "audio": "none"},
+                )
                 self.assertEqual(model.call_args.args[1]["preferences"]["pitch_mm"], 24)
             root = self.path / str(i)
             product.build(root, card, lambda _: None, False)
@@ -384,12 +408,12 @@ class Product(TestCase):
             "带力度感应",
         ]:
             with self.subTest(text=text), self.assertRaises(ValueError):
-                interaction.validate(text, GRAPH)
+                pico_panel.validate(text, GRAPH)
         with (
             controllers.use([{"model": "RP2040", "enabled": False}]),
             self.assertRaises(ValueError),
         ):
-            interaction.validate(TEXT, GRAPH)
+            pico_panel.validate(TEXT, GRAPH)
         with patch(
             "alece.providers.post",
             side_effect=[
@@ -398,12 +422,13 @@ class Product(TestCase):
             ],
         ):
             out = self.desk.preview(TEXT, provider="deepseek")
-            self.assertTrue(out["gap"])
+            self.assertEqual(out["hardware"], PANEL)
+            self.assertIn("architecture", out)
             self.assertNotIn("ticket", out)
             self.assertIn("录音", out["message"])
 
     def test_incomplete_library_and_conflicting_geometry(self):
-        panel = interaction.layout(interaction.validate(TEXT, GRAPH))
+        panel = pico_panel.layout(pico_panel.validate(TEXT, GRAPH))
         batches = catalog(panel)
         design = board_study.compose(panel_native.graph(panel, batches))
         obs = observation(design)
@@ -431,12 +456,13 @@ class Product(TestCase):
 
     def test_bad_reopen_stops_before_firmware(self):
         self.offline()
-        spec = interaction.validate(TEXT, GRAPH)
+        spec = pico_panel.validate(TEXT, GRAPH)
         card = {
             "kind": "product",
             "description": TEXT,
+            "hardware": PANEL,
             "product": spec,
-            "panel": interaction.layout(spec),
+            "panel": pico_panel.layout(spec),
         }
         dest = self.path / "failed"
         with (
@@ -562,10 +588,10 @@ class Product(TestCase):
             self.assertNotIn(old["ticket"], self.desk.drafts)
 
     def test_large_surface(self):
-        spec = interaction.validate(
+        spec = pico_panel.validate(
             "十二键发声", {**GRAPH, "actions": ["note" + str(i) for i in range(60, 72)]}
         )
-        panel = interaction.layout(spec)
+        panel = pico_panel.layout(spec)
         graph = panel_native.graph(panel, catalog(panel))
         self.assertEqual(graph["nets"], 25)
         design = board_study.compose(graph)

@@ -663,6 +663,7 @@ function partPreferencesPane() {
     ...component_catalog,
   };
   const groups = { controllers: setup.controllers, ...setup.components };
+  const catalog = Object.assign({}, ...Object.values(categories).map(g => g.models));
   pane.innerHTML = `
     <div class="pref-head"><h3>${tr("器件优选", "Preferred parts")}</h3>
       <button type="button" class="link" id="mcuReset">${tr("恢复本类默认", "Reset category")}</button></div>
@@ -672,12 +673,13 @@ function partPreferencesPane() {
         ${Object.entries(categories).map(([key, group]) => option(key, tr(...group.label), "controllers")).join("")}
       </select>
       <input type="text" id="mcuName" maxlength="48" autocomplete="off" spellcheck="false" aria-label="${tr("系列或型号", "Family or model")}">
+      <input type="text" id="partCode" maxlength="13" autocomplete="off" spellcheck="false" aria-label="${tr("立创编号", "LCSC code")}" placeholder="${tr("C 号（可选）", "C no. (optional)")}">
       <button type="submit" class="outline">${ic("plus")}${tr("添加", "Add")}</button>
     </form>
     <div class="pref-subhead"><b id="partGroupName"></b><small id="mcuCount" aria-live="polite"></small></div>
     <div id="mcuList"></div>
-    <small>${tr("应用后用于下次选型，不改动已有工程。商城编号仅供查阅，封装、引脚和库存需另行核对。", "For future selections only. LCSC codes are references. Check packages, pins and availability.")}</small>`;
-  const input = $("#mcuName"), list = $("#mcuList"), reset = $("#mcuReset");
+    <small>${tr("内置型号按唯一 C 号查库，停用主控系列将同时停用其变体。自定义项须核实，未绑定时仅接受唯一精确匹配。库存另查。", "Built-ins use a single LCSC code. Disabling an MCU family blocks its variants. Custom entries require verification and a unique match. Check stock separately.")}</small>`;
+  const input = $("#mcuName"), codeField = $("#partCode"), list = $("#mcuList"), reset = $("#mcuReset");
   const category = $("#partCategory");
   let rows, defaults;
   const count = () => {
@@ -686,13 +688,14 @@ function partPreferencesPane() {
   };
   const render = () => {
     count();
-    list.innerHTML = rows.map(({ model, enabled }, i) => {
-      const description = defaults[model];
+    list.innerHTML = rows.map(({ model, enabled, code }, i) => {
+      const description = catalog[model];
       const hint = description
-        ? [tr(...description), description[2]].filter(Boolean).join(" · ")
-        : tr("自定义型号", "Custom model");
-      const source = description?.[3]
-        ? `<a class="part-source" href="https://item.szlcsc.com/${description[3]}.html" target="_blank" rel="noopener noreferrer" aria-label="${esc(model)} · ${tr("立创商城", "LCSC")}">${tr("商城", "LCSC")} ↗</a>`
+        ? [description[2], description[4], description[5], tr(...description)].filter(Boolean).join(" · ")
+        : [code, code ? tr("自定义 · 待查库", "Custom · unverified") : tr("自定义 · 未绑定 C 号", "Custom · unbound")].filter(Boolean).join(" · ");
+      const href = description?.[3] ? `https://item.szlcsc.com/${description[3]}.html` : `https://www.lcsc.com/product-detail/${description?.[2]}.html`;
+      const source = description?.[2]
+        ? `<a class="part-source" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${esc(model)} · ${tr("立创商城", "LCSC")}">${tr("商城", "LCSC")} ↗</a>`
         : "";
       return `<div class="mcu-row"><label class="permission">
         <input type="checkbox" data-mcu="${i}" aria-label="${tr("启用", "Enable")} ${esc(model)}" ${checked(enabled)}>
@@ -715,11 +718,16 @@ function partPreferencesPane() {
   };
   $("#mcuAdd").onsubmit = (e) => {
     e.preventDefault();
-    const raw = input.value.trim(), key = raw.toUpperCase();
+    const raw = input.value.trim(), name = raw.toUpperCase();
+    const key = env.settings.part_aliases?.[name] || name;
+    const code = codeField.value.trim().toUpperCase();
     const fail = (message) => { input.select(); prefFeedback(message, true); };
     if ((category.value === "controllers" && (!/^[A-Za-z]/.test(raw) || raw.includes("/"))) || raw.includes("//") ||
-        !/[A-Za-z]/.test(raw) || !/^[A-Za-z0-9][A-Za-z0-9._\/+-]{1,46}[A-Za-z0-9]$/.test(raw) || !/\d/.test(raw) || raw.includes("..") || /^C\d+$|^SK-/.test(key))
+        !/[A-Za-z]/.test(raw) || !/^[A-Za-z0-9][A-Za-z0-9._\/+-]{1,46}[A-Za-z0-9](?:,[0-9]{3})?$/.test(raw) || !/\d/.test(raw) || raw.includes("..") || /^C\d+$|^SK-/.test(key))
       return fail(tr("请填写有效的系列或型号，不要输入立创编号。", "Enter a family or model, not an LCSC code."));
+    if (code && !/^C[1-9][0-9]{1,11}$/.test(code)) return fail(tr("请输入有效的立创编号。", "Enter a valid LCSC code."));
+    if (code && ((catalog[key] && catalog[key][2] !== code) || Object.entries(catalog).some(([m,d]) => d[2] === code && key !== m) || Object.values(groups).flat().some(r => r.code === code && r.model !== key)))
+      return fail(tr("该编号或型号已有其他绑定。", "Conflicting code or part number."));
     const existing = Object.keys(groups).find((id) => groups[id].some((r) => r.model.toUpperCase() === key));
     if (existing) {
       const label = tr(...categories[existing].label);
@@ -727,7 +735,8 @@ function partPreferencesPane() {
     }
     if (rows.length >= limit) return fail(tr(`最多添加 ${limit} 项。`, `Limit: ${limit} entries.`));
     const model = Object.keys(defaults).find((m) => m.toUpperCase() === key) || key;
-    rows.push({ model, enabled: true });
+    rows.push({ model, enabled: true, ...(code && !catalog[model] ? {code} : {}) });
+    codeField.value = "";
     input.value = "";
     render();
     $(`[data-mcu="${rows.length - 1}"]`).focus();
@@ -737,7 +746,7 @@ function partPreferencesPane() {
     const other = Object.entries(groups).filter(([id]) => id !== category.value).flatMap(([, entries]) => entries.map((r) => r.model.toUpperCase()));
     const names = Object.keys(defaults).filter((name) => !other.includes(name.toUpperCase()));
     rows.splice(0, rows.length, ...names.map((model) => ({ model, enabled: true })));
-    input.value = "";
+    input.value = codeField.value = "";
     render();
     prefFeedback(tr("已恢复本类默认清单。应用设置后生效，取消可放弃更改。", "Defaults restored. Apply to save or cancel to discard."));
   };
@@ -746,7 +755,7 @@ function partPreferencesPane() {
     rows = groups[category.value];
     defaults = group.models;
     $("#partGroupName").textContent = tr(...group.label);
-    input.value = "";
+    input.value = codeField.value = "";
     input.placeholder = category.value === "controllers"
       ? tr("输入系列或型号，如 ESP32-C6", "Family or model, e.g. ESP32-C6")
       : tr("输入厂商型号", "Manufacturer part number");

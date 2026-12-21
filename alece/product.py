@@ -11,12 +11,13 @@ from . import (
     board_study,
     cam_review,
     fabrication,
-    interaction,
+    hardware_design,
     pad_check,
     panel_case,
     panel_firmware,
     panel_native,
     pcb_import,
+    pico_panel,
     pico_runtime,
 )
 from .circuit import require
@@ -27,24 +28,35 @@ from .eda.client import LCEDA
 from .intent import clean
 from .workflow import read, single_writer
 
+# A backend may lower a decision, but may never choose a different architecture.
+ADAPTERS = (pico_panel,)
 
-def proposal(text, plan, provider, spacing, prior=None):
-    try:
-        spec = interaction.propose(text, plan, provider, spacing, prior)
-    except ValueError as exc:
-        return {
-            "kind": "product",
-            "state": "concept",
-            "description": text,
-            "message": str(exc) + "。未生成工程，也没有替换成局部电路。",
-            "gap": True,
-        }
+
+def adapter(hardware):
+    return next((a for a in ADAPTERS if a.matches(hardware)), None)
+
+
+def decide(text, plan, provider, previous=None):
+    refs = [ref for a in ADAPTERS if (ref := a.reference(text))]
+    return hardware_design.choose(text, plan, provider, previous, references=refs)
+
+
+def proposal(text, plan, provider, spacing, hardware, prior=None):
+    hardware = hardware_design.validate(text, hardware)
+    driver = adapter(hardware)
+    require(driver is not None, "此架构暂不支持整机联动")
+    spec = driver.propose(text, plan, provider, spacing, hardware, prior)
+    require(
+        spec["audio"] == (hardware["audio"].casefold() != "none"),
+        "功能与选定的音频路径冲突",
+    )
     return {
         "kind": "product",
         "state": "confirm",
         "description": text,
+        "hardware": hardware,
         "product": spec,
-        "panel": interaction.layout(spec),
+        "panel": driver.layout(spec),
         "message": "已组合按键、输出和控制方式。可直接补充修改，或生成电路、程序与外壳。",
     }
 
@@ -212,16 +224,20 @@ def binding(panel, design, obs):
 
 
 def build(dest, card, update, allow_step):
+    hardware = hardware_design.validate(card["description"], card["hardware"])
+    driver = adapter(hardware)
+    require(driver is pico_panel, "整机执行器与硬件方案不符")
     spec = card["product"]
+    require(spec["audio"] == (hardware["audio"].casefold() != "none"), "音频架构不符")
     panel = card["panel"]
     require(
         spec
-        == interaction.validate(
-            card["description"], {k: spec[k] for k in interaction.SCHEMA["properties"]}
+        == pico_panel.validate(
+            card["description"], {k: spec[k] for k in pico_panel.SCHEMA["properties"]}
         ),
         "功能组合有变化",
     )
-    require(panel == interaction.layout(spec), "布局已变化")
+    require(panel == pico_panel.layout(spec), "布局已变化")
     update(
         {
             "state": "building",
@@ -231,6 +247,7 @@ def build(dest, card, update, allow_step):
     )
     batches = panel_native.lookup(dest.parent.parent / "part-lookups", panel)
     graph = panel_native.graph(panel, batches)
+    require(graph["items"][0]["mpn"].upper() == hardware["mpn"], "实际主控与选型不符")
     # Never move or clean up a native project after an uncertain CLI call.
     board_study.build(dest, dict(card, spec=graph, catalog=batches), update)
     report = board_study.review(dest)
@@ -540,7 +557,7 @@ def result(root, expected=None):
         "原生工程验收依据不一致",
     )
     require(
-        card["kind"] == "product" and interaction.layout(spec) == card["panel"],
+        card["kind"] == "product" and pico_panel.layout(spec) == card["panel"],
         "设计不一致",
     )
     mx_info = None
@@ -563,7 +580,7 @@ def result(root, expected=None):
         mx_info = {"keys": data["keys"], "available": available}
         spec = {
             **spec,
-            "rationale": interaction.mx_key_map(spec["actions"], data["mx"]["columns"]),
+            "rationale": pico_panel.mx_key_map(spec["actions"], data["mx"]["columns"]),
         }
     views = {}
     if audit.get("assembly", {}).get("render") == "rendered":
@@ -588,6 +605,7 @@ def result(root, expected=None):
         "id": root.name,
         "description": clean(card["description"]),
         "product": spec,
+        "hardware": card.get("hardware"),
         "panel": card["panel"],
         "audit": audit,
         "layout": native["layout"],

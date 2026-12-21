@@ -46,6 +46,10 @@ def conversation(desk, root, args, provider):
             preview.get("product") or preview["message"],
             flush=True,
         )
+        if hardware := preview.get("hardware"):
+            if "hardware_architecture" not in {c["stage"] for c in calls}:
+                raise SystemExit("Missing hardware decision")
+            print(hardware, flush=True)
         if preview.get("product"):
             if not {"system_outline", "interaction_graph"} <= {
                 c["stage"] for c in calls
@@ -56,6 +60,45 @@ def conversation(desk, root, args, provider):
             context = {"continuation": preview["save_key"]}
         else:
             raise SystemExit(preview["message"])
+    if args.architecture_only:
+        if not hardware or (
+            args.expect_mpn and hardware["mpn"] != args.expect_mpn.upper()
+        ):
+            raise SystemExit("Missing or mismatched controller")
+        if not preview.get("product") and (
+            preview.get("ticket") or preview.get("auto_draw")
+        ):
+            raise SystemExit("Unexpected drawing ticket for unbound architecture")
+        if args.lookup:
+            if not preview.get("architecture"):
+                raise SystemExit("Generic architecture expected")
+            result = desk.find_parts(
+                preview["save_key"], provider=provider, for_design=True
+            )
+            record(root, "lookup.json", result["parts"])
+            rows = result["parts"]["results"]
+            print([(r["mpn"], r["status"]) for r in rows], flush=True)
+            from alece import design_agent
+
+            if not any(
+                r.get("part", {}).get("mpn", "").upper() == hardware["mpn"]
+                and design_agent.supported(r)
+                for r in rows
+            ):
+                raise SystemExit("Selected controller not confirmed in LCEDA")
+            if args.wiring:
+                proposal = desk.prepare_study(result["save_key"], provider=provider)
+                record(
+                    root,
+                    "wiring.json",
+                    {k: v for k, v in proposal.items() if k != "ticket"},
+                )
+                if proposal["type"] != "graph" or not any(
+                    hardware["mpn"] in line.upper() for line in proposal["connections"]
+                ):
+                    raise SystemExit("Controller missing in wiring preview")
+                print("Wiring preview:", proposal["parts"], "parts, no CAD write")
+        return
     if not preview.get("product") or preview["state"] != "confirm":
         raise SystemExit("No complete product preview")
     if not args.build:
@@ -150,7 +193,33 @@ def main():
         action="store_true",
         help="Require PCBA coverage, rendering, CAM previews and cached runtime (non-MX)",
     )
+    parser.add_argument(
+        "--architecture-only",
+        action="store_true",
+        help="Check real model decisions without creating a project",
+    )
+    parser.add_argument(
+        "--expect-mpn", help="Assert final MPN, never passed to the model"
+    )
+    parser.add_argument(
+        "--lookup",
+        action="store_true",
+        help="Also query LCEDA for the selected hardware, without drawing",
+    )
+    parser.add_argument(
+        "--wiring",
+        action="store_true",
+        help="Also check model wiring preview, no CAD write",
+    )
     args = parser.parse_args()
+    if args.wiring and not args.lookup:
+        parser.error("--wiring requires --lookup")
+    if (args.architecture_only and args.build) or (
+        (args.expect_mpn or args.lookup) and not args.architecture_only
+    ):
+        parser.error(
+            "--lookup/--expect-mpn require --architecture-only; incompatible with --build"
+        )
     if args.delivery and (not args.build or args.mx_models):
         parser.error("--delivery requires --build without --mx-models")
     if args.mx_models and not args.build:

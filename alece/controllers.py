@@ -4,24 +4,49 @@ import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-# Only these five entries seed new profiles. The descriptions are hints, not
-# pin maps or assertions of support for every package in a family.
+# Full orderable parts, not a whitelist of controllers or a board selection.
 BUILTINS = {
-    "ESP32-C3": ("日常联网、无线传感器", "Connected devices and wireless sensors"),
-    "ESP32-S3": (
-        "无线交互、显示、语音与 USB",
-        "Displays, audio, wireless interaction and USB",
+    "ESP32-C3-MINI-1-H4X": (
+        "联网模组 · 4 MB Flash",
+        "Wireless module · 4 MB Flash",
+        "C41349510",
+        43083447,
+    ),
+    "ESP32-S3-WROOM-1-N16R8": (
+        "显示与音频模组 · 16 MB Flash + 8 MB PSRAM",
+        "Display and audio module · 16 MB Flash + 8 MB PSRAM",
+        "C2913202",
+        3198300,
     ),
     "STM32F103C8T6": (
-        "通用控制、仪表与传感器",
-        "General control, instruments and sensors",
+        "通用控制 · 64 KB Flash",
+        "General control · 64 KB Flash",
+        "C8734",
+        9243,
     ),
     "RP2040": (
-        "USB 外设、键盘与自定义数字接口",
-        "USB devices, keyboards and custom digital interfaces",
+        "裸芯片 · 需外接程序 Flash，不是开发板",
+        "Bare IC · external program flash, not a board",
+        "C2040",
+        2392,
     ),
-    "nRF52840": ("低功耗蓝牙与电池设备", "Bluetooth LE and battery-powered devices"),
+    "NRF52840-QIAA-F-R7": (
+        "低功耗蓝牙 · 1 MB Flash",
+        "Bluetooth LE · 1 MB Flash",
+        "C3606858",
+        None,
+    ),
 }
+FAMILIES = {
+    "ESP32-C3": "ESP32-C3-MINI-1-H4X",
+    "ESP32-S3": "ESP32-S3-WROOM-1-N16R8",
+    "NRF52840": "NRF52840-QIAA-F-R7",
+}
+FAMILY_BY_PART = {v: k for k, v in FAMILIES.items()}
+# The board has a different ordering identity. This relation only propagates
+# exclusions; it must never turn a request for a chip into a board purchase.
+BOARD_CHIPS = {"SC0917": "RP2040"}
+ALIASES = {**FAMILIES, "PMBT3906": "PMBT3906,215"}
 LIMIT = 32
 _active = ContextVar("controller_preferences", default=None)
 
@@ -33,20 +58,23 @@ def defaults():
 def normalize(rows, *, component=False):
     if not isinstance(rows, list) or len(rows) > LIMIT:
         raise ValueError(f"器件优选每类最多保留 {LIMIT} 项。")
-    canonical = {name.upper(): name for name in BUILTINS}
+    migrated = {}
     seen = set()
     result = []
     for row in rows:
         if (
             not isinstance(row, dict)
-            or set(row) != {"model", "enabled"}
+            or set(row) not in ({"model", "enabled"}, {"model", "enabled", "code"})
             or type(row["enabled"]) is not bool
             or not isinstance(row["model"], str)
         ):
             raise ValueError("器件优选条目无效。")
         name = row["model"].strip()
         if (
-            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/+-]{1,46}[A-Za-z0-9]", name)
+            not re.fullmatch(
+                r"[A-Za-z0-9][A-Za-z0-9._/+-]{1,46}[A-Za-z0-9](?:,[0-9]{3})?", name
+            )
+            or len(name) > 48
             or ("/" in name and (not component or "//" in name))
             or not re.search(r"[A-Za-z]" if component else r"^[A-Za-z]", name)
             or not re.search(r"[0-9]", name)
@@ -59,12 +87,21 @@ def normalize(rows, *, component=False):
         if key in seen:
             raise ValueError("器件型号重复。")
         seen.add(key)
-        result.append(
-            {
-                "model": key if component else canonical.get(key, key),
-                "enabled": row["enabled"],
-            }
-        )
+        model = ALIASES.get(key, key)
+        if "code" in row and (
+            not isinstance(row["code"], str)
+            or not re.fullmatch(r"C[1-9][0-9]{1,11}", row["code"])
+        ):
+            raise ValueError("请输入有效的立创编号。")
+        if model in migrated:
+            # Profiles may have included both a legacy family and its exact variant.
+            old = migrated[model]
+            old["enabled"] &= row["enabled"]
+            if "code" in row and old.setdefault("code", row["code"]) != row["code"]:
+                raise ValueError("同一型号不能绑定不同立创编号。")
+            continue
+        migrated[model] = {**row, "model": model}
+        result.append(migrated[model])
     return result
 
 
@@ -94,10 +131,14 @@ def disabled(mpn):
     # Only match explicit names and delimited variants. Do not infer a match
     # from an arbitrary prefix (e.g. RP2040 vs RP20400) or a third-party alias.
     name = mpn.upper()
+    family = FAMILY_BY_PART.get(name, BOARD_CHIPS.get(name, name))
     for row in current():
         key = row["model"].upper()
+        key = FAMILY_BY_PART.get(key, key)
         if not row["enabled"] and (
             name == key
+            or family == key
+            or name == row.get("code")
             or name.startswith(key + "-")
             or (key == "STM32F103C8T6" and name == key + "TR")
             or (

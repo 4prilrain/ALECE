@@ -9,7 +9,7 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
-from . import primary_sources
+from . import component_preferences, primary_sources
 from .requirements import negated
 
 INDEX = Path(__file__).with_name("skills") / "easyeda-index.json"
@@ -62,6 +62,7 @@ def search(query):
         return any(key in normalize(v) for v in values if v)
 
     primary = [d for d in primary_sources.documents() if matches(*d.values())]
+    primary.extend(d for d in primary_sources.catalog_cards() if matches(*d.values()))
     data = _supplement()
     result = {
         "primary": primary,
@@ -121,7 +122,7 @@ def _mentioned(text, name):
 def primary_parts(text):
     return {
         mpn: f"官方资料索引 · {code}，须实时查库核对封装和引脚"
-        for mpn, code in primary_sources.CODES.items()
+        for mpn, code in (primary_sources.CODES | component_preferences.CODES).items()
         if _mentioned(text, mpn) or _mentioned(text, code)
     }
 
@@ -140,6 +141,8 @@ def requested_parts(text):
         mpn, code = part["mpn"].upper(), part["code"]
         if (
             not code
+            or component_preferences.CODES.get(mpn, code) != code
+            or component_preferences.BY_CODE.get(code, mpn) != mpn
             or primary_sources.known(mpn, code)
             or names[mpn] != 1
             or codes[code] != 1
@@ -167,7 +170,13 @@ def wiring_references(library):
         anchor = row.get("anchor")
         if not anchor or row["maturity"] != "topology_ready":
             continue
-        if primary_sources.known(anchor["mpn"].upper(), anchor["code"]):
+        if (
+            primary_sources.known(anchor["mpn"].upper(), anchor["code"])
+            or component_preferences.CODES.get(anchor["mpn"].upper(), anchor["code"])
+            != anchor["code"]
+            or component_preferences.BY_CODE.get(anchor["code"], anchor["mpn"].upper())
+            != anchor["mpn"].upper()
+        ):
             continue
         live = library.get(anchor["code"])
         if (

@@ -486,6 +486,9 @@ def design(
             "connections": previous["proposal"]["details"],
         }
     prompt = PROMPT
+    if required := requirements.controller_specs(text):
+        body["required_controllers"] = list(required)
+        prompt += "\n用户明确指定了主控。必须在负责处理的模块的 name 中原样写入 required_controllers 的完整型号，前后用空格分隔。仅写在输入、输出或检查项中不算选用。"
     if any(
         requirements.positive(r"电池|电芯", part)
         for part in requirements.user_clauses(text)
@@ -558,7 +561,7 @@ def design(
             "\n交互用途已给出时，输入到效果的映射用 interaction（不是 logic 或 link）。"
             "可选的体验差异留给后续功能设计，questions 输出 []。未指定的键数、音色、"
             "操作区域、布局与供电由设计者选择，不能作为问题，也不擅自要求力度检测。"
-            "要求仅本人听见就用有线耳机，低音量外放仍违反要求。"
+            "仅本人听见是隐私约束，低音量外放仍违反要求，未指定的输出方式由后续选型决定。"
             "仅在用途未明、明确条件冲突、安全条件缺失或有 deferred_questions 时保留问题。"
         )
         if "按钮" in totals:

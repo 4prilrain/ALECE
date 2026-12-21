@@ -29,6 +29,7 @@ MCU = "STM32F103C8T6"
 
 def host_row():
     row = fixture(MCU, "C8734")
+    row["part"]["maker"] = "ST(意法半导体)"
     row["sections"] = {
         "declared": ["A"],
         "units": [{"name": "A", "returned": None, "count": 48}],
@@ -70,7 +71,11 @@ class Wiring(TestCase):
         ]:
             row = host_row()
             change(row)
-            self.assertNotIn("controller", parts.inspect(row, MCU, None))
+            if row["part"] != host_row()["part"]:
+                with self.assertRaisesRegex(ValueError, "厂牌或封装"):
+                    parts.inspect(row, MCU, None)
+            else:
+                self.assertNotIn("controller", parts.inspect(row, MCU, None))
         r = report(MON)
         r["results"][1]["part"]["code"] = "C1234"
         with self.assertRaises(ValueError):

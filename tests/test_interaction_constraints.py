@@ -2,7 +2,7 @@
 
 import unittest
 
-from alece import interaction, panel_case, requirements
+from alece import interaction, panel_case, pico_panel, requirements
 
 
 class InteractionConstraints(unittest.TestCase):
@@ -30,25 +30,25 @@ class InteractionConstraints(unittest.TestCase):
         self.assertTrue(interaction.direct_use("按一下按钮就计数"))
         self.assertFalse(interaction.direct_use("只做键盘接口的接线"))
         self.assertFalse(interaction.direct_use("做个键盘转接板"))
-        self.assertFalse(interaction.direct_use("一块有四个键位和一个旋钮的蓝牙小键盘"))
+        self.assertTrue(interaction.direct_use("一块有四个键位和一个旋钮的蓝牙小键盘"))
         self.assertFalse(interaction.direct_use("按键控制灯，不要发声"))
 
     def test_key_binding_constraints(self):
         with self.assertRaisesRegex(ValueError, "Ctrl"):
-            interaction.check_shortcuts("电脑快捷键复制", ["key_c"])
+            pico_panel.check_shortcuts("电脑快捷键复制", ["key_c"])
         with self.assertRaisesRegex(ValueError, "顺序"):
-            interaction.check_shortcuts("依次发送F5和F6", ["key_f6", "key_f5"])
+            pico_panel.check_shortcuts("依次发送F5和F6", ["key_f6", "key_f5"])
         with self.assertRaisesRegex(ValueError, "擅自增加"):
-            interaction.check_shortcuts("字母C", ["ctrl_c"])
-        for word, action in interaction.EDIT.items():
-            interaction.check_shortcuts("电脑快捷键" + word, [action])
+            pico_panel.check_shortcuts("字母C", ["ctrl_c"])
+        for word, action in pico_panel.EDIT.items():
+            pico_panel.check_shortcuts("电脑快捷键" + word, [action])
             self.assertEqual(
-                interaction.HID[action], interaction.HID["key_" + action[-1]]
+                pico_panel.HID[action], pico_panel.HID["key_" + action[-1]]
             )
 
     def test_key_faces_have_clearance_and_retention(self):
-        self.assertTrue(interaction.large_keys("按键大点"))
-        self.assertFalse(interaction.large_keys("不要大键帽"))
+        self.assertTrue(pico_panel.large_keys("按键大点"))
+        self.assertFalse(pico_panel.large_keys("不要大键帽"))
         for size in (16, 18, 19, 20):
             geometry = panel_case.shapes(
                 {

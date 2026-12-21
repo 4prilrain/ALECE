@@ -251,6 +251,16 @@ async function externalStep() {
     finally { if (pick.isConnected && !pick.hidden) { pick.disabled = false; $("#rememberModels").disabled = false; selects.forEach(s=>s.disabled=false); forget.disabled = chosen().length !== 1; } }
   };
 }
+function hardwareLines(h) {
+  const identity = env.settings?.controller_defaults?.[h.mpn];
+  const part = identity ? `${h.mpn} · ${identity[2]} · ${identity[4]} · ${identity[5]}（优选绑定，需查库核对）` : `${h.mpn} · ${h.family}`;
+  return [`主控：${part}`, `供电：${h.power}`, `音频：${h.audio === 'none' ? '无' : h.audio}`, `固件：${h.firmware}`, `连接方案：${h.topology}`, `选型理由：${h.reason}`, `备选与取舍：${h.alternative}`];
+}
+function hardwareView(d) {
+  if (!d.hardware) return '';
+  return `<section class="payload"><b>硬件选型 · 模型建议</b><ul>${hardwareLines(d.hardware).map(v => `<li>${esc(v)}</li>`).join('')}</ul>
+  ${d.product ? '' : '<p class="caution">尚未匹配整机执行器。可继续核对器件与接线，不会改用另一款主控。电路初版不含可用固件与配套外壳。</p>'}</section>`;
+}
 function systemCanvas(d) {
   if (d.fabrication)
     return fabCanvas(d.fabrication, d.placement, d.first_article);
@@ -290,7 +300,7 @@ function systemCanvas(d) {
                   : "需求已整理。下面是实现思路，不是已画好的电路板。";
   const heading = `<div class="report idea" id="idea"><div class="folio">${d.pad_review ? ic("inspect") + " PCB 副本 · 布局前核对" : ic("pen") + " 设计草案"}</div><h2>${esc(goal)}</h2>
   ${updates.length ? `<div class="decided"><b>你的补充</b><ul>${serialList(updates)}</ul></div>` : ""}
-  ${externalView(d)}
+  ${externalView(d)}${hardwareView(d)}
   ${context?.load ? '<p class="design-state">' + esc(context.load) + '</p>' : ""}
   ${context?.unconfirmed.length ? '<p class="caution">模型建议，尚未确认：' + esc(context.unconfirmed.join("、")) + '。不作为你的要求。</p>' : ""}
   ${!d.focus && !d.intake ? btn("downloadBrief", "导出设计底稿 · TXT", "outline") : ""}
@@ -335,6 +345,7 @@ function downloadBrief() {
     "", "待核对", b.insight, b.ask, b.why, "", "建议验收", ...b.checks.map(s => "- " + s)].join("\r\n");
   const details = plan ? ["", "功能与接口建议（非接线表）", ...plan.blocks.map(x =>
     `${x.name}：${x.incoming} → ${x.outgoing}`)] : [];
+  if (draft.hardware) details.push("", "硬件选型 · 模型建议", ...hardwareLines(draft.hardware));
   const ext = draft.external;
   if (ext) details.push("", "自购与装配（不计入贴片采购）", ...externalLines(ext), ext.note,
     ...(ext.size_mm ? [`预留区 ${ext.size_mm.join(" × ")} mm`] : []),
@@ -392,8 +403,8 @@ function productCanvas(d) {
   return `<div class="report idea native-view" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2><p>${esc(spec.rationale)}</p>${externalView(d)}
   <svg viewBox="0 0 ${Number(p.width)} ${Number(p.height)}" width="100%" role="img" aria-label="面板布局示意"><rect width="100%" height="100%" fill="#244146" rx="4"/><g fill="#fcce8c"><text x="12" y="6" font-size="4">USB</text>${p.audio?'<text x="32" y="6" font-size="4">耳机</text>':''}${p.dial?`<circle cx="${Number(p.dial[0])}" cy="${Number(p.dial[1])}" r="7"/>`:''}${p.screen?`<text x="36" y="57" font-size="5">${spec.dial==='tempo'?Number(spec.tempo)+' BPM':'显示屏'}</text>`:''}</g>${keys}</svg>
   <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm · 键面 ${cap} × ${cap} mm</p>
-  <p>Pico H · Micro USB 供电${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
-  <p>嘉立创 EDA 专业版原生工程 · 独立重开核对引脚与布局后生成 CircuitPython 程序、外壳和装配说明。</p>
+  ${hardwareView(d)}<p>${d.hardware ? esc(d.hardware.mpn) : "历史交互方案"}${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
+  <p>嘉立创 EDA 专业版原生工程 · 独立重开核对引脚与布局后生成对应程序、外壳和装配说明。</p>
   <p>${d.audit ? `原生回读：${Number(d.audit.nets)} 个网络、${Number(d.audit.ratlines)} 条飞线、ERC ${Number(d.audit.erc)}、DRC ${Number(d.audit.drc)}。${esc(d.message)}` : p.mx && !freecadHint() ? "生成时先检查定位板和键帽行程包络；实际自购模型请在生成后匹配。" : casePreview()}</p>
   ${deliveryChecks(d)}
   ${d.pages ? `<div class="actions">${btn('studyPage','PCB','outline',0)}${d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('')}</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="${d.layout}"></div>`:''}
@@ -933,6 +944,7 @@ function canBuildInterface(d) {
 }
 function deliveryMessage(d) {
   if (d.kind === "product") return d.message;
+  if (d.hardware && !d.parts) return d.message;
   if (requiresLayout(d) && !d.alignment?.blocked) return d.design_note || "自购件已单列，可以继续查板上器件。预留位置和模型需单独核对，尚未写入 PCB。";
   if (d.design_note) return plainDesign() && canDesign(d) && !canBuildInterface(d) ? '我保留了你的要求和已查到的资料。' : d.design_note;
   if (plainDesign() && canDesign(d) && !canBuildInterface(d) && !d.parts) return '我会帮你选零件、检查连接，再给你看电路板（PCB）方案。点「开始设计」或回复“开始吧”就行。';

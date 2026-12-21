@@ -30,6 +30,7 @@ from . import (
     fabrication,
     first_article,
     fragment,
+    hardware_design,
     health,
     input_roles,
     intake,
@@ -214,7 +215,11 @@ def design_action(fn):
 
 
 def describe(prefs):
-    prefs["controller_defaults"] = controllers.BUILTINS
+    prefs["controller_defaults"] = {
+        m: [*d, *component_preferences.SUPPLIER[d[2]]]
+        for m, d in controllers.BUILTINS.items()
+    }
+    prefs["part_aliases"] = controllers.ALIASES
     prefs["component_catalog"] = component_preferences.catalog()
     prefs["controller_limit"] = controllers.LIMIT
     prefs["primary_sources"] = primary_sources.documents()
@@ -626,7 +631,7 @@ class Desk:
             raise Notice("请先在工作台设置中选择或添加模型。")
         if not isinstance(text, str):
             raise Notice("请检查需求文字。")
-        prior = None
+        prior = previous_hardware = None
         if product_source is not None:
             if (
                 not isinstance(product_source, str)
@@ -648,6 +653,7 @@ class Desk:
             ):
                 raise Notice("交互方案已变化或过期，请编辑完整需求后重新发送。")
             prior = previous["product"]
+            previous_hardware = previous.get("hardware")
         src = None if base is None else self.resolve(base)
         previous_questions = None
         deferred = None
@@ -668,6 +674,7 @@ class Desk:
                     earlier = self.concepts.get(continuation)
             if not earlier or not earlier.get("architecture"):
                 raise Notice("方案已变化或过期，请重新打开方案再补充。")
+            previous_hardware = earlier.get("hardware")
             questions = earlier["architecture"]["plan"]["questions"]
             previous_questions = architecture.question_texts(questions)
             if recheck:
@@ -757,17 +764,34 @@ class Desk:
                     and (not reserved or external_parts.native_mx(card["description"]))
                     and not alignment(card)["blocked"]
                 ):
-                    proposed = product.proposal(
-                        card["description"],
-                        plan,
-                        provider,
-                        modes.active.get()["spacing"],
-                        prior,
-                    )
-                    if reserved and proposed.get("gap"):
-                        design_note = proposed["message"]
+                    try:
+                        hardware = product.decide(
+                            card["description"], plan, provider, previous_hardware
+                        )
+                    except ValueError as exc:
+                        return {
+                            "kind": "product",
+                            "state": "concept",
+                            "gap": True,
+                            "message": f"硬件选型未通过：{exc}。未替换主控或创建工程。",
+                        }
+                    card = {**card, "hardware": hardware}
+                    if product.adapter(hardware):
+                        try:
+                            card = product.proposal(
+                                card["description"],
+                                plan,
+                                provider,
+                                modes.active.get()["spacing"],
+                                hardware,
+                                prior,
+                            )
+                        except ValueError as exc:
+                            design_note = (
+                                f"整机联动未通过：{exc}。已保留选型，未生成工程。"
+                            )
                     else:
-                        card = proposed
+                        design_note = f"已选择 {hardware['mpn']}。可继续按此架构查库接线，尚无匹配的固件与外壳联动，未替换主控。"
                 # One explicit new-project grant covers the same lookup and netlist
                 # steps as the manual button. Never issue a ticket for placement.
                 if (
@@ -875,6 +899,7 @@ class Desk:
                 "provider",
                 "advice",
                 "product",
+                "hardware",
                 "panel",
                 "gap",
             )
@@ -905,6 +930,8 @@ class Desk:
         if card.get("architecture"):
             # Do not mutate the signed message used to reopen older drafts.
             out["message"] = "已整理需求。可以从原话直接选型接线，或补充使用要求。"
+            if card.get("hardware") and design_note:
+                out["message"] = design_note
             out["alignment"] = alignment(card)
             brief = intake.worksheet(text)
             if brief["supply_question"]:
@@ -951,7 +978,7 @@ class Desk:
                 out.update(selection)
             else:
                 out["save_key"] = self._remember(card)
-            if design_note:
+            if design_note and not card.get("hardware"):
                 out["design_note"] = design_note
             if (
                 not card.get("architecture")
@@ -963,6 +990,7 @@ class Desk:
             study = out.get("delivery", {}).get("study")
             if (
                 auto_draw
+                and not card.get("hardware")
                 and study
                 and study["type"] == "bridge"
                 and has_eda()
@@ -1172,6 +1200,13 @@ class Desk:
         )
         if card is None:
             raise Notice("请重新打开系统方案。")
+        if "hardware" in original:
+            try:
+                card["hardware"] = hardware_design.validate(
+                    card["description"], original["hardware"], policy=not query.strip()
+                )
+            except ValueError as exc:
+                raise Notice(str(exc)) from None
         attempts = ()
         if for_design:
             with self.lock:
@@ -1311,6 +1346,10 @@ class Desk:
             verified = architecture.outline(
                 card["description"], card["provider"], card["architecture"]["plan"]
             )
+            if verified and "hardware" in card:
+                verified["hardware"] = hardware_design.validate(
+                    card["description"], card["hardware"], policy=False
+                )
             if not verified or fingerprint(verified) != fingerprint(card):
                 raise Notice("系统方案记录不一致。")
             if io_record is not None:
@@ -1458,7 +1497,14 @@ class Desk:
             try:
                 with self._connection(provider), providers.time_budget(provider, 80):
                     spec = design_agent.design(
-                        verified["description"], verified["parts"]["results"], provider
+                        verified["description"],
+                        verified["parts"]["results"],
+                        provider,
+                        **(
+                            {"hardware": verified["hardware"]}
+                            if "hardware" in verified
+                            else {}
+                        ),
                     )
             except providers.ProviderError as exc:
                 raise Notice(

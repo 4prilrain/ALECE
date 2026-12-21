@@ -78,11 +78,11 @@ GROUPS = {
     }),
     "mosfets": Group("MOS 管", "MOSFETs", r"(?<![a-z])MOS(?:FET|\s*管)?(?![a-z])|场效应管", {
         "AO3400A": Part("C20917", 21629, "N 沟道 · 低边开关，核对栅压与温升", "N-channel · low-side switch, check gate drive and heat", r"(?<![a-z])N(?:\s*沟道|[- ]channel)?[- ]*MOS|N沟道场效应管|低边开关"),
-        "AO3401A": Part("C15127", 15801, "P 沟道 · 高边开关，核对栅源电压", "P-channel · high-side switch, check gate-source voltage", r"(?<![a-z])P(?:\s*沟道|[- ]channel)?[- ]*MOS|P沟道场效应管|高边开关"),
+        "AO3401A": Part("C5224202", 5925711, "P 沟道 · 高边开关，核对栅源电压", "P-channel · high-side switch, check gate-source voltage", r"(?<![a-z])P(?:\s*沟道|[- ]channel)?[- ]*MOS|P沟道场效应管|高边开关"),
     }, r"高压|大功率|大电流|栅极驱动|MOS(?:FET|管)?驱动"),
     "bjts": Group("三极管", "Bipolar transistors", r"三极管|(?<![a-z])BJT(?![a-z])", {
         "MMBT3904LT1G": Part("C81464", 82615, "NPN 小信号 · SOT-23", "NPN small signal · SOT-23", r"(?<![a-z])NPN(?![a-z])"),
-        "PMBT3906": Part("C8670", 9169, "PNP 小信号 · SOT-23", "PNP small signal · SOT-23", r"(?<![a-z])PNP(?![a-z])"),
+        "PMBT3906,215": Part("C8670", 9169, "PNP 小信号 · SOT-23", "PNP small signal · SOT-23", r"(?<![a-z])PNP(?![a-z])"),
     }, r"高压|大功率|大电流|达林顿"),
     "opamps": Group("运算放大器", "Op amps", r"双?(?:运放|运算放大器)|op[- ]?amp", {
         "TLV9002IDR": Part("C398360", 380590, "双运放 · 1.8–5.5 V，轨到轨输入输出", "Dual op amp · 1.8–5.5 V, rail-to-rail I/O", ""),
@@ -112,9 +112,72 @@ GROUPS = {
 # fmt: on
 
 PASSIVES = GROUPS["resistors"].parts.keys() | GROUPS["capacitors"].parts.keys()
-BY_CODE = {
-    part.code: mpn for group in GROUPS.values() for mpn, part in group.parts.items()
+# Manufacturer and supplier package as returned by LCEDA Pro, not geometry.
+# A changed label requires review, never silent substitution. See docs/preferred-parts.md.
+SUPPLIER = {
+    "C41349510": ("ESPRESSIF(乐鑫)", "SMD,16.6x13.2mm"),
+    "C2913202": ("ESPRESSIF(乐鑫)", "SMD,25.5x18mm"),
+    "C8734": ("ST(意法半导体)", "LQFP-48(7x7)"),
+    "C2040": ("Raspberry Pi(树莓派)", "LQFN-56(7x7)"),
+    "C3606858": ("NORDIC", "QFN-73(7x7)"),
+    "C5446": ("TOREX(特瑞仕)", "SOT-23-3L"),
+    "C82942": ("MICRONE(南京微盟)", "SOT-23-5"),
+    "C191884": ("TI(德州仪器)", "SOT-23-6"),
+    "C23138": ("UNI-ROYAL(厚声)", "0603"),
+    "C21190": ("UNI-ROYAL(厚声)", "0603"),
+    "C23162": ("UNI-ROYAL(厚声)", "0603"),
+    "C23186": ("UNI-ROYAL(厚声)", "0603"),
+    "C25804": ("UNI-ROYAL(厚声)", "0603"),
+    "C25803": ("UNI-ROYAL(厚声)", "0603"),
+    "C1591": ("SAMSUNG(三星)", "0603"),
+    "C1592": ("SAMSUNG(三星)", "0603"),
+    "C1705": ("SAMSUNG(三星)", "0603"),
+    "C19702": ("SAMSUNG(三星)", "0603"),
+    "C2691448": ("XFCN(兴飞)", "插件,P=2.54mm"),
+    "C165948": ("韩国韩荣", "SMD"),
+    "C318884": ("XKB Connection(中国星坤)", "SMD-4P,5.1x5.1mm"),
+    "C2286": ("KENTO", "0603"),
+    "C92489": ("Bosch(博世)", "LGA-8(2.5x2.5)"),
+    "C78960": ("ROHM(罗姆)", "WSOF-6"),
+    "C967633": ("ST(意法半导体)", "LGA-14(2.5x3)"),
+    "C84681": ("WCH(沁恒)", "SOP-16"),
+    "C12084": ("TI(德州仪器)", "SOIC-8"),
+    "C8963": ("MaxLinear(迈凌)", "SOIC-8"),
+    "C7519": ("ST(意法半导体)", "SOT-23-6L"),
+    "C20917": ("AOS", "SOT-23"),
+    "C5224202": ("ElecSuper(静芯)", "SOT-23-3L"),
+    "C81464": ("onsemi(安森美)", "SOT-23"),
+    "C8670": ("Nexperia(安世)", "SOT-23"),
+    "C398360": ("TI(德州仪器)", "SOIC-8"),
+    "C7377": ("MICROCHIP(美国微芯)", "SOIC-8"),
+    "C424093": ("MICROCHIP(美国微芯)", "SOT-23-5"),
+    "C181692": ("INJOINIC(英集芯)", "ESOP-8"),
+    "C50506": ("TI(德州仪器)", "TSSOP-16-EP"),
+    "C7512": ("TI(德州仪器)", "SOIC-16"),
+    "C97521": ("Winbond(华邦)", "SOIC-8-208mil"),
+    "C6203": ("MICROCHIP(美国微芯)", "SOIC-8"),
+    "C19187": ("TM(天微)", "SOIC-28-300mil"),
+    "C7532": ("HOLTEK(合泰/盛群)", "LQFP-48(7x7)"),
+    "C910544": ("ADI(亚德诺)/MAXIM(美信)", "TQFN-16-EP(3x3)"),
+    "C962342": ("Everest-semi(顺芯)", "QFN-20-EP(3x3)"),
 }
+
+
+def _index():
+    pairs = [(m, d[2]) for m, d in controllers.BUILTINS.items()]
+    pairs.extend((m, p.code) for g in GROUPS.values() for m, p in g.parts.items())
+    codes = dict(pairs)
+    reverse = {c: m for m, c in pairs}
+    if (
+        len(codes) != len(pairs)
+        or len(reverse) != len(pairs)
+        or reverse.keys() != SUPPLIER.keys()
+    ):
+        raise ValueError("器件优选存在重复或缺失的型号、编号或封装。")
+    return codes, reverse
+
+
+CODES, BY_CODE = _index()
 _active = ContextVar("component_preferences", default=None)
 
 
@@ -122,7 +185,10 @@ def catalog():
     return {
         key: {
             "label": [g.zh, g.en],
-            "models": {mpn: [p.zh, p.en, p.code, p.page] for mpn, p in g.parts.items()},
+            "models": {
+                mpn: [p.zh, p.en, p.code, p.page, *SUPPLIER[p.code]]
+                for mpn, p in g.parts.items()
+            },
         }
         for key, g in GROUPS.items()
     }
@@ -186,8 +252,34 @@ def use(groups):
         _active.reset(token)
 
 
+def custom_codes():
+    rows = [
+        *controllers.current(),
+        *(r for group in (_active.get() or {}).values() for r in group),
+    ]
+    return {r["model"]: r["code"] for r in rows if "code" in r}
+
+
+def validate_bindings(mcus, groups):
+    from .primary_sources import CODES as sources
+
+    codes = {**sources, **CODES}
+    reverse = {c: m for m, c in codes.items()}
+    for rows in (mcus, *groups.values()):
+        for row in rows:
+            if "code" not in row:
+                continue
+            model, code = row["model"], row["code"]
+            if codes.get(model, code) != code or reverse.get(code, model) != model:
+                raise ValueError("该立创编号或型号已绑定其他器件。")
+            reverse[code] = model
+
+
 def disabled(query):
-    name = BY_CODE.get(query.upper(), query.upper())
+    key = query.upper()
+    name = BY_CODE.get(key, controllers.ALIASES.get(key, key))
+    if name == key and key.startswith("C"):
+        name = next((m for m, c in custom_codes().items() if c == key), name)
     if mcu := controllers.disabled(name):
         return mcu
     for rows in (_active.get() or {}).values():
@@ -256,7 +348,14 @@ def preferences(text):
                 and (relevant or key in {"controls", "protection"})
             ):
                 continue
-            candidates.append((name, part.zh if part else group.zh + " · 自定义"))
+            candidates.append(
+                (
+                    name,
+                    f"{part.zh} · {SUPPLIER[part.code][0]} · {SUPPLIER[part.code][1]}"
+                    if part
+                    else group.zh + " · 自定义",
+                )
+            )
         queues.append(candidates)
     result = {}
     for batch in zip_longest(*queues):
