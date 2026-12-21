@@ -20,6 +20,8 @@ class InteractionConstraints(unittest.TestCase):
         self.assertEqual([c.label for c in facts if c.kind == "avoid"], ["外放"])
         speaker = requirements.AVOID["外放"]
         self.assertFalse(requirements.positive(speaker, "无外放喇叭"))
+        self.assertFalse(requirements.positive(speaker, "宿舍内不产生可闻外放"))
+        self.assertFalse(requirements.positive(speaker, "拔掉耳机后设备不应有外放发声"))
         self.assertTrue(requirements.positive(speaker, "低音量外放"))
         self.assertEqual(requirements.claims("不要发声")[0].label, "声音")
 
@@ -28,6 +30,7 @@ class InteractionConstraints(unittest.TestCase):
         self.assertTrue(interaction.direct_use("按一下按钮就计数"))
         self.assertFalse(interaction.direct_use("只做键盘接口的接线"))
         self.assertFalse(interaction.direct_use("做个键盘转接板"))
+        self.assertFalse(interaction.direct_use("一块有四个键位和一个旋钮的蓝牙小键盘"))
         self.assertFalse(interaction.direct_use("按键控制灯，不要发声"))
 
     def test_key_binding_constraints(self):

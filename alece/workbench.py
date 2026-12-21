@@ -678,7 +678,8 @@ class Desk:
                 if (
                     src is None
                     and interactive
-                    and not plan["questions"]
+                    and not deferred
+                    and interaction.can_delegate(text, plan["questions"])
                     and not alignment(card)["blocked"]
                 ):
                     card = product.proposal(

@@ -57,6 +57,9 @@ def direct_use(text):
     ):
         return False
     clauses = list(requirements.user_clauses(text))
+    # Do not infer a wired keyboard from a wireless link or repurpose its controls.
+    if any(requirements.positive(r"无线|蓝牙|Bluetooth", c) for c in clauses):
+        return False
     return any(
         requirements.positive(r"按键|按钮|快捷键|敲|按下|演奏|旋钮", c) for c in clauses
     ) and any(
@@ -72,6 +75,30 @@ def relevant(plan, text=""):
     return "interaction" in kinds or bool(
         kinds & {"logic", "link"} and direct_use(text)
     )
+
+
+def can_delegate(text, questions):
+    """Let the second model stage choose reversible details, not resolve conflicts."""
+    if not questions:
+        return True
+    if not direct_use(text) or re.search(
+        r"冲突|矛盾|还是|或者|二选一|先问我|待定", text
+    ):
+        return False
+    for q in questions:
+        if not isinstance(q, dict) or not re.search(
+            r"(?:按键|按钮|键位|敲击区域|打击键)(?:数量|布局|大小|间距|个数)$|"
+            r"(?:音色|鼓件|鼓组)(?:种类|数量|选择|区分方式|分配方式|组合)?$|"
+            r"(?:发声|静音|声音输出|音频输出|出声)方式$|^敲击区域$",
+            q["topic"],
+        ):
+            return False
+        if re.search(
+            r"安全|冲突|矛盾|电[流压源池]|供电|负载|功率|接线|已有|外接设备|规格|限制|必须兼容",
+            q["topic"] + q["ask"],
+        ):
+            return False
+    return True
 
 
 def large_keys(text):
@@ -247,6 +274,14 @@ def propose(text, plan, provider, preference, prior=None):
         "functions": plan["blocks"],
         "preferences": defaults,
     }
+    if re.search("口袋|随身|便携", text):
+        context["便携尺寸参考"] = (
+            "板宽70 mm加列数乘键距，4键以内单排，更多按两排均分向上取整，"
+            "外壳再加5.2 mm，高79.2 mm。满足功能前提下控制宽度，不保证放进任意口袋。"
+        )
+    if plan["questions"]:
+        # Pass topics only. A suggested answer never becomes a user constraint.
+        context["自主选择并解释的设计细节"] = [q["topic"] for q in plan["questions"]]
     if large_keys(text):
         defaults["pitch_mm"] = max(22, defaults["pitch_mm"])
         context["key_size"] = (
