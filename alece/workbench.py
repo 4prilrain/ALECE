@@ -29,6 +29,7 @@ from . import (
     first_article,
     fragment,
     health,
+    input_roles,
     intake,
     io_route,
     io_sheet,
@@ -138,6 +139,9 @@ def delivery(card):
         "context": intake.context(text, card["architecture"]["plan"]),
         "signals": spec["signals"] if spec else [],
         "study": study_for(card),
+        "input_option": input_roles.offer(
+            text, card.get("parts", {}).get("results", [])
+        ),
         "budget": signal_bank.load_check(text),
         "hint": signal_bank.next_fact(text) if not spec else None,
         "partial_only": card.get("provider") is None and bool(spec),
@@ -281,6 +285,8 @@ class Desk:
         self.drafts = {}
         self.job = None
         self.concepts = {}
+        # Per-draft, bounded, ephemeral. Never part of the signed project.
+        self.selection_history = {}
 
     def resolve(self, name):
         if not isinstance(name, str) or not RUN.fullmatch(name):
@@ -913,12 +919,16 @@ class Desk:
             "save_key": self._remember(card),
         }
 
-    def _remember(self, card):
+    def _remember(self, card, *, attempts=()):
         key = secrets.token_urlsafe(24)
         with self.lock:
             if len(self.concepts) >= 16:
-                self.concepts.pop(next(iter(self.concepts)))
+                oldest = next(iter(self.concepts))
+                self.concepts.pop(oldest)
+                self.selection_history.pop(oldest, None)
             self.concepts[key] = card
+            if attempts:
+                self.selection_history[key] = attempts[-3:]
         return key
 
     @design_action
@@ -1008,6 +1018,12 @@ class Desk:
         )
         if card is None:
             raise Notice("请重新打开系统方案。")
+        attempts = ()
+        if for_design:
+            with self.lock:
+                attempts = self.selection_history.get(source, ())
+            if attempts and attempts[-1]["provider"] != provider:
+                attempts = ()
         try:
             if path is not None:
                 if path == "onboard" and controllers.disabled(measurement.MCU[0]):
@@ -1019,7 +1035,15 @@ class Desk:
             else:
                 with nullcontext() if query.strip() else self._connection(provider):
                     items, suggested = parts.propose(
-                        card, query, focus, provider, for_design=for_design
+                        card,
+                        query,
+                        focus,
+                        provider,
+                        for_design=for_design,
+                        attempts=[
+                            {k: v for k, v in item.items() if k != "provider"}
+                            for item in attempts
+                        ],
                     )
         except parts.DisabledController as exc:
             raise Notice(str(exc)) from None
@@ -1042,6 +1066,12 @@ class Desk:
             if for_design:
                 raise Notice("我还没找到合适的零件。已保留需求，可以换个方案。")
             raise Notice("暂时没有可信候选。请补充条件，或输入具体型号再查。")
+        if for_design:
+            selection = sorted(p["mpn"] for p in items)
+            if any(row["models"] == selection for row in attempts):
+                raise Notice(
+                    "模型重复推荐了相同型号，已跳过重复查库和接线。请查看零件，或补充供电方式、器件型号等条件。"
+                )
         try:
             with writer(self.projects):
                 snapshot = parts.lookup(self.projects.parent / "part-lookups", items)
@@ -1085,7 +1115,15 @@ class Desk:
             ) from None
         update["delivery"] = delivery({**card, **update})
         # New unsaved draft. Never change a saved version or issue a drawing ticket.
-        return {**update, "save_key": self._remember(raw)}
+        if for_design:
+            unusable = [
+                r["mpn"] for r in report["results"] if not design_agent.inventory([r])
+            ]
+            attempts = (
+                *attempts,
+                {"provider": provider, "models": selection, "unavailable": unusable},
+            )
+        return {**update, "save_key": self._remember(raw, attempts=attempts)}
 
     @staticmethod
     def _read_idea(path):
@@ -1182,8 +1220,18 @@ class Desk:
             update["bus_link"] = io_trial.bus_link(result)
         return update
 
+    def _connection_issue(self, source, provider, reason):
+        with self.lock:
+            history = self.selection_history.get(source)
+            if history and history[-1]["provider"] == provider:
+                self.selection_history[source] = (
+                    *history[:-1],
+                    {**history[-1], "failure": reason},
+                )
+        return Notice(reason + "已保留需求，未创建工程。")
+
     @design_action
-    def prepare_study(self, source, provider=None):
+    def prepare_study(self, source, provider=None, controls=False):
         """One new editable project. Reconstruct all inputs from verified local evidence."""
         if not isinstance(source, str) or not has_eda():
             raise Notice("请先连接嘉立创 EDA 专业版。")
@@ -1203,6 +1251,34 @@ class Desk:
         spec = study_for(verified)
         if not spec:
             raise Notice("请确认原需求或查库结果后再生成。")
+        if type(controls) is not bool or (controls and provider is not None):
+            raise Notice("请单独确认输入电路预览。")
+        if controls:
+            if not modes.permitted("parts") or not modes.permitted("draw"):
+                raise Notice("当前模式未启用查库或绘图。")
+            option = input_roles.offer(
+                verified["description"], verified.get("parts", {}).get("results", [])
+            )
+            if not option or spec["type"] != "placement":
+                raise Notice("请先核对模组、按键和旋钮数量。")
+            try:
+                items = input_roles.selection(option)
+                with writer(self.projects):
+                    snapshot = parts.lookup(
+                        self.projects.parent / "part-lookups", items
+                    )
+                spec = input_roles.compile_inputs(option, snapshot)
+            except (
+                OSError,
+                RuntimeError,
+                ValueError,
+                TypeError,
+                KeyError,
+                AttributeError,
+            ):
+                raise Notice(
+                    "未能核对实体输入器件的型号、封装、标称值或脚号。已停止，未创建工程。"
+                ) from None
         if provider is not None:
             if (
                 not isinstance(provider, str)
@@ -1210,6 +1286,10 @@ class Desk:
                 or spec["type"] != "placement"
             ):
                 raise Notice("请先确认候选器件并选择模型。")
+            rows = verified["parts"]["results"]
+            option = input_roles.offer(verified["description"], rows)
+            if problem := input_roles.gap(option, rows):
+                raise self._connection_issue(source, provider, problem)
             try:
                 with self._connection(provider), providers.time_budget(provider, 80):
                     spec = design_agent.design(
@@ -1220,19 +1300,30 @@ class Desk:
                     PROVIDER_NOTICES.get(exc.reason, "未取得接线建议。")
                     + " 已保留原方案和器件。"
                 ) from None
-            except ValueError:
-                raise Notice(
-                    "这组零件还没能按你的要求连好。我已保留原需求，可以换一组零件重新设计。"
-                ) from None
+            except input_roles.InputMismatch as exc:
+                raise self._connection_issue(source, provider, str(exc)) from None
+            except ValueError as exc:
+                reason = design_agent.diagnosis(exc)
+                missing = [
+                    r["mpn"]
+                    for r in verified["parts"]["results"]
+                    if not design_agent.inventory([r])
+                ]
+                if missing:
+                    reason += "查库未确认可用：" + "、".join(missing) + "。"
+                raise self._connection_issue(source, provider, reason) from None
         try:
             proposal = native_design.compose(spec)
         except layout_rules.LayoutError as exc:
+            if provider is not None:
+                raise self._connection_issue(source, provider, str(exc)) from None
             raise Notice(str(exc)) from None
         card = {
             "kind": "study",
             "description": verified["description"],
             "spec": spec,
             "context": raw,
+            **({"input_lookup": snapshot} if controls else {}),
         }
         ticket = secrets.token_urlsafe(24)
         with self.lock:
@@ -1965,6 +2056,8 @@ class Desk:
             card = (
                 self.concepts.pop(save_key, None) if isinstance(save_key, str) else None
             )
+            if card:
+                self.selection_history.pop(save_key, None)
             if not card or self.projects.resolve() != self.projects:
                 raise Notice("请重新整理草案后保存。")
             name = datetime.now().strftime("idea-%Y%m%d-%H%M%S-") + secrets.token_hex(4)

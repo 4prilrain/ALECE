@@ -125,22 +125,23 @@ async function designFromOutline() {
   } catch(e){designProblem(e.message);} finally {lock(false);renderFrame();showCanvas();renderChat();}
   if (design) return prepareStudy(readyStudy(draft).type==='placement');
 }
-async function prepareStudy(useModel = false) {
+async function prepareStudy(useModel = false, controls = false) {
   if (busy || !readyStudy(draft)) return;
   if (words.value.trim()) return notice('请先发送或清空输入框里的新条件。');
   const source = draft.save_key || draft.id;
   lock(true);
   try {
+    if (controls) $('#next').textContent = '正在重新查库，按实际脚号核对输入电路，尚未绘图…';
     if (useModel) $('#next').textContent = '正在连接零件并检查设计，有问题我会先尝试修正…';
-    const p = await call('prepare_study', { source, ...(useModel ? {provider:selected} : {}) });
+    const p = await call('prepare_study', { source, ...(useModel ? {provider:selected} : {}), ...(controls ? {controls:true} : {}) });
     if (source !== (draft?.save_key || draft?.id)) return;
-    delete draft.designIssue;
+    if (!controls) delete draft.designIssue;
     const plain = p.type === 'graph' && plainDesign();
     const detail = '<ul>'+serialList(p.notes)+'</ul>'+(p.connections?.length ? '<h4>接线记录</h4><ul>'+serialList(p.connections)+'</ul>':'');
     const intro = p.type === 'placement' ? '<p>这一步只预览零件位置，不会接线。</p>' : '<p>将用 '+p.parts+' 个零件绘制一块 '+p.board_mm.join(' × ')+' 毫米的电路板，同时保存原理图。</p>' +
       (p.usage ? '<p>'+esc(p.usage)+'</p>' : '') +
       (p.off_target ? '<p class="caution">计算结果和你要的效果有差距。可以返回，换一组零件再试。</p>' : '');
-    dialog(plain ? '准备好画板了' : p.title, '<div class="part-form">'+intro+(plain ? '<details><summary>查看设计细节</summary>'+detail+'</details>' : detail)+'<p>新工程会保存在本机，不会覆盖已有文件。</p><button type="button" class="primary" id="buildStudy">'+(p.type==='placement'?'仅生成封装布局':plain?'生成电路板':'按此方案生成 PCB')+'</button> '+btn('close','返回','outline')+'</div>', 'pad-confirm');
+    dialog(plain && !controls ? '准备好画板了' : p.title, '<div class="part-form">'+intro+(plain && !controls ? '<details><summary>查看设计细节</summary>'+detail+'</details>' : detail)+'<p>新工程会保存在本机，不会覆盖已有文件。</p><button type="button" class="primary" id="buildStudy">'+(p.type==='placement'?'仅生成封装布局':controls?'生成输入电路初版':plain?'生成电路板':'按此方案生成 PCB')+'</button> '+btn('close','返回','outline')+'</div>', 'pad-confirm');
     $('#buildStudy').onclick = async () => {
       if (busy || !modal.open || source !== (draft?.save_key || draft?.id)) return;
       modal.close(); lock(true);
@@ -148,9 +149,9 @@ async function prepareStudy(useModel = false) {
       catch (e) { notice(e.message); } finally { lock(false); }
     };
   } catch (e) {
-    if (useModel) designProblem(e.message);
+    if (useModel || controls) designProblem(e.message);
     else notice(e.message);
-  } finally { lock(false); if (useModel) {showCanvas();renderChat();} }
+  } finally { lock(false); if (useModel || controls) {showCanvas();renderChat();} }
 }
 
 function systemCanvas(d) {
@@ -203,7 +204,7 @@ function systemCanvas(d) {
     return `${heading}<p class="caution">整机规划未通过格式校验。以下只根据原话提取信号，没有采用模型的回复。</p>
     <p class="design-state">${progress}</p>${technical}<h3>子板待验证</h3><ul>${serialList(plan.checks)}</ul></div>`;
   if (plainDesign() && (d.assisted || d.designIssue || d.design_note || guided) && canDesign(d) && !canBuildInterface(d) && readyStudy(d)?.type !== 'bridge') {
-    const state = d.designIssue || d.design_note ? '需求已保留，等待更换方案。' : d.parts ? '已查过零件资料。' : '可以开始设计了。你不需要先决定用什么零件。';
+    const state = d.designIssue || d.design_note ? '需求已保留，请查看未通过的原因。' : d.parts ? '已查过零件资料。' : '可以开始设计了。你不需要先决定用什么零件。';
     return `${heading}<p class="design-state">${state}</p><details class="engineering"><summary>查看设计细节</summary>${technical}${partReport(d)}<ul>${serialList(checks)}</ul></details></div>`;
   }
   return `${heading}<p class="design-state">${progress}</p>
@@ -342,14 +343,17 @@ function projectNext(d) {
       return (base ? systemCanvas(d) : "") + correctionActions(d);
     const guided = hasGuide(d);
     const study = readyStudy(d);
-    if (plainDesign() && canDesign(d) && (!canBuildInterface(d) || d.designIssue) && (!study || study.type === 'placement')) {
+    const inputs = study?.type === 'placement' && d.delivery.input_option;
+    if ((plainDesign() || inputs) && canDesign(d) && (!canBuildInterface(d) || d.designIssue || inputs) && (!study || study.type === 'placement')) {
       const issue = d.designIssue || (d.design_note && !d.auto_study ? d.design_note : '');
-      const primary = issue || !study ? btn('designOutline',issue ? '换个方案再试' : '开始设计','primary') : btn('modelStudy','继续设计','primary');
-      return (issue ? '<p class="design-recovery" role="status">'+esc(issue)+'</p>' : '') +
+      const scope = inputs && [inputs.keys && `${inputs.keys} 个轻触按键`, inputs.knobs && `${inputs.knobs} 个增量旋钮`].filter(Boolean).join('、');
+      const alternate = inputs ? `<p>可单独预览 ${scope} 与 ESP32 的接线。需外接 3.3 V 稳压电源，不含固件。只查库，不调用模型。</p>` : '';
+      const primary = inputs ? btn('inputStudy','预览实体输入电路','primary')+btn('designOutline','让模型重新选型','outline') : issue || !study ? btn('designOutline',issue ? '根据问题重新选型' : '开始设计','primary') : btn('modelStudy','继续设计','primary');
+      return (issue ? '<p class="design-recovery" role="status">'+esc(issue)+'</p>' : '') + alternate +
         '<div class="actions">'+primary+(d.save_key ? btn('saveBrief','保存草案','outline') : '')+'</div>' +
         '<p class="sub">想改用途、大小或供电方式？直接告诉我就好。</p>' +
         '<div class="actions">'+(guided ? btn('guide','补充使用偏好','link') : '')+btn('partDialog','查看零件','link')+'</div>'+
-        (study && !issue ? '<details class="engineering"><summary>更多选项</summary>'+btn('designOutline','重新选择零件','link')+btn('prepareStudy','只看零件摆放，不接线','link')+'</details>' : '');
+        (study && !inputs ? '<details class="engineering"><summary>更多选项</summary>'+(issue ? btn('modelStudy','保留零件，重新接线','link') : btn('designOutline','重新选择零件','link'))+btn('prepareStudy','只看零件摆放，不接线','link')+'</details>' : '');
     }
     const trialAction = study ? (study.type === 'placement' && selected ? btn('modelStudy','让模型接线并生成 PCB','primary') : '') + btn('prepareStudy', study.type === 'bridge' ? '生成 PCB 初版' : '预排封装（无接线）', study.type === 'placement' && selected ? 'link' : 'primary') + (canBuildInterface(d) ? btn('prepareInterface','仅预览信号子板','link') : '') : canBuildInterface(d)
       ? btn("prepareInterface", "预览信号子板 PCB", "primary")
@@ -817,6 +821,8 @@ function advanceDraft(text) {
   let reply, next;
   if (draft?.study) {
     reply = '当前工程已保存在本机。点击「打开工程目录」可用嘉立创 EDA 继续编辑。';
+  } else if (draft?.delivery?.input_option && readyStudy(draft)?.type === 'placement' && canDesign(draft)) {
+    reply = '请选择「预览实体输入电路」或「让模型重新选型」。前者只核对输入部分，不会自动绘图。';
   } else if ((draft?.designIssue || draft?.design_note) && canDesign(draft)) {
     reply = '我会保留你的要求，重新选择零件。';
     next = designFromOutline;

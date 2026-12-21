@@ -63,6 +63,11 @@ def support_graph(text, library):
         root["mpn"].upper() == wanted or root["mpn"].upper().startswith(wanted + "-")
     ):
         return None
+    return base_graph(root, library, expansion=True)
+
+
+def base_graph(root, library, *, expansion=False):
+    """Shared supply, EN, boot and external programming connections."""
     roles = MODULES[root["mpn"].upper()]
     pins = {k: [n for n, name in root["labels"].items() if name == k] for k in roles}
     if not pins["GND"] or any(
@@ -103,7 +108,7 @@ def support_graph(text, library):
         for n, name in root["labels"].items()
         if name in {"IO18", "IO19", "IO21", "IO22"}
     ]
-    if len(io) == 4 and len({k for _, k in io}) == 4:
+    if expansion and len(io) == 4 and len({k for _, k in io}) == 4:
         parts.append({"ref": "J2", "code": header["code"]})
         nets["V3V3"].append("J2.1")
         nets["GND"].append("J2.2")
@@ -159,6 +164,9 @@ def deck(placed):
         for p in placed
         if (p["mpn"].upper(), p["code"], p["package"]) == layout_rules.WROOM
     ]
+    from .input_roles import control_kind
+
+    controls = [p for p in placed if control_kind(p)]
     rc = [p for p in placed if p["package"] == "0603" and len(p.get("pins", {})) == 2]
     ports = [
         p
@@ -169,7 +177,8 @@ def deck(placed):
         len(chips) != 1
         or len(rc) > 8
         or len(ports) > 4
-        or len(chips) + len(rc) + len(ports) != len(placed)
+        or len(controls) > 5
+        or len(chips) + len(rc) + len(ports) + len(controls) != len(placed)
     ):
         return None
     # Pad 2 is 7.73 mm left and 9 mm below the origin on the observed footprint.
@@ -187,4 +196,10 @@ def deck(placed):
         p.update(pcb_mm=[3.0 + 4.6 * i, 15.5, 0], offset=1.6)
     for i, p in enumerate(ports):
         p.update(pcb_mm=[14 + 20 * (i % 2), 10.7 - 4.6 * (i // 2), 0], offset=2.0)
+    if controls:
+        # A separate bank to the right, clear of the RF edge and the power row.
+        # Candidate locations only: require live pad/outline checks as before.
+        for i, part in enumerate(controls):
+            part.update(pcb_mm=[49 + 22 * (i % 3), 34 - 22 * (i // 3), 0], offset=8)
+        return [min(3, len(controls)) * 22 + 40, 48]
     return [48, 46]

@@ -114,7 +114,7 @@ class DisabledController(Exception):
     """Stop before lookup rather than silently omitting a required controller."""
 
 
-def propose(card, text, focus, provider, *, for_design=False):
+def propose(card, text, focus, provider, *, for_design=False, attempts=()):
     blocks = card["architecture"]["plan"]["blocks"]
     require(
         type(focus) is int
@@ -151,6 +151,11 @@ def propose(card, text, focus, provider, *, for_design=False):
         body["primary_parts"] = primary
     if for_design:
         body.update(nominal.hints(card["description"]))
+        from .input_roles import hints
+
+        body["reference_parts"].update(hints(card["description"]))
+        if attempts:
+            body["prior_attempts"] = attempts
         for mpn, hint in knowledge.requested_parts(card["description"]).items():
             body["reference_parts"].setdefault(mpn, hint)
     proposed = providers.request(
@@ -159,6 +164,11 @@ def propose(card, text, focus, provider, *, for_design=False):
         providers.credential(provider),
         parse=parse,
         prompt=(DESIGN_PROMPT if for_design else PROMPT)
+        + (
+            "prior_attempts 是此前查库的型号、不可用项与失败原因。保留可用核心，替换不可用项，补齐缺失器件；不能只调整顺序或用排针冒充实体输入。"
+            if attempts
+            else ""
+        )
         + "仅在需要板载主控且用户未指定时，按实际功能和资源优先从 preferred_controllers 中选型，不按列表顺序。"
         + "优选是系列或型号偏好，不是已核验的订货清单；不合适可另选并说明原因。无源板和外接主控不加主控。"
         + "优先使用厂商资料 primary_parts；第三方提示仅作补充，不能替代嘉立创查库。",
@@ -350,6 +360,18 @@ def controller_review(card, rows):
     return {"required_controllers": list(wanted)}
 
 
+def validate_snapshot(snapshot, count):
+    fields(snapshot, "run", "library", "rows")
+    require(
+        re.fullmatch(r"lookup-\d{8}T\d{6}Z-[a-f0-9]{8}", snapshot["run"])
+        and _label(snapshot["library"])
+        and snapshot["library"]
+        and type(snapshot["rows"]) is list
+        and count == len(snapshot["rows"]),
+        "检索快照不完整。",
+    )
+
+
 def restore(card, record):
     """Never restore conclusions, URLs or capability decisions supplied by a client."""
     source = record["provider"]
@@ -390,15 +412,7 @@ def restore(card, record):
         "候选总数不符。",
     )
     snapshot = record["snapshot"]
-    fields(snapshot, "run", "library", "rows")
-    require(
-        re.fullmatch(r"lookup-\d{8}T\d{6}Z-[a-f0-9]{8}", snapshot["run"])
-        and _label(snapshot["library"])
-        and snapshot["library"]
-        and type(snapshot["rows"]) is list
-        and len(items) == len(snapshot["rows"]),
-        "检索快照不完整。",
-    )
+    validate_snapshot(snapshot, len(items))
     rate = per_channel_rate(card["description"])
     results = [
         {**p, **inspect(row, p["mpn"], system["budget"])}

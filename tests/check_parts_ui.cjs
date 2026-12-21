@@ -188,9 +188,27 @@ const assert = require("node:assert/strict");
     assert.deepEqual(ext.interfaces.pending, []);
     assert.equal(ext.interfaces.connected, 0);
     assert.equal(await p.locator(".module-links table").count(), 0);
+    await click("detach");
+    await click("settings");
+    await p.selectOption("#models", "deepseek");
+    await click("apply");
+    await p.waitForSelector("#modal[open]", { state: "hidden" });
+    await p.fill("#words", process.env.INPUT_TEXT);
+    await p.press("#words", "Enter");
+    await p.waitForSelector("#log[aria-busy=false]");
+    await click("designOutline");
+    await p.waitForSelector(".design-recovery");
+    assert.match(await p.innerText("#next"), /按键、旋转编码器/);
+    await click("designOutline");
+    await p.waitForSelector('.design-recovery:has-text("重复推荐")');
+    await click("inputStudy");
+    await p.waitForSelector("#buildStudy");
+    assert.match(await p.innerText("#modal"), /12 个零件/);
+    assert.match(await p.innerText("#modal"), /不含电池、充电和固件/);
+    await p.keyboard.press("Escape");
     assert.deepEqual(errors, []);
     console.log(
-      "Parts UI: focused suggestion, manual lookup, pin comparison, blocked + corrected wiring, save, reload, controller pairing, SPI rate, pin reservations, external mode, invalidation, no CAD and four widths passed",
+      "Parts UI: focused suggestion, manual lookup, pin comparison, blocked + corrected wiring, save, reload, controller pairing, SPI rate, pin reservations, external mode, invalidation, input recovery, no CAD and four widths passed",
     );
   } finally {
     await browser.close();

@@ -47,7 +47,7 @@ function isLoopback(base) {
 }
 async function call(op, params = {}) {
   let data;
-  const catalog = op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
+  const catalog = (op === "prepare_study" && params.controls) || op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
   const profile = op === "preview" && env.settings.profiles.find((p) => p.id === params.provider);
   const previewSeconds = profile && isLoopback(profile.base_url) ? 235 : 90;
   const controller = catalog || op === "preview" ? new AbortController() : null;
@@ -941,8 +941,8 @@ function action(a, v) {
   if (a === "unpick") return pickPart(null);
   if (a === "stopPilot") return stopPilot();
   if (busy || !env) return;
-  if (!allowed("parts") && ["designWords", "designOutline", "lookupParts", "checkIO", "partDialog", "measureDialog"].includes(a)) return permissionSettings("parts");
-  if (!allowed("draw") && ["start", "prepareStudy", "modelStudy", "prepareLayout", "prepareRoute", "prepareFab", "prepareInterface", "prepareSheet", "preparePads"].includes(a)) return permissionSettings("draw");
+  if (!allowed("parts") && ["designWords", "designOutline", "inputStudy", "lookupParts", "checkIO", "partDialog", "measureDialog"].includes(a)) return permissionSettings("parts");
+  if (!allowed("draw") && ["start", "inputStudy", "prepareStudy", "modelStudy", "prepareLayout", "prepareRoute", "prepareFab", "prepareInterface", "prepareSheet", "preparePads"].includes(a)) return permissionSettings("draw");
   switch (a) {
     case "origin":
       if (viewed?.origin)
@@ -1075,6 +1075,8 @@ function action(a, v) {
       return designFromWords();
     case 'designOutline':
       return designFromOutline();
+    case 'inputStudy':
+      return prepareStudy(false, true);
     case 'modelStudy':
       return prepareStudy(true);
     case 'prepareStudy':

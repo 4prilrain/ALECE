@@ -10,6 +10,7 @@ from unittest.mock import patch
 from alece.workbench import ROUTES, LocalApp
 from tests.test_architecture import system
 from tests.test_fragment import MON, SPI, observation
+from tests.test_input_recovery import PLAN, TEXT, catalog, choices, headers
 from tests.test_interconnect import MCU, host_row
 from tests.test_parts import ADC, candidate, snapshot
 
@@ -17,12 +18,18 @@ from tests.test_parts import ADC, candidate, snapshot
 def run():
     def respond(provider, body, key, *, parse, name, **_):
         if name == "system_outline":
-            return parse(system()), {}
+            return parse(PLAN if body["description"] == TEXT else system()), {}
+        if name == "part_queries" and body["description"] == TEXT:
+            return parse(choices()), {}
         assert name == "part_queries" and body["focus"] == 2
         return parse({"items": [candidate()]}), {}
 
     def lookup(root, items):
         names = [p["mpn"] for p in items]
+        if names == [item["mpn"] for item in choices()["items"]]:
+            return headers()
+        if names == [row["query"] for row in catalog()["rows"]]:
+            return catalog()
         if names == [SPI, MON, MCU]:
             return dict(
                 snapshot(), rows=[observation(SPI), observation(MON), host_row()]
@@ -49,6 +56,7 @@ def run():
             k: v for k, v in os.environ.items() if not k.upper().endswith("_API_KEY")
         }
         env["DESK_PAGE"] = app.url
+        env["INPUT_TEXT"] = TEXT
         worker = threading.Thread(target=app.serve_forever, daemon=True)
         worker.start()
         try:
@@ -61,8 +69,8 @@ def run():
         finally:
             app.shutdown()
             worker.join(2)
-        assert llm.call_count == 3 and library.call_count == 3
-        assert not app.desk.job and len(app.desk.drafts) == 2
+        assert llm.call_count == 6 and library.call_count == 5
+        assert not app.desk.job and len(app.desk.drafts) == 3
         assert not list(Path(tmp).rglob("*.eprj3"))
         assert len(app.desk.home()["items"]) == 3
 

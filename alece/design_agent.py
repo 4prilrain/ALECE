@@ -260,6 +260,8 @@ def usage(spec):
     """Describe only interfaces evidenced by the actual proposal, never by a guess in the plan."""
     if spec.get("type") != "graph":
         return ""
+    if spec.get("connection_source") == "input_roles":
+        return "这是实体输入电路初版，需外接稳压 3.3 V 电源和 3.3 V 串口下载工具。不含电池、充电和固件，尚不能直接作为蓝牙设备使用。"
     items = spec["items"]
     connectors = [
         item
@@ -281,6 +283,34 @@ def usage(spec):
     return ""
 
 
+def diagnosis(error):
+    # Never relay generated net names, pin strings or a remote error body.
+    reasons = {
+        "需要 2–12": "接线方案需要 2–12 个器件，重复使用的器件也计数。",
+        "需要 1–40": "接线方案需要 1–40 个网络。",
+        "单点网络": "有信号只接了一端，需要连接其他器件或留空。",
+        "网络仅在": "有网络只连在同一器件上，需要实际的外部连接。",
+        "请按器件清单": "模型使用了器件库中不存在的引脚号。",
+        "禁止接入空脚": "模型把信号接到了禁止使用的空脚。",
+        "使用清单中的": "模型引用了没有查到的器件。",
+        "请连接所有": "有器件完全没有接入电路。",
+        "检查电源": "电源和地可能短接，已停止。",
+        "缺少需求中的主控": "没有查到指定的主控。",
+        "必须接入": "接线遗漏了指定的主控。",
+        "请先核实": "没有可核对脚号与焊盘的器件。",
+        "请给出简短": "接线说明缺失或过长。",
+    }
+    message = str(error)
+    for prefix, reason in reasons.items():
+        if message.startswith(prefix):
+            return reason
+    if " 已在 " in message and "又分配给" in message:
+        return "同一个引脚分配给了多个网络。"
+    if "多个接地焊盘" in message:
+        return "模组的共用接地焊盘没有正确接地。"
+    return "接线数据未通过引脚与网络检查。"
+
+
 def design(text, rows, provider):
     library = inventory(rows)
     require(library, "请先核实符号脚号与焊盘")
@@ -299,7 +329,16 @@ def design(text, rows, provider):
             for code, part in library.items()
         ],
     }
+    from . import input_roles
     from .module_support import check_support, support_graph
+
+    inputs = input_roles.offer(text, rows)
+    if inputs:
+        context["input_requirements"] = {
+            **inputs,
+            "gpio_pads": input_roles.INPUTS,
+            "wiring": "每个按键一端接地，编码器 C 接地、1–4 留空。每个按键及编码器 A、B 分别直连独立 GPIO。保留模组电源去耦、使能延时、启动和下载接口。",
+        }
 
     if notes := primary_sources.wiring_notes(library, rows):
         context["primary_references"] = notes
@@ -351,6 +390,8 @@ def design(text, rows, provider):
             if support:
                 require(check_support(spec), context["module_requirements"])
                 spec["placement_profile"] = "module-1"
+            if issue := input_roles.gap(inputs, rows, spec):
+                raise input_roles.InputMismatch(issue)
             checks = nominal.low_pass_check(text, spec)
             if checks:
                 spec["calculations"] = checks
