@@ -170,7 +170,12 @@ def _target(row, key):
 def defaults():
     return {
         "modes": {key: modes.preset(key) for key in modes.CHOICES},
-        "general": {"language": "zh-CN", "send": "enter", "text": "normal"},
+        "general": {
+            "language": "zh-CN",
+            "send": "enter",
+            "text": "normal",
+            "third_party": True,
+        },
         "tools": {kind: "" for kind in local_tools.KINDS},
     }
 
@@ -179,6 +184,10 @@ def validate_options(data, old=None):
     if not isinstance(data, dict) or set(data) != set(defaults()):
         raise ConfigError("设置项不完整，请重新打开设置。")
     general, tools, policies = data["general"], data["tools"], data["modes"]
+    # Older installs and already-open clients have no source toggle. Never
+    # re-enable an explicit opt-out on a partial update from an old client.
+    if isinstance(general, dict) and "third_party" not in general:
+        general["third_party"] = (old or defaults())["general"]["third_party"]
     if (
         not isinstance(general, dict)
         or set(general) != set(defaults()["general"])
@@ -186,6 +195,7 @@ def validate_options(data, old=None):
             general["language"] not in ("zh-CN", "en")
             or general["send"] not in ("enter", "ctrl")
             or general["text"] not in ("normal", "large", "small")
+            or type(general["third_party"]) is not bool
         )
     ):
         raise ConfigError("请检查常规设置。")

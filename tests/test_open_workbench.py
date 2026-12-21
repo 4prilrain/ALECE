@@ -205,8 +205,12 @@ class OpenWorkbench(TestCase):
             self.desk.preview("蓝牙音箱，密钥：不要发送", provider="deepseek")
 
     def test_cross_family_is_never_a_station_revision(self):
-        (self.desk.examples / "v1").mkdir(parents=True)
-        d = self.desk.preview("做一块低通滤波板", base="sample1", provider="deepseek")
+        (self.desk.projects / "station-20261214-120000-11111111").mkdir(parents=True)
+        d = self.desk.preview(
+            "做一块低通滤波板",
+            base="station-20261214-120000-11111111",
+            provider="deepseek",
+        )
         self.assertEqual(d["state"], "separate")
         self.assertNotIn("ticket", d)
 

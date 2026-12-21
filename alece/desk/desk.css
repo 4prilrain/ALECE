@@ -322,11 +322,6 @@ code,
   font-weight: 400;
   font-size: 11.5px;
 }
-.example .device {
-  width: 46px;
-  height: 37px;
-  flex: none;
-}
 .history .ic {
   margin: 0 3px;
   color: var(--muted);
@@ -1800,12 +1795,6 @@ button.route:focus-visible {
   }
 }
 
-#projects .example > .ic {
-  height: 23px;
-  width: 32px;
-  margin-inline: 7px;
-  color: var(--solder);
-}
 #log [data-act="candidate"] {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -2873,6 +2862,10 @@ dialog.settings-dialog {
 .permission input:checked:after { left: 17px; }
 .permission input:disabled { opacity: .45; cursor: default; }
 .general-field { padding: 18px 0; }
+.source-list { border-top: 1px solid var(--edge); padding: 14px 0; overflow-wrap: anywhere; }
+.source-list summary { cursor: pointer; font-weight: 600; }
+.source-list a { color: var(--solder); }
+.source-list small { display: block; margin-top: 5px; }
 .general-field select { max-width: 174px; flex: none; }
 .health-box { padding: 12px 14px; margin-bottom: 20px; background: #f1f6f1; border-radius: 10px; }
 .health-line { display: grid; grid-template-columns: 100px 72px 1fr; gap: 8px; align-items: baseline; margin-top: 8px; font-size: 13px; }

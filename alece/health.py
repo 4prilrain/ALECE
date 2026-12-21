@@ -124,7 +124,7 @@ def diagnose(projects, settings, *, provider=None, english=False, startup=False)
             if saved
             else tr(
                 "请在「模型接入」中添加连接。离线体验无需模型。",
-                "Add a connection in Models. Offline examples need none.",
+                "Add a connection in Models. Offline PCB checks need none.",
             ),
         )
         tools = local_tools.discover(prefs["options"]["tools"])

@@ -8,7 +8,7 @@ version = "17.5.dev0"
 description = "Local, independently verified hardware design for LCEDA Pro"
 readme = "README.md"
 license = "AGPL-3.0-only"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "third_party/easyeda-agent/skills/easyeda-agent/LICENSE"]
 requires-python = ">=3.11"
 dependencies = []
 
@@ -19,5 +19,5 @@ alece = "alece.cli:main"
 include = ["alece*"]
 
 [tool.setuptools.package-data]
-"alece" = ["*.html", "station_profiles.json", "desk/*", "skills/board_step.py", "skills/fit_step.py"]
+"alece" = ["*.html", "station_profiles.json", "desk/*", "skills/board_step.py", "skills/fit_step.py", "skills/easyeda-index.json"]
 "alece.eda" = ["*.js"]

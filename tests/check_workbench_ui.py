@@ -1,6 +1,7 @@
 """Opt-in UI regression. Requires station-13a examples, Chrome and Node Playwright."""
 
 import os
+import shutil
 import subprocess
 import threading
 from pathlib import Path
@@ -12,17 +13,19 @@ from tests.model_fixtures import BRIEF, OUTLINE, response, station
 
 
 def run():
-    root = Path(__file__).resolve().parents[1]
     with TemporaryDirectory() as temp, LocalApp(Path(temp)) as app:
-        app.desk.examples = root / "runs/station-13a"
-        if len(app.desk.home()["samples"]) != 2:
-            raise RuntimeError(
-                "Prepare runs/station-13a/v1 and v2 before the UI check."
-            )
+        assert app.desk.home()["items"] == []
+        fixtures = Path(os.environ["ALECE_TEST_STATIONS"])
+        for folder, name in [
+            ("v1", "station-20261214-120000-11111111"),
+            ("v2", "station-20261214-130000-22222222"),
+        ]:
+            shutil.copytree(fixtures / folder, app.desk.projects / name)
+        original = app.desk.home()["items"]
         # Only the two known examples: compare the planned overlay to independently
         # reopened data, not the same proposal recomputed for both columns.
-        saved = app.desk.result("sample2")
-        if saved.get("origin", {}).get("id") != "sample1":
+        saved = app.desk.result("station-20261214-130000-22222222")
+        if saved.get("origin", {}).get("id") != "station-20261214-120000-11111111":
             raise AssertionError("Sample 2 does not link to audited sample 1")
         with (
             patch.dict(os.environ, {"ALECE_DEEPSEEK_API_KEY": "dummy-test-only"}),
@@ -33,7 +36,7 @@ def run():
         ):
             before = app.desk.preview(
                 "再加光照和串口",
-                base="sample1",
+                base="station-20261214-120000-11111111",
                 provider="deepseek",
                 expected_version=saved["origin"]["version"],
             )
@@ -97,7 +100,7 @@ def run():
             assert all(
                 call.args[0].host == "127.0.0.1:18080" for call in calls.call_args_list
             )
-            if app.desk.projects.exists():
+            if app.desk.home()["items"] != original:
                 raise AssertionError("Unexpected write during preview")
 
 

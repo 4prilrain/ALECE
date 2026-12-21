@@ -32,6 +32,8 @@ from . import (
     io_route,
     io_sheet,
     io_trial,
+    knowledge,
+    layout_rules,
     local_tools,
     measurement,
     mechanical,
@@ -41,6 +43,7 @@ from . import (
     pcb_import,
     pcb_review,
     placement,
+    primary_sources,
     providers,
     signal_bank,
     station,
@@ -76,8 +79,6 @@ FILES = {
 RUN = re.compile(
     r"(?:station|chain|bus|keys|circuit|interface|study|idea|sheet|pads|layout|route|fab)-\d{8}-\d{6}-[a-f0-9]{8}"
 )
-SAMPLES = {"sample1": "v1", "sample2": "v2"}
-EXAMPLES = ("keys-demo", "circuit-demo", "chain-demo", "bus-demo")
 
 
 def saved_outline(name):
@@ -173,7 +174,10 @@ def design_action(fn):
         policy = prefs["options"]["modes"][mode]
         if "work_mode" in params.parameters:
             bound.arguments["work_mode"] = policy["base"]
-        with installed(prefs["options"]):
+        with (
+            installed(prefs["options"]),
+            knowledge.sources(prefs["options"]["general"]["third_party"]),
+        ):
             token = modes.active.set(policy)
             try:
                 return fn(*bound.args, **bound.kwargs)
@@ -184,6 +188,7 @@ def design_action(fn):
 
 
 def describe(prefs):
+    prefs["primary_sources"] = primary_sources.documents()
     # These are the actual per-stage instructions, not a second UI-only prompt.
     prefs["instructions"] = {
         base: {
@@ -264,24 +269,15 @@ class Desk:
         self.settings = Settings(settings_root or runs.resolve() / ".settings")
         self.tasks = {}
         self.projects = runs.resolve() / "workbench"
-        self.examples = runs.resolve() / "station-13a"
-        self.boards = runs.resolve() / "examples"
         self.lock = threading.Lock()
         self.drafts = {}
         self.job = None
         self.concepts = {}
 
     def resolve(self, name):
-        if not isinstance(name, str):
+        if not isinstance(name, str) or not RUN.fullmatch(name):
             raise Notice("请从工程列表里选择一个版本。")
-        if name in SAMPLES:
-            path = self.examples / SAMPLES[name]
-        elif name in EXAMPLES:
-            path = self.boards / name
-        elif RUN.fullmatch(name):
-            path = self.projects / name
-        else:
-            raise Notice("请从工程列表里选择一个版本。")
+        path = self.projects / name
         if not path.is_dir() or path.resolve() != path:
             raise Notice("找不到这个版本，请返回工作台刷新工程列表。")
         return path
@@ -346,8 +342,6 @@ class Desk:
             "providers": {
                 k: bool(os.getenv(v.env)) for k, v in providers.TARGETS.items()
             },
-            "samples": [k for k in EXAMPLES if (self.boards / k).is_dir()]
-            + [k for k, v in SAMPLES.items() if (self.examples / v).is_dir()],
             "items": items,
             "active": active,
         }
@@ -1230,7 +1224,10 @@ class Desk:
                 ) from None
             finally:
                 providers.deadline.reset(timer)
-        proposal = native_design.compose(spec)
+        try:
+            proposal = native_design.compose(spec)
+        except layout_rules.LayoutError as exc:
+            raise Notice(str(exc)) from None
         card = {
             "kind": "study",
             "description": verified["description"],
@@ -2070,7 +2067,7 @@ class Desk:
                         base=src,
                         progress=update,
                     )
-        except Notice as e:
+        except (Notice, layout_rules.LayoutError) as e:
             data = {"state": "failed", "message": str(e)}
         except Exception:  # noqa: BLE001 - a native save can still be pending
             data = {
@@ -2121,12 +2118,12 @@ class Desk:
 
     def _origin(self, name, source):
         # Timestamps and labels are not lineage. A receipt is a cheap filter only.
-        candidates = list(SAMPLES)
-        if self.projects.is_dir():
-            candidates.extend(
-                p.name for p in self.projects.iterdir() if RUN.fullmatch(p.name)
-            )
-        for candidate in candidates:
+        if not self.projects.is_dir():
+            return None, None
+        for entry in self.projects.iterdir():
+            candidate = entry.name
+            if not RUN.fullmatch(candidate):
+                continue
             if candidate == name:
                 continue
             try:

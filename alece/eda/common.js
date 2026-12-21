@@ -39,3 +39,18 @@ async function openDoc(uuid) {
     check((await eda.dmt_SelectControl.getCurrentDocumentInfo())?.uuid === uuid, 'Wrong document');
     return tab;
 }
+
+function measurePad(p) {
+    return {number:String(p.getState_PadNumber?.() ?? p.getState_Number()),
+        net:p.getState_Net(), x:p.getState_X(), y:p.getState_Y(), layer:p.getState_Layer(),
+        shape:p.getState_Pad(), hole:p.getState_Hole(),
+        rotation:p.getState_Rotation(), plated:p.getState_Metallization(),
+        dx:p.getState_HoleOffsetX?.(), dy:p.getState_HoleOffsetY?.()};
+}
+function measureMounts(pads) {
+    return pads.filter(p => /^H[0-9]+$/.test(p.getState_PadNumber())).map(p => ({
+        number:p.getState_PadNumber(), layer:p.getState_Layer(), net:p.getState_Net(),
+        x:p.getState_X(), y:p.getState_Y(), hole:p.getState_Hole(), pad:p.getState_Pad(),
+        plated:p.getState_Metallization(), dx:p.getState_HoleOffsetX(), dy:p.getState_HoleOffsetY()
+    }));
+}

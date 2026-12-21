@@ -22,6 +22,13 @@ def main(argv=None):
         prog="alece", description="ALECE · 控制台与环境站硬件模块"
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    lookup = commands.add_parser(
+        "knowledge", help="离线查询官方与可选第三方资料，不访问模型或 EDA"
+    )
+    lookup.add_argument("query", help="完整或部分型号、立创编号、模块关键词")
+    lookup.add_argument(
+        "--primary-only", action="store_true", help="本次仅查官方资料，不修改偏好"
+    )
     diagnostic = commands.add_parser(
         "health", help="检查工作台环境和 EDA CLI，不请求模型"
     )
@@ -194,6 +201,24 @@ def main(argv=None):
         or Path("runs") / f"{args.command}-{datetime.now():%Y%m%d-%H%M%S-%f}"
     ).resolve()
     try:
+        if args.command == "knowledge":
+            from . import knowledge
+            from .settings import ConfigError, Settings
+
+            enabled = False
+            if not args.primary_only:
+                try:
+                    prefs = Settings(health.settings_root(Path.cwd() / "runs")).public()
+                    enabled = prefs["options"]["general"]["third_party"]
+                except ConfigError:
+                    print("无法读取设置，本次仅查官方资料。", file=sys.stderr)
+            with knowledge.sources(enabled):
+                print(
+                    json.dumps(
+                        knowledge.search(args.query), ensure_ascii=False, indent=2
+                    )
+                )
+            return 0
         if args.command in ("station", "station-create", "station-status"):
             if args.command == "station":
                 result = station.preview(

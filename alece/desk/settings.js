@@ -567,7 +567,7 @@ function diagnose() {
     output.innerHTML = result.checks.map((row) =>
       `<div class="health-line"><b>${esc(row.label)}</b><span class="tool-state ${row.state === "ok" ? "ready" : ""}">${esc(row.state === "ok" ? tr("正常", "OK") : row.state === "optional" ? tr("可选", "Optional") : tr("待处理", "Check"))}</span><span>${esc(row.message)}</span></div>`
     ).join("");
-    prefFeedback(result.ok ? tr("基础环境检查通过。", "Basic checks passed.") : tr("有待处理项，仍可查看离线示例。", "Some checks need attention. Offline examples remain available."), !result.ok);
+    prefFeedback(result.ok ? tr("基础环境检查通过。", "Basic checks passed.") : tr("有待处理项，仍可离线核对已有 PCB。", "Some checks need attention. You can still check a PCB offline."), !result.ok);
   });
 }
 function updateTool(kind, editing = false) {
@@ -684,9 +684,18 @@ function generalPane() {
         ([id, title, hint, options]) =>
           `<label class="general-field"><span><b>${title}</b><small>${hint}</small></span><select id="general-${id}" data-general="${id}">${options.map(([key, label]) => option(key, label, setup.general[id])).join("")}</select></label>`,
       )
-      .join("");
-  pane.onchange = (e) =>
-    (setup.general[e.target.dataset.general] = e.target.value);
+      .join("") +
+    `<details class="source-list"><summary>${tr("官方资料 · 始终启用", "Primary sources · always on")}</summary>
+      <small>${tr("可离线查看已整理的要点。点击标题联网打开原文，器件身份与引脚以嘉立创实际查库为准。", "Notes are available offline. Open the original online by clicking its title. Verify device identity and pins in the live LCEDA library.")}</small>
+      ${env.settings.primary_sources.map((doc) => `<p><a target="_blank" rel="noreferrer noopener" href="${esc(doc.url)}">${esc(doc.title)} ↗</a><small>${esc(doc.notes)}</small></p>`).join("")}
+    </details>
+    <label class="permission"><span><b>${tr("启用第三方资料", "Use third-party references")}</b>
+      <small>${tr("用 easyeda-agent 补充选型与接线提示。厂商手册、设计指南和嘉立创资料始终优先。更改从下次任务生效。", "Use easyeda-agent for extra part and wiring hints. Manufacturer and LCEDA sources take priority. Applies to new tasks.")}</small></span>
+      <input type="checkbox" id="general-third-party" data-general="third_party" ${checked(setup.general.third_party)}></label>`;
+  pane.onchange = ({ target }) => {
+    if (target.dataset.general)
+      setup.general[target.dataset.general] = target.type === "checkbox" ? target.checked : target.value;
+  };
 }
 function backModels() {
   $("#modelEditor").replaceChildren();

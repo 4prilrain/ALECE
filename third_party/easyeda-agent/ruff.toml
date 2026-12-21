@@ -1,0 +1,2 @@
+# Upstream code is verified byte-for-byte rather than formatted as ALECE code.
+exclude = ["skills"]

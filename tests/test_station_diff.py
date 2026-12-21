@@ -80,37 +80,52 @@ class StationDiff(TestCase):
             patch.dict("os.environ", {"ALECE_DEEPSEEK_API_KEY": "dummy-test-only"}),
         ):
             desk = workbench.Desk(Path(temp))
-            (desk.examples / "v1").mkdir(parents=True)
+            (desk.projects / "station-20261214-120000-11111111").mkdir(parents=True)
             with self.assertRaisesRegex(workbench.Notice, "工程已变化"):
                 desk.preview(
                     "再加串口",
-                    base="sample1",
+                    base="station-20261214-120000-11111111",
                     provider="deepseek",
                     expected_version="b" * 64,
                 )
             self.assertEqual(desk.drafts, {})
-            self.assertFalse(desk.projects.exists())
+            self.assertEqual(
+                [p.name for p in desk.projects.iterdir()],
+                ["station-20261214-120000-11111111"],
+            )
 
     def test_no_version_fallback_on_missing_or_invalid_parent(self):
         with TemporaryDirectory() as temp:
             desk = workbench.Desk(Path(temp))
-            path = desk.examples / "v1"
+            path = desk.projects / "station-20261214-120000-11111111"
             path.mkdir(parents=True)
             target = source()
             receipt = path / "complete.json"
             receipt.write_text(json.dumps({"core": "c" * 64}), "utf8")
             with patch("alece.station.status", side_effect=AssertionError):
-                self.assertEqual(desk._origin("sample2", target), (None, None))
+                self.assertEqual(
+                    desk._origin("station-20261214-130000-22222222", target),
+                    (None, None),
+                )
             receipt.write_text(json.dumps({"core": target["manifest"]}), "utf8")
             with patch("alece.station.status", return_value={"state": "failed"}):
-                self.assertEqual(desk._origin("sample2", target), (None, None))
+                self.assertEqual(
+                    desk._origin("station-20261214-130000-22222222", target),
+                    (None, None),
+                )
             with patch(
                 "alece.station.status",
                 return_value={"state": "review", "version": "b" * 64, "message": "ok"},
             ):
-                self.assertEqual(desk._origin("sample2", target), (None, None))
+                self.assertEqual(
+                    desk._origin("station-20261214-130000-22222222", target),
+                    (None, None),
+                )
                 with self.assertRaises(workbench.Notice):
-                    desk.result("sample1", expected_version=target["manifest"])
+                    desk.result(
+                        "station-20261214-120000-11111111",
+                        expected_version=target["manifest"],
+                    )
 
     def test_changed_evidence_after_audit_is_not_used(self):
         with TemporaryDirectory() as temp:

@@ -92,36 +92,17 @@ const buffers = new Map(); // Only unsent text, scoped to the open window and ve
 const $all = (s) => Array.from(document.querySelectorAll(s));
 const iconBtn = (a, title, symbol, v = "") =>
   `<button class="icon" title="${title}" aria-label="${title}" data-act="${a}" data-value="${esc(v)}">${ic(symbol)}</button>`;
-const versions = {
-  sample1: ["桌面温湿度计", "V1 · 小屏温湿度"],
-  sample2: ["光照扩展版", "V2 · 光照与串口"],
-  "circuit-demo": ["双通道调理", "模型设计 · 独立输入"],
-  "chain-demo": ["无源信号链", "分压 → 低通"],
-  "keys-demo": ["按键输入板", "复制 · 粘贴 · 撤销"],
-  "bus-demo": ["I²C 扩展板", "显示屏 · 光照"],
-};
-const sampleLabels = (id) => tr(versions[id], {
-  sample1: ["Desk thermometer", "V1 · Temperature & humidity"],
-  sample2: ["Ambient light", "V2 · Light & serial port"],
-  "circuit-demo": ["Dual channel", "Independent inputs"],
-  "chain-demo": ["Passive signal chain", "Divider → low-pass"],
-  "keys-demo": ["Keypad", "Copy · Paste · Undo"],
-  "bus-demo": ["I²C expansion", "Display · Light"],
-}[id]);
-const versionName = (id) => sampleLabels(id)?.[0] || identify(id);
+const versionName = identify;
 const current = () => viewed?.state === "review";
-const sample = () => env.samples.includes(base);
 function renderFrame() {
   const ready = current(),
     p = viewed?.proposal,
     eda = env.eda;
   $("#crumb").innerHTML =
-    `${ic("folder")}<b>${!base && !draft ? tr("设计草案", "Design draft") : esc(projectNames[viewed?.kind || (draft?.fabrication ? "fab" : draft?.placement?.routed ? "route" : draft?.placement ? "layout" : draft?.pad_review ? "pads" : draft?.active_sheet ? "sheet" : draft?.kind) || (base ? "station" : "idea")] || "本地工程")}</b><span class="slash">/</span><span>${base || draft?.id ? esc(versionName(base || draft.id)) : tr("新建工程", "New project")}</span>${sample() ? `<small>${tr("示例", "Example")}</small>` : ""}`;
+    `${ic("folder")}<b>${!base && !draft ? tr("设计草案", "Design draft") : esc(projectNames[viewed?.kind || (draft?.fabrication ? "fab" : draft?.placement?.routed ? "route" : draft?.placement ? "layout" : draft?.pad_review ? "pads" : draft?.active_sheet ? "sheet" : draft?.kind) || (base ? "station" : "idea")] || "本地工程")}</b><span class="slash">/</span><span>${base || draft?.id ? esc(versionName(base || draft.id)) : tr("新建工程", "New project")}</span>`;
   $("#directory").hidden = !base;
   $("#directory").disabled = building;
-  $("#projects").innerHTML = `${env.samples.length ? `<h2>${tr("示例工程", "Examples")}</h2>` : ""}
- ${env.samples.map((id) => btn("open", `${id.startsWith("sample") ? device(id === "sample2") : ic(id === "bus-demo" ? "cable" : id === "chain-demo" ? "trace" : "board")}<span>${versionName(id)}<small>${sampleLabels(id)[1]}</small></span>`, "example" + (id === (base || draft?.id) ? " chosen" : ""), id)).join("")}
- <h2>${tr("本地版本", "Local versions")}<span>${env.items.length}</span></h2>
+  $("#projects").innerHTML = ` <h2>${tr("本地版本", "Local versions")}<span>${env.items.length}</span></h2>
  ${env.items.map((it) => btn("open", `${ic(it.revision ? "branch" : "board")}<span>${esc(it.label)}<small>${esc(projectNames[it.kind] || "本地工程")} · ${identify(it.id).slice(5)}</small></span>`, "history" + (it.id === (base || draft?.id) ? " chosen" : ""), it.id)).join("") || `<p class="empty-list">${tr("新版本将保存在本机。", "New versions are saved locally.")}</p>`}`;
   $("#spec").innerHTML = ready
     ? `<h2>${ic("stack")} ${tr("电路板参数", "Board details")}</h2><dl>${[
@@ -332,7 +313,7 @@ function intro() {
     proposal: p,
     board: { checks: c },
   } = viewed;
-  return `<div class="record"><span>${sample() ? "示例需求" : "生成时的需求"}</span></div>${question(viewed.description)}
+  return `<div class="record"><span>生成时的需求</span></div>${question(viewed.description)}
  ${agentLabel()}<p>${viewed.revision ? "改版后，" : "这版用"}小屏幕显示温湿度${p.features.light ? "和光照" : ""}。${p.features.serial ? "已预留调试串口，连接电脑需要另配转换器。" : ""}USB-C 只供电。</p>
  ${viewed.impact ? impactSummary(viewed.impact, true) : viewed.revision ? delta(viewed.changes) + "<small>没有找到可核对的原版，仅显示当时确认的功能。</small>" : ""}
  <div class="audit"><button data-act="tab" data-value="checks">${ic("check")}<span>核对原理图与 PCB<small>DRC ${c.drc} 项 · 飞线 ${c.ratlines} 条</small></span>${ic("arrow")}</button>
@@ -894,8 +875,7 @@ async function refresh(first = false) {
       return;
     }
     const id = sessionStorage.getItem("version");
-    const valid =
-      id && [...env.samples, ...env.items.map((x) => x.id)].includes(id);
+    const valid = id && env.items.some((item) => item.id === id);
     await openVersion(valid ? id : null);
   } finally {
     lock(false);

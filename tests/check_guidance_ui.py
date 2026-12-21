@@ -78,10 +78,6 @@ def run():
             clear=True,
         ),
     ):
-        # Use the real sample inventory for visual checks without opening any files.
-        samples = Path(__file__).resolve().parents[1] / "runs"
-        app.desk.boards = samples / "examples"
-        app.desk.examples = samples / "station-13a"
         env = {
             k: v for k, v in os.environ.items() if not k.upper().endswith("_API_KEY")
         }

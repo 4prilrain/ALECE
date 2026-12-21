@@ -44,9 +44,13 @@ def run():
         patch("alece.station.create", side_effect=AssertionError),
         patch.dict(os.environ, {"ALECE_DEEPSEEK_API_KEY": "dummy-test-only"}),
     ):
-        root = Path(__file__).resolve().parents[1] / "runs"
-        app.desk.boards = root / "examples"
-        app.desk.examples = root / "station-13a"
+        if os.getenv("MODE_FREECAD"):
+            import shutil
+
+            shutil.copytree(
+                Path(os.environ["ALECE_TEST_STATIONS"]) / "v1",
+                app.desk.projects / "station-20261214-120000-11111111",
+            )
         env = {
             k: v for k, v in os.environ.items() if not k.upper().endswith("_API_KEY")
         }
@@ -67,7 +71,8 @@ def run():
             len(sent) == 7 and "教学模式" in str(sent[1]) and "超能模式" in str(sent[2])
         )
         assert not app.desk.settings.public()["profiles"]
-        assert not list(Path(tmp).rglob("*.eprj3"))
+        if not os.getenv("MODE_FREECAD"):
+            assert not list(Path(tmp).rglob("*.eprj3"))
         create.assert_called_once()
 
 

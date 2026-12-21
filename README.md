@@ -24,9 +24,11 @@
 
 ## 快速开始
 
-**[下载 Windows x64 版](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-dev17.5-windows-x64.zip)** · [17.5 更新说明与校验值](https://github.com/4prilrain/ALECE/releases/tag/dev17.5) · [下载 ESP32 示例工程](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-ESP32.zip)
+**当前源码（尚未打包发版）**：安装 Python 3.11+，在项目根目录运行 `python ALECE.pyw`。工作台不再内置工程；新增[ESP32 天线布局复核](docs/layout-review.md)与可选第三方资料。下方 dev17.5 是保留六个示例的历史版本，旧 ESP32 布局请勿直接打样。
 
-完整解压到一个可写的新文件夹，双击 `ALECE.exe`。无需安装 Python。第一次打开可以直接在左侧查看六个示例工程，或用[首板核对](#离线体验)检查已有文件，不需要密钥。
+**[下载 Windows x64 版](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-dev17.5-windows-x64.zip)** · [17.5 更新说明与校验值](https://github.com/4prilrain/ALECE/releases/tag/dev17.5)
+
+完整解压到一个可写的新文件夹，双击 `ALECE.exe`。无需安装 Python。可用[首板核对](#离线体验)检查已有文件，不需要密钥。
 
 要让 ALECE 画一块新板子，请准备一个模型接口，并安装、登录嘉立创 EDA 专业版。例如，试着说 **「给我一块 ESP32 最小系统板。」**
 
@@ -116,7 +118,7 @@ python -X utf8 -m unittest discover -s tests -t .
 
 - [命令行指南](docs/cli.md) · 从提案生成工程，离线复核快照，在副本中定位和修订错接。
 - [发行说明](docs/preview.md) · 模型设置、EDA 环境、已验证的能力和已知问题。
-- [构建与测试](docs/build.md) · 从源码启动、安装可选回放示例、运行回归和构建 Windows 包。
+- [构建与测试](docs/build.md) · 从源码启动、配置测试夹具、运行回归和构建 Windows 包。
 
 ## 目录结构
 
@@ -142,6 +144,8 @@ ALECE 参与嘉立创 EDA AI 驱动硬件开发工具生态热身赛，参赛赛
 [赛事官网](https://oshwhub.com/activities/ai-hardware-tool-ecosystem)
 
 ## 许可证
+
+**第三方资料**：引入 [easyeda-agent Skills v1.27.0](third_party/easyeda-agent/README.md)（© 2026 zhoushoujianwork and contributors，[MIT](third_party/easyeda-agent/LICENSE)）。在「工作台设置 → 常规设置」可查看官方资料、切换「启用第三方资料」（默认开启）。厂商手册、指南和嘉立创资料始终优先。`python -X utf8 -m alece knowledge USB-C` 遵守该设置，`python -X utf8 -m alece knowledge C701341 --primary-only` 仅查询本地官方资料要点。查库和打开原文另需相应环境；索引不代表库存或实测结果。
 
 ALECE 源代码采用 [GNU Affero 通用公共许可证](LICENSE)，仅限第 3 版（`AGPL-3.0-only`）。
 

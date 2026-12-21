@@ -11,7 +11,7 @@ for(let i=0;i<85;i++){
 }
 if(route?.state==='completed'){
     await pause(800);
-    check(await PD.save(),'Router save');
+    check((await PD.save()) === true,'Router save');
     await pause(1000);
 }
 return {identity,state:route?.state??'unknown',partial:route?.partial??true};

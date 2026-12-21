@@ -49,6 +49,23 @@ class Workbench(TestCase):
         )
         self.assertEqual(list(self.root.iterdir()), [])
 
+    def test_legacy_examples_are_not_local_projects(self):
+        for folder in ("station-13a/v1", "station-13a/v2", "examples/keys-demo"):
+            (self.root / folder).mkdir(parents=True)
+        home = self.desk.home()
+        self.assertEqual(home["items"], [])
+        self.assertNotIn("samples", home)
+        for name in (
+            "sample1",
+            "sample2",
+            "keys-demo",
+            "bus-demo",
+            "chain-demo",
+            "circuit-demo",
+        ):
+            with self.assertRaises(ui.Notice):
+                self.desk.resolve(name)
+
     def test_directory_selection_is_fixed_and_incomplete_is_not_success(self):
         for name in ("..", str(self.root), "sample3", "v2", None):
             with self.assertRaises(ui.Notice):
@@ -184,10 +201,10 @@ class Workbench(TestCase):
         self.assertNotIn("private", json.dumps(view))
 
     def test_result_never_projects_unverified_board(self):
-        root = self.desk.examples / "v1"
+        root = self.desk.projects / "station-20261214-120000-11111111"
         root.mkdir(parents=True)
         with patch("alece.workbench.board_view", side_effect=AssertionError):
-            result = self.desk.result("sample1")
+            result = self.desk.result("station-20261214-120000-11111111")
             self.assertEqual(result["state"], "interrupted")
             self.assertNotIn("board", result)
 

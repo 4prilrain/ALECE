@@ -12,13 +12,18 @@ try:
         .parent
     )
     if sys.argv[1:] == ["--check"]:
-        from alece.workbench import ASSETS, EXAMPLES, FILES, SAMPLES, Desk
+        from alece.workbench import ASSETS, FILES
 
-        desk = Desk(home / "runs")
         if not all((ASSETS / name).is_file() for name, _ in FILES.values()):
             sys.exit(2)
-        from alece import mechanical
+        from alece import knowledge, mechanical
         from alece.eda import client
+
+        with knowledge.sources(False):
+            if not knowledge.search("C701341")["primary"]:
+                sys.exit(10)
+        if not knowledge.search("C165948")["parts"]:
+            sys.exit(10)
 
         if not all(
             f.is_file()
@@ -52,23 +57,6 @@ try:
             )
         ):
             sys.exit(7)
-        # The source checkout can run without the optional replay download. The
-        # published Windows archive and any installed set must be complete.
-        samples = desk.home()["samples"]
-        if getattr(sys, "frozen", False) or samples:
-            if set(samples) != {*SAMPLES, *EXAMPLES}:
-                sys.exit(3)
-            first, second = desk.result("sample1"), desk.result("sample2")
-            if first["state"] != "review" or second["state"] != "review":
-                sys.exit(3)
-            if not second.get("impact") or second.get("origin") != {
-                "id": "sample1",
-                "version": first["version"],
-            }:
-                sys.exit(5)
-            for name in EXAMPLES:
-                if desk.result(name)["state"] != "review":
-                    sys.exit(6)
         # Exercise the local HTTP server and its actual UI, without opening
         # a window, modifying user preferences, or contacting a provider.
         import json
@@ -99,13 +87,14 @@ try:
                     },
                 )
                 resp = conn.getresponse()
+                data = json.loads(resp.read())
                 if (
                     resp.status != 200
-                    or json.loads(resp.read()).get("samples") != samples
+                    or not isinstance(data.get("items"), list)
+                    or "samples" in data
                 ):
                     sys.exit(10)
-                # The optional local replay copies are never shipped with user data.
-                for item in app.desk.home()["items"]:
+                for item in data["items"]:
                     if item.get("kind") != "study":
                         continue
                     conn.request(

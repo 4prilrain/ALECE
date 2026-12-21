@@ -1,0 +1,5178 @@
+{
+  "schema": "alece.references/1",
+  "source": "zhoushoujianwork/easyeda-agent",
+  "version": "1.27.0",
+  "revision": "add9e801a3351d8d56f85c3bb6a3749bca8f22c3",
+  "license": "MIT License\n\nCopyright (c) 2026 zhoushoujianwork and contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n\nThis skill bundle is part of the easyeda-agent project:\nhttps://github.com/zhoushoujianwork/easyeda-agent\n\nIt contains no third-party code. The project as a whole is MIT-licensed with\none exception — `extension/src/beautify/` in the source repository remains\nApache-2.0 (see that repository's `NOTICE`) — but none of those files are\nincluded here.\n",
+  "parts": [
+    {
+      "id": "ind.2u2_swpa4030_nt",
+      "mpn": "SWPA4030S2R2NT",
+      "code": "C279948",
+      "value": "2.2uH",
+      "package": "IND-SMD_L4.0-W4.0",
+      "pins": null
+    },
+    {
+      "id": "ic.ts3usb221a_uqfn10",
+      "mpn": "TS3USB221ARSER",
+      "code": "C128396",
+      "value": "TS3USB221ARSER",
+      "package": "UQFN-10_L2.0-W1.5-P0.50-BL",
+      "pins": null
+    },
+    {
+      "id": "ic.tps3808g01_sot23_6",
+      "mpn": "TPS3808G01DBVR",
+      "code": "C19653",
+      "value": "TPS3808G01DBVR",
+      "package": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
+      "pins": null
+    },
+    {
+      "id": "ic.tps22918_sot23_6",
+      "mpn": "TPS22918DBVR",
+      "code": "C131941",
+      "value": "TPS22918DBVR",
+      "package": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
+      "pins": null
+    },
+    {
+      "id": "conn.header_1x4_254_xfcn",
+      "mpn": "PZ254V-11-04P-RD",
+      "code": "C41425294",
+      "value": "PZ254V-11-04P-RD",
+      "package": "CONN-TH_4P-P2.54_PZ254V-11-04P-YL",
+      "pins": null
+    },
+    {
+      "id": "ind.2u2_swpa4030",
+      "mpn": "SWPA4030S2R2MT",
+      "code": "C36409",
+      "value": "2.2uH",
+      "package": "IND-SMD_L4.0-W4.0_LQH44PN2R2MP0L",
+      "pins": null
+    },
+    {
+      "id": "res.22k1_0402",
+      "mpn": "0402WGF2212TCE",
+      "code": "C43473",
+      "value": "22.1kΩ",
+      "package": "R0402",
+      "pins": null
+    },
+    {
+      "id": "res.88k7_0402",
+      "mpn": "0402WGF8872TCE",
+      "code": "C25922",
+      "value": "88.7kΩ",
+      "package": "R0402",
+      "pins": null
+    },
+    {
+      "id": "res.49r9_0402",
+      "mpn": "0402WGF499JTCE",
+      "code": "C25120",
+      "value": "49.9Ω",
+      "package": "R0402",
+      "pins": null
+    },
+    {
+      "id": "res.470r_0805",
+      "mpn": "0805W8F4700T5E",
+      "code": "C17710",
+      "value": "470Ω",
+      "package": "R0805",
+      "pins": null
+    },
+    {
+      "id": "cap.22uf_1206",
+      "mpn": "CL31A226KAHNNNE",
+      "code": "C12891",
+      "value": "22uF",
+      "package": "C1206",
+      "pins": null
+    },
+    {
+      "id": "cap.22pf_0402",
+      "mpn": "0402CG220J500NT",
+      "code": "C1555",
+      "value": "22pF",
+      "package": "C0402",
+      "pins": null
+    },
+    {
+      "id": "cap.2n2_0402",
+      "mpn": "CL05B222KB5NNNC",
+      "code": "C84703",
+      "value": "2.2nF",
+      "package": "C0402",
+      "pins": null
+    },
+    {
+      "id": "mcu.esp32_wroom32e_n4",
+      "mpn": "ESP32-WROOM-32E-N4",
+      "code": "C701341",
+      "value": "ESP32-WROOM-32E-N4",
+      "package": "WIFI-SMD_ESP32-WROOM-32E",
+      "pins": null
+    },
+    {
+      "id": "conn.usb_c_typec31m12",
+      "mpn": "TYPE-C-31-M-12",
+      "code": "C165948",
+      "value": "TYPE-C-31-M-12",
+      "package": "USB-C_SMD-TYPE-C-31-M-12_1",
+      "pins": null
+    },
+    {
+      "id": "esd.usblc6_2sc6_st",
+      "mpn": "USBLC6-2SC6",
+      "code": "C7519",
+      "value": "USBLC6-2SC6",
+      "package": "SOT-23-6",
+      "pins": null
+    },
+    {
+      "id": "mcu.esp32s3_wroom1",
+      "mpn": "ESP32-S3-WROOM-1",
+      "code": "C9900163599",
+      "value": "ESP32-S3-WROOM-1",
+      "package": "WIRELM-SMD_ESP32-S3-WROOM-1",
+      "pins": [
+        {
+          "n": "2",
+          "name": "3V3"
+        },
+        {
+          "n": "3",
+          "name": "EN"
+        },
+        {
+          "n": "36",
+          "name": "RXD0"
+        },
+        {
+          "n": "37",
+          "name": "TXD0"
+        },
+        {
+          "n": "41",
+          "name": "EPAD"
+        },
+        {
+          "n": "40",
+          "name": "GND"
+        },
+        {
+          "n": "1",
+          "name": "GND"
+        },
+        {
+          "n": "25",
+          "name": "IO48"
+        },
+        {
+          "n": "24",
+          "name": "IO47"
+        },
+        {
+          "n": "16",
+          "name": "IO46"
+        },
+        {
+          "n": "26",
+          "name": "IO45"
+        },
+        {
+          "n": "35",
+          "name": "IO42"
+        },
+        {
+          "n": "34",
+          "name": "IO41"
+        },
+        {
+          "n": "33",
+          "name": "IO40"
+        },
+        {
+          "n": "32",
+          "name": "IO39"
+        },
+        {
+          "n": "31",
+          "name": "IO38"
+        },
+        {
+          "n": "30",
+          "name": "IO37"
+        },
+        {
+          "n": "29",
+          "name": "IO36"
+        },
+        {
+          "n": "28",
+          "name": "IO35"
+        },
+        {
+          "n": "23",
+          "name": "IO21"
+        },
+        {
+          "n": "14",
+          "name": "IO20"
+        },
+        {
+          "n": "13",
+          "name": "IO19"
+        },
+        {
+          "n": "11",
+          "name": "IO18"
+        },
+        {
+          "n": "10",
+          "name": "IO17"
+        },
+        {
+          "n": "9",
+          "name": "IO16"
+        },
+        {
+          "n": "8",
+          "name": "IO15"
+        },
+        {
+          "n": "22",
+          "name": "IO14"
+        },
+        {
+          "n": "21",
+          "name": "IO13"
+        },
+        {
+          "n": "20",
+          "name": "IO12"
+        },
+        {
+          "n": "19",
+          "name": "IO11"
+        },
+        {
+          "n": "18",
+          "name": "IO10"
+        },
+        {
+          "n": "17",
+          "name": "IO9"
+        },
+        {
+          "n": "12",
+          "name": "IO8"
+        },
+        {
+          "n": "7",
+          "name": "IO7"
+        },
+        {
+          "n": "6",
+          "name": "IO6"
+        },
+        {
+          "n": "5",
+          "name": "IO5"
+        },
+        {
+          "n": "4",
+          "name": "IO4"
+        },
+        {
+          "n": "15",
+          "name": "IO3"
+        },
+        {
+          "n": "38",
+          "name": "IO2"
+        },
+        {
+          "n": "39",
+          "name": "IO1"
+        },
+        {
+          "n": "27",
+          "name": "IO0"
+        }
+      ]
+    },
+    {
+      "id": "ic.ch340c",
+      "mpn": "CH340C",
+      "code": "C84681",
+      "value": "CH340C",
+      "package": "SOP-16_L10.0-W3.9-P1.27-LS6.0-BL",
+      "pins": [
+        {
+          "n": "1",
+          "name": "GND"
+        },
+        {
+          "n": "2",
+          "name": "TXD"
+        },
+        {
+          "n": "3",
+          "name": "RXD"
+        },
+        {
+          "n": "4",
+          "name": "V3"
+        },
+        {
+          "n": "5",
+          "name": "D+"
+        },
+        {
+          "n": "6",
+          "name": "D-"
+        },
+        {
+          "n": "7",
+          "name": "NC."
+        },
+        {
+          "n": "8",
+          "name": "OUT#"
+        },
+        {
+          "n": "9",
+          "name": "CTS#"
+        },
+        {
+          "n": "10",
+          "name": "DSR#"
+        },
+        {
+          "n": "11",
+          "name": "RI#"
+        },
+        {
+          "n": "12",
+          "name": "DCD#"
+        },
+        {
+          "n": "13",
+          "name": "DTR#"
+        },
+        {
+          "n": "14",
+          "name": "RTS#"
+        },
+        {
+          "n": "15",
+          "name": "R232"
+        },
+        {
+          "n": "16",
+          "name": "VCC"
+        }
+      ]
+    },
+    {
+      "id": "ic.ina226_msop10",
+      "mpn": "INA226AIDGSR",
+      "code": "C49851",
+      "value": "INA226AIDGSR",
+      "package": "MSOP-10_L3.0-W3.0-P0.50-LS5.0-BL",
+      "pins": [
+        {
+          "n": "1",
+          "name": "A1"
+        },
+        {
+          "n": "2",
+          "name": "A0"
+        },
+        {
+          "n": "3",
+          "name": "Alert"
+        },
+        {
+          "n": "4",
+          "name": "SDA"
+        },
+        {
+          "n": "5",
+          "name": "SCL"
+        },
+        {
+          "n": "6",
+          "name": "VS+"
+        },
+        {
+          "n": "7",
+          "name": "GND"
+        },
+        {
+          "n": "8",
+          "name": "VBUS"
+        },
+        {
+          "n": "9",
+          "name": "VIN-"
+        },
+        {
+          "n": "10",
+          "name": "VIN+"
+        }
+      ]
+    },
+    {
+      "id": "res.shunt_10mr_2512",
+      "mpn": "HoLR2512-1W-10mR-1%-15ppm",
+      "code": "C2885415",
+      "value": "10mΩ",
+      "package": "RES-SMD_L6.3-W3.3_HOLR2512",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "conn.screw_terminal_2p",
+      "mpn": "KF301-5.0-2P",
+      "code": "C474881",
+      "value": "KF301-5.0-2P",
+      "package": "CONN-TH_P5.00_KF301-5.0-2P",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "ldo.ams1117_3v3",
+      "mpn": "AMS1117-3.3",
+      "code": "C6186",
+      "value": "AMS1117-3.3",
+      "package": "SOT-223-3",
+      "pins": [
+        {
+          "n": "1",
+          "name": "GND"
+        },
+        {
+          "n": "2",
+          "name": "VOUT"
+        },
+        {
+          "n": "3",
+          "name": "VIN"
+        },
+        {
+          "n": "4",
+          "name": "VOUT"
+        }
+      ]
+    },
+    {
+      "id": "conn.usb_c_16p",
+      "mpn": "USB3.1TYPE-C16P",
+      "code": "C9900012665",
+      "value": "TYPE-C-16P",
+      "package": "USB-C-SMD_TYPE-C-16PIN",
+      "pins": [
+        {
+          "n": "11",
+          "name": "EP"
+        },
+        {
+          "n": "10",
+          "name": "EP"
+        },
+        {
+          "n": "9",
+          "name": "EP"
+        },
+        {
+          "n": "8",
+          "name": "EP"
+        },
+        {
+          "n": "B5",
+          "name": "CC2"
+        },
+        {
+          "n": "B6",
+          "name": "DP2"
+        },
+        {
+          "n": "B7",
+          "name": "DN2"
+        },
+        {
+          "n": "B8",
+          "name": "SBU2"
+        },
+        {
+          "n": "A1B12",
+          "name": "GND"
+        },
+        {
+          "n": "A4B9",
+          "name": "VBUS"
+        },
+        {
+          "n": "A5",
+          "name": "CC1"
+        },
+        {
+          "n": "A6",
+          "name": "DP1"
+        },
+        {
+          "n": "A7",
+          "name": "DN1"
+        },
+        {
+          "n": "A8",
+          "name": "SBU1"
+        },
+        {
+          "n": "B4A9",
+          "name": "VBUS"
+        },
+        {
+          "n": "B1A12",
+          "name": "GND"
+        }
+      ]
+    },
+    {
+      "id": "sw.tact_smd",
+      "mpn": "TS-1088-AR02016",
+      "code": "C720477",
+      "value": "TS-1088",
+      "package": "SW-SMD_L3.9-W3.0-P4.45",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.10k_0402",
+      "mpn": "0402WGF1002TCE",
+      "code": "C25744",
+      "value": "10kΩ",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.4k7_0402",
+      "mpn": "0402WGJ0472TCE",
+      "code": "C25940",
+      "value": "4.7kΩ",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "bjt.mmbt3904_sot23",
+      "mpn": "MMBT3904",
+      "code": "C20526",
+      "value": "MMBT3904",
+      "package": "SOT-23",
+      "pins": [
+        {
+          "n": "3",
+          "name": "C"
+        },
+        {
+          "n": "1",
+          "name": "B"
+        },
+        {
+          "n": "2",
+          "name": "E"
+        }
+      ]
+    },
+    {
+      "id": "res.5k1_0402",
+      "mpn": "0402WGF5101TCE",
+      "code": "C25905",
+      "value": "5.1kΩ",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.330_0402",
+      "mpn": "0402WGF3300TCE",
+      "code": "C25104",
+      "value": "330Ω",
+      "package": "R0402",
+      "pins": null
+    },
+    {
+      "id": "cap.100nf_0402",
+      "mpn": "CL05B104KO5NNNC",
+      "code": "C1525",
+      "value": "100nF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.10uf_0805",
+      "mpn": "GRM21BR61H106KE43L",
+      "code": "C440198",
+      "value": "10µF",
+      "package": "C0805",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.22uf_0805",
+      "mpn": "CL21A226MAQNNNE",
+      "code": "C45783",
+      "value": "22µF",
+      "package": "C0805",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "led.yellow_0805",
+      "mpn": "KT-0805Y",
+      "code": "C2296",
+      "value": "YELLOW",
+      "package": "LED0805-R-RD",
+      "pins": [
+        {
+          "n": "2",
+          "name": "-"
+        },
+        {
+          "n": "1",
+          "name": "+"
+        }
+      ]
+    },
+    {
+      "id": "led.red_0805",
+      "mpn": "KT-0805Y",
+      "code": "C2296",
+      "value": "YELLOW",
+      "package": "LED0805-R-RD",
+      "pins": [
+        {
+          "n": "2",
+          "name": "-"
+        },
+        {
+          "n": "1",
+          "name": "+"
+        }
+      ]
+    },
+    {
+      "id": "ind.15uh_12x12mm",
+      "mpn": "YPRH1207C-150M",
+      "code": "C22387937",
+      "value": "15µH",
+      "package": "12x12mm",
+      "pins": [
+        {
+          "n": "3",
+          "name": "3"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "4",
+          "name": "4"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "diode.b340ass34_sma",
+      "mpn": "B340A",
+      "code": "C47283673",
+      "value": "B340A/SS34",
+      "package": "SMA",
+      "pins": null
+    },
+    {
+      "id": "diode.smbj33a_smb",
+      "mpn": "SMBJ33A",
+      "code": "C726834",
+      "value": "SMBJ33A",
+      "package": "SMB",
+      "pins": [
+        {
+          "n": "2",
+          "name": "C"
+        },
+        {
+          "n": "1",
+          "name": "A"
+        }
+      ]
+    },
+    {
+      "id": "fuse.2a_1206",
+      "mpn": "CFS12V6T2R0",
+      "code": "C163132",
+      "value": "2A",
+      "package": "1206",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "bjt.pmos40v_sot23",
+      "mpn": "AP40P05",
+      "code": "C2886385",
+      "value": "P-MOS≥40V",
+      "package": "SOT-23",
+      "pins": [
+        {
+          "n": "2",
+          "name": "S"
+        },
+        {
+          "n": "1",
+          "name": "G"
+        },
+        {
+          "n": "3",
+          "name": "D"
+        }
+      ]
+    },
+    {
+      "id": "cap.10uf50v_1210",
+      "mpn": "CS3225X7R106K500NRL",
+      "code": "C2918502",
+      "value": "10µF/50V",
+      "package": "1210",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.100nf_0603",
+      "mpn": "CC0603KRX7R9BB104",
+      "code": "C14663",
+      "value": "100nF",
+      "package": "0603",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "res.453k_0402",
+      "mpn": "0402WGF4533TCE",
+      "code": "C27009",
+      "value": "453k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.887k_0402",
+      "mpn": "WR04X8872FTL",
+      "code": "C170366",
+      "value": "88.7k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.162k_0402",
+      "mpn": "0402WGF1623TCE",
+      "code": "C54068",
+      "value": "162k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.47k_0402",
+      "mpn": "0402WGF4701TCE",
+      "code": "C25900",
+      "value": "4.7k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.47nf_0402",
+      "mpn": "0402B472K500NT",
+      "code": "C1538",
+      "value": "4.7nF",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.47pf_0402",
+      "mpn": "0402CG470J500NT",
+      "code": "C1567",
+      "value": "47pF",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "res.523k_0402",
+      "mpn": "WR04X5232FTL",
+      "code": "C170333",
+      "value": "52.3k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.178k_0402",
+      "mpn": "0402WGF1781TCE",
+      "code": "C113478",
+      "value": "1.78k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "res.16k_0402",
+      "mpn": "0402WGJ0162TCE",
+      "code": "C25931",
+      "value": "1.6k",
+      "package": "0402",
+      "pins": null
+    },
+    {
+      "id": "cap.1uf_0402",
+      "mpn": "CL05A105KA5NQNC",
+      "code": "C52923",
+      "value": "1µF",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "ind.1uh_1210",
+      "mpn": "NLCV32T-1R0M-EF",
+      "code": "C250225",
+      "value": "1µH",
+      "package": "1210",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.665k_0402",
+      "mpn": "0402WGF6653TCE",
+      "code": "C56583",
+      "value": "665k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.100k_0402",
+      "mpn": "0402WGF1003TCE",
+      "code": "C25741",
+      "value": "100k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.100r_0402",
+      "mpn": "0402WGF1000TCE",
+      "code": "C25076",
+      "value": "100Ω",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "ind.22uh_1210",
+      "mpn": "NLCV32T-2R2M-PF",
+      "code": "C250183",
+      "value": "2.2µH",
+      "package": "1210",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.453k_0402__2",
+      "mpn": "0402WGF4532TCE",
+      "code": "C26980",
+      "value": "45.3k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "conn.activegnssantennaufl_ipex",
+      "mpn": "U.FL-R-SMT-1",
+      "code": "C9900006828",
+      "value": "Active GNSS antenna (u.FL)",
+      "package": "IPEX",
+      "pins": null
+    },
+    {
+      "id": "bjt.s8050_sot23",
+      "mpn": "S8050 J3Y",
+      "code": "C2146",
+      "value": "S8050",
+      "package": "SOT-23",
+      "pins": [
+        {
+          "n": "3",
+          "name": "C"
+        },
+        {
+          "n": "1",
+          "name": "B"
+        },
+        {
+          "n": "2",
+          "name": "E"
+        }
+      ]
+    },
+    {
+      "id": "cap.18pf_0402",
+      "mpn": "0402CG180J500NT",
+      "code": "C1549",
+      "value": "18pF",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "ic.pc817_sop4",
+      "mpn": "PC817",
+      "code": null,
+      "value": "PC817",
+      "package": "SOP-4",
+      "pins": null
+    },
+    {
+      "id": "res.1k_0402",
+      "mpn": "0402WGF1001TCE",
+      "code": "C11702",
+      "value": "1k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "diode.33v_sod323",
+      "mpn": "BZT52C3V3S",
+      "code": "C353527",
+      "value": "3.3V",
+      "package": "SOD-323",
+      "pins": null
+    },
+    {
+      "id": "cap.100uf_tantc",
+      "mpn": "TAJC107K006RNJ",
+      "code": "C63711",
+      "value": "100µF",
+      "package": "TANT-C",
+      "pins": null
+    },
+    {
+      "id": "cap.33pf_0402",
+      "mpn": "0402CG330J500NT",
+      "code": "C1562",
+      "value": "33pF",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.10pf_0402",
+      "mpn": "CL05C100JB5NNNC",
+      "code": "C32949",
+      "value": "10pF",
+      "package": "0402",
+      "pins": null
+    },
+    {
+      "id": "conn.simcardsocket_sim6p",
+      "mpn": "MICRO SIM 6P H1.35",
+      "code": "C7529380",
+      "value": "SIM card socket",
+      "package": "SIM-6P",
+      "pins": [
+        {
+          "n": "11",
+          "name": "GND"
+        },
+        {
+          "n": "10",
+          "name": "GND"
+        },
+        {
+          "n": "9",
+          "name": "GND"
+        },
+        {
+          "n": "7",
+          "name": "I/O"
+        },
+        {
+          "n": "6",
+          "name": "VPP"
+        },
+        {
+          "n": "5",
+          "name": "GND"
+        },
+        {
+          "n": "3",
+          "name": "CLK"
+        },
+        {
+          "n": "2",
+          "name": "RST"
+        },
+        {
+          "n": "1",
+          "name": "VCC"
+        },
+        {
+          "n": "8",
+          "name": "GND"
+        }
+      ]
+    },
+    {
+      "id": "conn.4gantenna_ipex",
+      "mpn": "IPEX-1",
+      "code": "C2987682",
+      "value": "4G antenna",
+      "package": "IPEX",
+      "pins": null
+    },
+    {
+      "id": "mcu.esp32s3_chip",
+      "mpn": "ESP32-S3",
+      "code": "C2913192",
+      "value": "ESP32-S3",
+      "package": "QFN-56_L7.0-W7.0-P0.40-TL-EP4.0",
+      "pins": [
+        {
+          "n": "1",
+          "name": "LNA_IN"
+        },
+        {
+          "n": "2",
+          "name": "VDD3P3"
+        },
+        {
+          "n": "3",
+          "name": "VDD3P3"
+        },
+        {
+          "n": "4",
+          "name": "CHIP_PU"
+        },
+        {
+          "n": "5",
+          "name": "GPIO0"
+        },
+        {
+          "n": "6",
+          "name": "GPIO1"
+        },
+        {
+          "n": "7",
+          "name": "GPIO2"
+        },
+        {
+          "n": "8",
+          "name": "GPIO3"
+        },
+        {
+          "n": "9",
+          "name": "GPIO4"
+        },
+        {
+          "n": "10",
+          "name": "GPIO5"
+        },
+        {
+          "n": "11",
+          "name": "GPIO6"
+        },
+        {
+          "n": "12",
+          "name": "GPIO7"
+        },
+        {
+          "n": "13",
+          "name": "GPIO8"
+        },
+        {
+          "n": "14",
+          "name": "GPIO9"
+        },
+        {
+          "n": "15",
+          "name": "GPIO10"
+        },
+        {
+          "n": "16",
+          "name": "GPIO11"
+        },
+        {
+          "n": "17",
+          "name": "GPIO12"
+        },
+        {
+          "n": "18",
+          "name": "GPIO13"
+        },
+        {
+          "n": "19",
+          "name": "GPIO14"
+        },
+        {
+          "n": "20",
+          "name": "VDD3P3_RTC"
+        },
+        {
+          "n": "21",
+          "name": "XTAL_32K_P"
+        },
+        {
+          "n": "22",
+          "name": "XTAL_32K_N"
+        },
+        {
+          "n": "23",
+          "name": "GPIO17"
+        },
+        {
+          "n": "24",
+          "name": "GPIO18"
+        },
+        {
+          "n": "25",
+          "name": "GPIO19"
+        },
+        {
+          "n": "26",
+          "name": "GPIO20"
+        },
+        {
+          "n": "27",
+          "name": "GPIO21"
+        },
+        {
+          "n": "28",
+          "name": "SPICS1"
+        },
+        {
+          "n": "29",
+          "name": "VDD_SPI"
+        },
+        {
+          "n": "30",
+          "name": "SPIHD"
+        },
+        {
+          "n": "31",
+          "name": "SPIWP"
+        },
+        {
+          "n": "32",
+          "name": "SPICS0"
+        },
+        {
+          "n": "33",
+          "name": "SPICLK"
+        },
+        {
+          "n": "34",
+          "name": "SPIQ"
+        },
+        {
+          "n": "35",
+          "name": "SPID"
+        },
+        {
+          "n": "36",
+          "name": "SPICLK_N"
+        },
+        {
+          "n": "37",
+          "name": "SPICLK_P"
+        },
+        {
+          "n": "38",
+          "name": "GPIO33"
+        },
+        {
+          "n": "39",
+          "name": "GPIO34"
+        },
+        {
+          "n": "40",
+          "name": "GPIO35"
+        },
+        {
+          "n": "41",
+          "name": "GPIO36"
+        },
+        {
+          "n": "42",
+          "name": "GPIO37"
+        },
+        {
+          "n": "43",
+          "name": "GPIO38"
+        },
+        {
+          "n": "44",
+          "name": "MTCK"
+        },
+        {
+          "n": "45",
+          "name": "MTDO"
+        },
+        {
+          "n": "46",
+          "name": "VDD3P3_CPU"
+        },
+        {
+          "n": "47",
+          "name": "MTDI"
+        },
+        {
+          "n": "48",
+          "name": "MTMS"
+        },
+        {
+          "n": "49",
+          "name": "U0TXD"
+        },
+        {
+          "n": "50",
+          "name": "U0RXD"
+        },
+        {
+          "n": "51",
+          "name": "GPIO45"
+        },
+        {
+          "n": "52",
+          "name": "GPIO46"
+        },
+        {
+          "n": "53",
+          "name": "XTAL_N"
+        },
+        {
+          "n": "54",
+          "name": "XTAL_P"
+        },
+        {
+          "n": "55",
+          "name": "VDDA"
+        },
+        {
+          "n": "56",
+          "name": "VDDA"
+        },
+        {
+          "n": "57",
+          "name": "EP"
+        }
+      ]
+    },
+    {
+      "id": "ic.w25q64_flash",
+      "mpn": "W25Q64JVSSIQ",
+      "code": "C179171",
+      "value": "W25Q64JVSSIQ",
+      "package": "SOIC-8_L5.3-W5.3-P1.27-LS8.0-BL",
+      "pins": [
+        {
+          "n": "1",
+          "name": "CS#"
+        },
+        {
+          "n": "2",
+          "name": "DO(IO1)"
+        },
+        {
+          "n": "3",
+          "name": "WP#(IO2)"
+        },
+        {
+          "n": "4",
+          "name": "GND"
+        },
+        {
+          "n": "5",
+          "name": "DI(IO0)"
+        },
+        {
+          "n": "6",
+          "name": "CLK"
+        },
+        {
+          "n": "7",
+          "name": "HOLD#orRESET#(IO3)"
+        },
+        {
+          "n": "8",
+          "name": "VCC"
+        }
+      ]
+    },
+    {
+      "id": "xtal.40mhz_3225_12pf",
+      "mpn": "40MHZ/3225/12PF/10PPM",
+      "code": "C47089401",
+      "value": "40MHz",
+      "package": "CRYSTAL-SMD_4P-L3.2-W2.5-BL",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "3",
+          "name": "3"
+        },
+        {
+          "n": "4",
+          "name": "GND"
+        },
+        {
+          "n": "2",
+          "name": "GND"
+        }
+      ]
+    },
+    {
+      "id": "xtal.26mhz_3225_10pf",
+      "mpn": "NX3225GA-26MHZ-TI",
+      "code": "C1985752",
+      "value": "26MHz",
+      "package": "CRYSTAL-SMD_4P-L3.2-W2.5-BL",
+      "pins": [
+        {
+          "n": "4",
+          "name": "GND"
+        },
+        {
+          "n": "2",
+          "name": "GND"
+        },
+        {
+          "n": "1",
+          "name": "OSC1"
+        },
+        {
+          "n": "3",
+          "name": "OSC2"
+        }
+      ]
+    },
+    {
+      "id": "ic.cc1101_qfn20",
+      "mpn": "CC1101RGPT",
+      "code": "C2654650",
+      "value": null,
+      "package": "QFN-20_L4.0-W4.0-P0.50-BL-EP2.4",
+      "pins": [
+        {
+          "n": "1",
+          "name": "SCLK"
+        },
+        {
+          "n": "2",
+          "name": "SO(GDO1)"
+        },
+        {
+          "n": "3",
+          "name": "GDO2"
+        },
+        {
+          "n": "4",
+          "name": "DVDD"
+        },
+        {
+          "n": "5",
+          "name": "DCOUPL"
+        },
+        {
+          "n": "6",
+          "name": "GDO0(ATEST)"
+        },
+        {
+          "n": "7",
+          "name": "CSn"
+        },
+        {
+          "n": "8",
+          "name": "XOSC_Q1"
+        },
+        {
+          "n": "9",
+          "name": "AVDD"
+        },
+        {
+          "n": "10",
+          "name": "XOSC_Q2"
+        },
+        {
+          "n": "11",
+          "name": "AVDD"
+        },
+        {
+          "n": "12",
+          "name": "RF_P"
+        },
+        {
+          "n": "13",
+          "name": "RF_N"
+        },
+        {
+          "n": "14",
+          "name": "AVDD"
+        },
+        {
+          "n": "15",
+          "name": "AVDD"
+        },
+        {
+          "n": "16",
+          "name": "GND"
+        },
+        {
+          "n": "17",
+          "name": "RBIAS"
+        },
+        {
+          "n": "18",
+          "name": "DGUARD"
+        },
+        {
+          "n": "19",
+          "name": "GND"
+        },
+        {
+          "n": "20",
+          "name": "SI"
+        },
+        {
+          "n": "21",
+          "name": "GND"
+        }
+      ]
+    },
+    {
+      "id": "ic.sp3485_sop8",
+      "mpn": "SP3485EN-L/TR",
+      "code": "C8963",
+      "value": null,
+      "package": "SOIC-8_L5.0-W4.0-P1.27-LS6.0-BL",
+      "pins": [
+        {
+          "n": "1",
+          "name": "RO"
+        },
+        {
+          "n": "2",
+          "name": "RE#"
+        },
+        {
+          "n": "3",
+          "name": "DE"
+        },
+        {
+          "n": "4",
+          "name": "DI"
+        },
+        {
+          "n": "5",
+          "name": "GND"
+        },
+        {
+          "n": "6",
+          "name": "A"
+        },
+        {
+          "n": "7",
+          "name": "B"
+        },
+        {
+          "n": "8",
+          "name": "VCC"
+        }
+      ]
+    },
+    {
+      "id": "ic.mp1584en_buck",
+      "mpn": "MP1584EN-LF",
+      "code": "C21999497",
+      "value": null,
+      "package": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL-EP3.3-1",
+      "pins": null
+    },
+    {
+      "id": "conn.ufl_ipex",
+      "mpn": "U.FL-R-SMT(10)",
+      "code": "C434808",
+      "value": "6GHz",
+      "package": "ANT-SMD_U.FL-R-SMT10",
+      "pins": [
+        {
+          "n": "1",
+          "name": "GND"
+        },
+        {
+          "n": "2",
+          "name": "SIG"
+        },
+        {
+          "n": "3",
+          "name": "GND"
+        }
+      ]
+    },
+    {
+      "id": "conn.tf_socket_pushpush",
+      "mpn": "TF-5010-03自弹卡座",
+      "code": "C9900003603",
+      "value": null,
+      "package": "TF-SMD_TF-012",
+      "pins": [
+        {
+          "n": "13",
+          "name": "EP"
+        },
+        {
+          "n": "12",
+          "name": "EP"
+        },
+        {
+          "n": "11",
+          "name": "EP"
+        },
+        {
+          "n": "10",
+          "name": "GND"
+        },
+        {
+          "n": "CD",
+          "name": "CD"
+        },
+        {
+          "n": "8",
+          "name": "CAT1"
+        },
+        {
+          "n": "7",
+          "name": "DAT0"
+        },
+        {
+          "n": "6",
+          "name": "VSS"
+        },
+        {
+          "n": "5",
+          "name": "CLX"
+        },
+        {
+          "n": "4",
+          "name": "VDD"
+        },
+        {
+          "n": "3",
+          "name": "CMD"
+        },
+        {
+          "n": "2",
+          "name": "CD/DAT3"
+        },
+        {
+          "n": "1",
+          "name": "DAT2"
+        }
+      ]
+    },
+    {
+      "id": "conn.terminal_3p_508",
+      "mpn": "LC-3P-S-5.08-W",
+      "code": "C9900019072",
+      "value": null,
+      "package": "CONN-TH_3P-P5.08_2EHDR-03P",
+      "pins": [
+        {
+          "n": "3",
+          "name": "3"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "conn.sip4_254",
+      "mpn": "SIP4",
+      "code": "C9900010184",
+      "value": null,
+      "package": "HDR-TH_4P-P2.54-V-M-3",
+      "pins": null
+    },
+    {
+      "id": "ic.xl1509_5v_buck",
+      "mpn": "XL1509-5.0E1",
+      "code": "C61063",
+      "value": null,
+      "package": "SOIC-8_L5.0-W4.0-P1.27-LS6.0-BL",
+      "pins": [
+        {
+          "n": "1",
+          "name": "VIN"
+        },
+        {
+          "n": "2",
+          "name": "OUTPUT"
+        },
+        {
+          "n": "3",
+          "name": "FB"
+        },
+        {
+          "n": "4",
+          "name": "ON/OFF"
+        },
+        {
+          "n": "5",
+          "name": "GND"
+        },
+        {
+          "n": "6",
+          "name": "GND"
+        },
+        {
+          "n": "7",
+          "name": "GND"
+        },
+        {
+          "n": "8",
+          "name": "GND"
+        }
+      ]
+    },
+    {
+      "id": "diode.ss34_sma",
+      "mpn": "SS34",
+      "code": "C8678",
+      "value": null,
+      "package": "SMA_L4.3-W2.6-LS5.2-RD",
+      "pins": [
+        {
+          "n": "2",
+          "name": "A"
+        },
+        {
+          "n": "1",
+          "name": "K"
+        }
+      ]
+    },
+    {
+      "id": "ind.68uh_3a",
+      "mpn": "CYH125-68UH",
+      "code": "C7431083",
+      "value": "68uH",
+      "package": "IND-SMD_L12.5-W12.5",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.220p_0402",
+      "mpn": "0402B221K500NT",
+      "code": "C1530",
+      "value": "220pF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.10n_0402",
+      "mpn": "CL05B103KB5NNNC",
+      "code": "C15195",
+      "value": "10nF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.12p_0402",
+      "mpn": "0402CG120J500NT",
+      "code": "C1547",
+      "value": "12pF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.15p_0402",
+      "mpn": "0402CG150J500NT",
+      "code": "C1548",
+      "value": "15pF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "fb.blm15hg102",
+      "mpn": "BLM15HG102SN1D",
+      "code": "C76889",
+      "value": "BLM15HG102SN1D",
+      "package": "L0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "tvs.sm712_sot23",
+      "mpn": "PSM712-LF-T7",
+      "code": "C32677",
+      "value": "PSM712-LF-T7",
+      "package": "SOT-23-3_L3.0-W1.7-P0.95-LS2.9-BR",
+      "pins": [
+        {
+          "n": "1",
+          "name": "A1"
+        },
+        {
+          "n": "3",
+          "name": "K"
+        },
+        {
+          "n": "2",
+          "name": "A1"
+        }
+      ]
+    },
+    {
+      "id": "res.15k_0402",
+      "mpn": "0402WGF1502TCE",
+      "code": "C25756",
+      "value": "15kΩ",
+      "package": "R0402",
+      "pins": null
+    },
+    {
+      "id": "res.0r_0402",
+      "mpn": "0402WGF0000TCE",
+      "code": "C17168",
+      "value": "0Ω",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.120r_1206",
+      "mpn": "1206W4F1200T5E",
+      "code": "C17909",
+      "value": "120Ω",
+      "package": "R1206",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.3p9_0402",
+      "mpn": "0402CG3R9C500NT",
+      "code": "C1566",
+      "value": "3.9pF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.8p2_0402",
+      "mpn": "0402CG8R2C500NT",
+      "code": "C1579",
+      "value": "8.2pF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.5p6_0402",
+      "mpn": "0402CG5R6C500NT",
+      "code": "C1574",
+      "value": "5.6pF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "cap.1p5_0402",
+      "mpn": "0402CG1R5C500NT",
+      "code": "C1552",
+      "value": "1.5pF",
+      "package": "C0402",
+      "pins": null
+    },
+    {
+      "id": "ind.27nh_0402",
+      "mpn": "LQG15HS27NJ02D",
+      "code": "C12669",
+      "value": "27nH",
+      "package": "L0402-RD",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "ind.22nh_0402",
+      "mpn": "LQG15HS22NJ02D",
+      "code": "C12670",
+      "value": "22nH",
+      "package": "L0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "ind.2n0_0402",
+      "mpn": "LQG15HS2N0S02D",
+      "code": "C18216",
+      "value": "2nH",
+      "package": "L0402",
+      "pins": null
+    },
+    {
+      "id": "res.680r_0402",
+      "mpn": "0402WGF6800TCE",
+      "code": "C25130",
+      "value": "680Ω",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.56k_0402",
+      "mpn": "0402WGF5602TCE",
+      "code": "C25796",
+      "value": "56kΩ",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.470uf35v_smd",
+      "mpn": "CAP,铝电解电容,470UF,7*12",
+      "code": "C9900003002",
+      "value": "CAP,铝电解电容,470UF,7*12",
+      "package": "CAP-TH_BD6.3-P2.50-D0.5-FD",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.220uf35v_smd",
+      "mpn": "220uF 16V 铝电解电容",
+      "code": "C9900003178",
+      "value": "220uF 16V 铝电解电容",
+      "package": "CAP-SMD_BD6.3-L6.6-W6.6-LS7.4-FD",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "conn.sip2_254",
+      "mpn": "SIP2-2.54mm单排针",
+      "code": "C9900009052",
+      "value": null,
+      "package": "HDR-TH_2P-P2.54-V-M-1",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "mcu.esp32s3_wroom1u_n8",
+      "mpn": "ESP32-S3-WROOM-1U-N8",
+      "code": "C2980297",
+      "value": null,
+      "package": "WIRELM-SMD_ESP32-S3-WROOM-1U",
+      "pins": null
+    },
+    {
+      "id": "charger.bq24074_qfn16",
+      "mpn": "BQ24074RGTR",
+      "code": "C54313",
+      "value": "BQ24074",
+      "package": "QFN-16 3x3 EP",
+      "pins": [
+        {
+          "n": "1",
+          "name": "TS"
+        },
+        {
+          "n": "2",
+          "name": "BAT"
+        },
+        {
+          "n": "3",
+          "name": "BAT"
+        },
+        {
+          "n": "4",
+          "name": "CE#"
+        },
+        {
+          "n": "5",
+          "name": "EN2"
+        },
+        {
+          "n": "6",
+          "name": "EN1"
+        },
+        {
+          "n": "7",
+          "name": "PGOOD#"
+        },
+        {
+          "n": "8",
+          "name": "VSS"
+        },
+        {
+          "n": "9",
+          "name": "CHG#"
+        },
+        {
+          "n": "10",
+          "name": "OUT"
+        },
+        {
+          "n": "11",
+          "name": "OUT"
+        },
+        {
+          "n": "12",
+          "name": "ILIM"
+        },
+        {
+          "n": "13",
+          "name": "IN"
+        },
+        {
+          "n": "14",
+          "name": "TMR"
+        },
+        {
+          "n": "15",
+          "name": "ITERM"
+        },
+        {
+          "n": "16",
+          "name": "ISET"
+        },
+        {
+          "n": "17",
+          "name": "EP"
+        }
+      ]
+    },
+    {
+      "id": "buck.tps54360_so8",
+      "mpn": "TPS54360BQDDARQ1",
+      "code": "C2687968",
+      "value": "TPS54360B",
+      "package": "SO-8 EP",
+      "pins": [
+        {
+          "n": "1",
+          "name": "BOOT"
+        },
+        {
+          "n": "2",
+          "name": "VIN"
+        },
+        {
+          "n": "3",
+          "name": "EN"
+        },
+        {
+          "n": "4",
+          "name": "RT/CLK"
+        },
+        {
+          "n": "5",
+          "name": "FB"
+        },
+        {
+          "n": "6",
+          "name": "COMP"
+        },
+        {
+          "n": "7",
+          "name": "GND"
+        },
+        {
+          "n": "8",
+          "name": "SW"
+        },
+        {
+          "n": "9",
+          "name": "EP"
+        }
+      ]
+    },
+    {
+      "id": "pmos.si2301_sot23",
+      "mpn": "SI2301CDS-T1-GE3",
+      "code": "C10487",
+      "value": "SI2301",
+      "package": "SOT-23",
+      "pins": [
+        {
+          "n": "3",
+          "name": "D"
+        },
+        {
+          "n": "1",
+          "name": "G"
+        },
+        {
+          "n": "2",
+          "name": "S"
+        }
+      ]
+    },
+    {
+      "id": "pmu.axp2101_qfn40",
+      "mpn": "AXP2101",
+      "code": "C3036461",
+      "value": "AXP2101",
+      "package": "QFN-40_L5.0-W5.0-P0.40-TL-EP3.4",
+      "pins": [
+        {
+          "n": "1",
+          "name": "CHGLED"
+        },
+        {
+          "n": "2",
+          "name": "VREF"
+        },
+        {
+          "n": "3",
+          "name": "GND"
+        },
+        {
+          "n": "4",
+          "name": "FB3"
+        },
+        {
+          "n": "5",
+          "name": "LX3"
+        },
+        {
+          "n": "6",
+          "name": "VIN3"
+        },
+        {
+          "n": "7",
+          "name": "VIN4"
+        },
+        {
+          "n": "8",
+          "name": "LX4"
+        },
+        {
+          "n": "9",
+          "name": "FB4"
+        },
+        {
+          "n": "10",
+          "name": "CPULDOS"
+        },
+        {
+          "n": "11",
+          "name": "DLDO2/DC4SW"
+        },
+        {
+          "n": "12",
+          "name": "BLDO1"
+        },
+        {
+          "n": "13",
+          "name": "BLDOIN"
+        },
+        {
+          "n": "14",
+          "name": "BLDO2"
+        },
+        {
+          "n": "15",
+          "name": "ALDO4"
+        },
+        {
+          "n": "16",
+          "name": "ALDO3"
+        },
+        {
+          "n": "17",
+          "name": "ALDOIN"
+        },
+        {
+          "n": "18",
+          "name": "ALDO1"
+        },
+        {
+          "n": "19",
+          "name": "ALDO2"
+        },
+        {
+          "n": "20",
+          "name": "DLDO1/DC1SW"
+        },
+        {
+          "n": "21",
+          "name": "FB1"
+        },
+        {
+          "n": "22",
+          "name": "LX1"
+        },
+        {
+          "n": "23",
+          "name": "VIN1"
+        },
+        {
+          "n": "24",
+          "name": "VIN2"
+        },
+        {
+          "n": "25",
+          "name": "LX2"
+        },
+        {
+          "n": "26",
+          "name": "FB2"
+        },
+        {
+          "n": "27",
+          "name": "VBACKUP"
+        },
+        {
+          "n": "28",
+          "name": "VRTC"
+        },
+        {
+          "n": "29",
+          "name": "PWROK"
+        },
+        {
+          "n": "30",
+          "name": "PWRON"
+        },
+        {
+          "n": "31",
+          "name": "TS"
+        },
+        {
+          "n": "32",
+          "name": "GPIO1/FB5/RTC/LDO2"
+        },
+        {
+          "n": "33",
+          "name": "BAT"
+        },
+        {
+          "n": "34",
+          "name": "VSYS"
+        },
+        {
+          "n": "35",
+          "name": "SW"
+        },
+        {
+          "n": "36",
+          "name": "VMID"
+        },
+        {
+          "n": "37",
+          "name": "VBUS"
+        },
+        {
+          "n": "38",
+          "name": "IRQ"
+        },
+        {
+          "n": "39",
+          "name": "SDA"
+        },
+        {
+          "n": "40",
+          "name": "SCK"
+        },
+        {
+          "n": "41",
+          "name": "EP"
+        }
+      ]
+    },
+    {
+      "id": "diode.b360a_sma",
+      "mpn": "B360A 60V/3A",
+      "code": "C94193",
+      "value": "B360A 60V/3A",
+      "package": "SMA",
+      "pins": [
+        {
+          "n": "2",
+          "name": "A"
+        },
+        {
+          "n": "1",
+          "name": "K"
+        }
+      ]
+    },
+    {
+      "id": "zener.bzt52c12_sod123",
+      "mpn": "BZT52C12-E3-08",
+      "code": "C467524",
+      "value": "BZT52C12 12V",
+      "package": "SOD-123",
+      "pins": [
+        {
+          "n": "2",
+          "name": "A"
+        },
+        {
+          "n": "1",
+          "name": "C"
+        }
+      ]
+    },
+    {
+      "id": "opto.ltv817s_smd4",
+      "mpn": "LTV-817S-TA1-C",
+      "code": "C109227",
+      "value": "LTV-817S",
+      "package": "OPTO-SMD-4",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "3",
+          "name": "3"
+        },
+        {
+          "n": "4",
+          "name": "4"
+        }
+      ]
+    },
+    {
+      "id": "fuse.ptc_1206_500ma",
+      "mpn": "MF-MSMF050-2500MA",
+      "code": "C3040235",
+      "value": "0.5A PTC",
+      "package": "F1206",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "conn.ph2_3p_ra",
+      "mpn": "PH-3AW",
+      "code": "C2904959",
+      "value": "PH-3AW",
+      "package": "PH2.0-3P 弯针",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "3",
+          "name": "3"
+        }
+      ]
+    },
+    {
+      "id": "res.1k07_0402",
+      "mpn": "0402WGF1071TCE",
+      "code": "C26260",
+      "value": "1.07k",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.10k_0805",
+      "mpn": "0805W8F1002T5E",
+      "code": "C17414",
+      "value": "10k",
+      "package": "0805",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.470r_0402",
+      "mpn": "0402WGF4700TCE",
+      "code": "C25117",
+      "value": "470Ω",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.1m_0402",
+      "mpn": "0402WGF1004TCE",
+      "code": "C26083",
+      "value": "1M",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "ic.ch334f_qfn24",
+      "mpn": "CH334F",
+      "code": "C5187527",
+      "value": "CH334F",
+      "package": "QFN-24 4x4 EP",
+      "pins": [
+        {
+          "n": "25",
+          "name": "GND"
+        },
+        {
+          "n": "24",
+          "name": "PWREN#"
+        },
+        {
+          "n": "23",
+          "name": "LED2"
+        },
+        {
+          "n": "22",
+          "name": "LED1"
+        },
+        {
+          "n": "21",
+          "name": "LED4/SDA"
+        },
+        {
+          "n": "20",
+          "name": "VDD33"
+        },
+        {
+          "n": "19",
+          "name": "V5"
+        },
+        {
+          "n": "18",
+          "name": "PSELF"
+        },
+        {
+          "n": "17",
+          "name": "NC"
+        },
+        {
+          "n": "16",
+          "name": "RESET#/CDP"
+        },
+        {
+          "n": "15",
+          "name": "DPU"
+        },
+        {
+          "n": "14",
+          "name": "DMU"
+        },
+        {
+          "n": "13",
+          "name": "LED3/SCL"
+        },
+        {
+          "n": "12",
+          "name": "DP1"
+        },
+        {
+          "n": "11",
+          "name": "DM1"
+        },
+        {
+          "n": "10",
+          "name": "DP2"
+        },
+        {
+          "n": "9",
+          "name": "DM2"
+        },
+        {
+          "n": "8",
+          "name": "DP3"
+        },
+        {
+          "n": "7",
+          "name": "DM3"
+        },
+        {
+          "n": "6",
+          "name": "DP4"
+        },
+        {
+          "n": "5",
+          "name": "DM4"
+        },
+        {
+          "n": "4",
+          "name": "XI"
+        },
+        {
+          "n": "3",
+          "name": "XO"
+        },
+        {
+          "n": "2",
+          "name": "NC."
+        },
+        {
+          "n": "1",
+          "name": "OVCUR#"
+        }
+      ]
+    },
+    {
+      "id": "xtal.12mhz_3225",
+      "mpn": "X322512MSB4SI",
+      "code": "C9002",
+      "value": "12MHz",
+      "package": "3225",
+      "pins": [
+        {
+          "n": "3",
+          "name": "OSC2"
+        },
+        {
+          "n": "1",
+          "name": "OSC1"
+        },
+        {
+          "n": "2",
+          "name": "GND"
+        },
+        {
+          "n": "4",
+          "name": "GND"
+        }
+      ]
+    },
+    {
+      "id": "tvs.smaj5v0_sma",
+      "mpn": "SMAJ5.0A",
+      "code": "C143135",
+      "value": "SMAJ5.0A",
+      "package": "SMA",
+      "pins": [
+        {
+          "n": "2",
+          "name": "A"
+        },
+        {
+          "n": "1",
+          "name": "K"
+        }
+      ]
+    },
+    {
+      "id": "esd.usblc6_2sc6",
+      "mpn": "USBLC6-2SC6",
+      "code": "C2687116",
+      "value": "USBLC6-2SC6",
+      "package": "SOT-23-6",
+      "pins": [
+        {
+          "n": "1",
+          "name": "I/O1"
+        },
+        {
+          "n": "2",
+          "name": "GND"
+        },
+        {
+          "n": "3",
+          "name": "I/O2"
+        },
+        {
+          "n": "4",
+          "name": "I/O2"
+        },
+        {
+          "n": "5",
+          "name": "VBUS"
+        },
+        {
+          "n": "6",
+          "name": "I/O1"
+        }
+      ]
+    },
+    {
+      "id": "buckboost.tps63802_vson10",
+      "mpn": "TPS63802DLAR",
+      "code": "C2845237",
+      "value": "TPS63802",
+      "package": "VSON-10 3x2",
+      "pins": [
+        {
+          "n": "1",
+          "name": "EN"
+        },
+        {
+          "n": "2",
+          "name": "MODE"
+        },
+        {
+          "n": "3",
+          "name": "AGND"
+        },
+        {
+          "n": "4",
+          "name": "FB"
+        },
+        {
+          "n": "5",
+          "name": "PG"
+        },
+        {
+          "n": "6",
+          "name": "VOUT"
+        },
+        {
+          "n": "7",
+          "name": "L2"
+        },
+        {
+          "n": "8",
+          "name": "GND"
+        },
+        {
+          "n": "9",
+          "name": "L1"
+        },
+        {
+          "n": "10",
+          "name": "VIN"
+        }
+      ]
+    },
+    {
+      "id": "buck.sy8089_tsot23",
+      "mpn": "SY8089A1AAC",
+      "code": "C479074",
+      "value": "SY8089A1AAC",
+      "package": "TSOT-23-5",
+      "pins": [
+        {
+          "n": "1",
+          "name": "EN"
+        },
+        {
+          "n": "2",
+          "name": "GND"
+        },
+        {
+          "n": "3",
+          "name": "LX"
+        },
+        {
+          "n": "4",
+          "name": "IN"
+        },
+        {
+          "n": "5",
+          "name": "FB"
+        }
+      ]
+    },
+    {
+      "id": "storage.sdnand_csnp32g_lga8",
+      "mpn": "CSNP32GCR01-AOW",
+      "code": "C2841139",
+      "value": "CSNP32GCR01-AOW 4GB",
+      "package": "LGA-8 8x6",
+      "pins": [
+        {
+          "n": "1",
+          "name": "SDD2"
+        },
+        {
+          "n": "2",
+          "name": "SDD3"
+        },
+        {
+          "n": "3",
+          "name": "SCLK"
+        },
+        {
+          "n": "4",
+          "name": "VSS"
+        },
+        {
+          "n": "5",
+          "name": "CMD"
+        },
+        {
+          "n": "6",
+          "name": "SDD0"
+        },
+        {
+          "n": "7",
+          "name": "SDD1"
+        },
+        {
+          "n": "8",
+          "name": "VCC"
+        }
+      ]
+    },
+    {
+      "id": "gnss.lc29h_ba_smd24",
+      "mpn": "LC29HBAMD",
+      "code": "C5116497",
+      "value": "LC29HBAMD",
+      "package": "SMD-24 16x12.2",
+      "pins": [
+        {
+          "n": "1",
+          "name": "WAKEUP"
+        },
+        {
+          "n": "2",
+          "name": "FWD"
+        },
+        {
+          "n": "3",
+          "name": "1PPS"
+        },
+        {
+          "n": "4",
+          "name": "WHEELTICK"
+        },
+        {
+          "n": "5",
+          "name": "D_SEL1"
+        },
+        {
+          "n": "6",
+          "name": "D_SEL2"
+        },
+        {
+          "n": "7",
+          "name": "VDD_EXT"
+        },
+        {
+          "n": "8",
+          "name": "RESET_N"
+        },
+        {
+          "n": "9",
+          "name": "VDD_RF"
+        },
+        {
+          "n": "10",
+          "name": "GND"
+        },
+        {
+          "n": "11",
+          "name": "RF_IN"
+        },
+        {
+          "n": "12",
+          "name": "GND"
+        },
+        {
+          "n": "13",
+          "name": "GND"
+        },
+        {
+          "n": "14",
+          "name": "ANT_ON"
+        },
+        {
+          "n": "15",
+          "name": "TXD2"
+        },
+        {
+          "n": "16",
+          "name": "RXD2"
+        },
+        {
+          "n": "17",
+          "name": "WI"
+        },
+        {
+          "n": "18",
+          "name": "I2C_SDA/SPI_CS"
+        },
+        {
+          "n": "19",
+          "name": "I2C_SCL/SPI_CLK"
+        },
+        {
+          "n": "20",
+          "name": "TXD1/SPI_MISO"
+        },
+        {
+          "n": "21",
+          "name": "RXD1/SPI_MOSI"
+        },
+        {
+          "n": "22",
+          "name": "V_BCKP"
+        },
+        {
+          "n": "23",
+          "name": "VCC"
+        },
+        {
+          "n": "24",
+          "name": "GND"
+        }
+      ]
+    },
+    {
+      "id": "conn.ufl_rf_smt1",
+      "mpn": "U.FL-R-SMT-1(01)",
+      "code": "C598199",
+      "value": "U.FL-R-SMT-1",
+      "package": "U.FL SMD",
+      "pins": [
+        {
+          "n": "3",
+          "name": "GND"
+        },
+        {
+          "n": "2",
+          "name": "SIN"
+        },
+        {
+          "n": "1",
+          "name": "GND"
+        }
+      ]
+    },
+    {
+      "id": "ind.33nh_0402",
+      "mpn": "SDCL1005C33NJTDF",
+      "code": "C32837",
+      "value": "33nH",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "esd.esd9b5v0_sod923",
+      "mpn": "ESD9B5.0ST5G",
+      "code": "C3021104",
+      "value": "ESD9B5.0ST5G",
+      "package": "SOD-923",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.22r_0402",
+      "mpn": "0402WGF220JTCE",
+      "code": "C25092",
+      "value": "22Ω",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.10r_0402",
+      "mpn": "0402WGF100JTCE",
+      "code": "C25077",
+      "value": "10Ω",
+      "package": "0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.100pf_0402",
+      "mpn": "0402CG101J500NT",
+      "code": "C1546",
+      "value": "100pF",
+      "package": "0402 C0G",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "mcu.esp32s3r8_chip",
+      "mpn": "ESP32-S3R8",
+      "code": "C2913194",
+      "value": "ESP32-S3R8",
+      "package": "QFN-56_L7.0-W7.0-P0.40-TL-EP4.0",
+      "pins": [
+        {
+          "n": "57",
+          "name": "GND"
+        },
+        {
+          "n": "56",
+          "name": "VDDA"
+        },
+        {
+          "n": "55",
+          "name": "VDDA"
+        },
+        {
+          "n": "54",
+          "name": "XTAL_P"
+        },
+        {
+          "n": "53",
+          "name": "XTAL_N"
+        },
+        {
+          "n": "52",
+          "name": "GPIO46"
+        },
+        {
+          "n": "51",
+          "name": "GPIO45"
+        },
+        {
+          "n": "50",
+          "name": "U0RXD"
+        },
+        {
+          "n": "49",
+          "name": "U0TXD"
+        },
+        {
+          "n": "48",
+          "name": "MTMS"
+        },
+        {
+          "n": "47",
+          "name": "MTDI"
+        },
+        {
+          "n": "46",
+          "name": "VDD3P3_CPU"
+        },
+        {
+          "n": "45",
+          "name": "MTDO"
+        },
+        {
+          "n": "44",
+          "name": "MTCK"
+        },
+        {
+          "n": "43",
+          "name": "GPIO38"
+        },
+        {
+          "n": "42",
+          "name": "GPIO37"
+        },
+        {
+          "n": "41",
+          "name": "GPIO36"
+        },
+        {
+          "n": "40",
+          "name": "GPIO35"
+        },
+        {
+          "n": "39",
+          "name": "GPIO34"
+        },
+        {
+          "n": "38",
+          "name": "GPIO33"
+        },
+        {
+          "n": "37",
+          "name": "SPICLK_P"
+        },
+        {
+          "n": "36",
+          "name": "SPICLK_N"
+        },
+        {
+          "n": "35",
+          "name": "SPID"
+        },
+        {
+          "n": "34",
+          "name": "SPIQ"
+        },
+        {
+          "n": "33",
+          "name": "SPICLK"
+        },
+        {
+          "n": "32",
+          "name": "SPICS0"
+        },
+        {
+          "n": "31",
+          "name": "SPIWP"
+        },
+        {
+          "n": "30",
+          "name": "SPIHD"
+        },
+        {
+          "n": "29",
+          "name": "VDD_SPI"
+        },
+        {
+          "n": "28",
+          "name": "SPICS1"
+        },
+        {
+          "n": "27",
+          "name": "GPIO21"
+        },
+        {
+          "n": "26",
+          "name": "GPIO20"
+        },
+        {
+          "n": "25",
+          "name": "GPIO19"
+        },
+        {
+          "n": "24",
+          "name": "GPIO18"
+        },
+        {
+          "n": "23",
+          "name": "GPIO17"
+        },
+        {
+          "n": "22",
+          "name": "XTAL_32K_N"
+        },
+        {
+          "n": "21",
+          "name": "XTAL_32K_P"
+        },
+        {
+          "n": "20",
+          "name": "VDD3P3_RTC"
+        },
+        {
+          "n": "19",
+          "name": "GPIO14"
+        },
+        {
+          "n": "18",
+          "name": "GPIO13"
+        },
+        {
+          "n": "17",
+          "name": "GPIO12"
+        },
+        {
+          "n": "16",
+          "name": "GPIO11"
+        },
+        {
+          "n": "15",
+          "name": "GPIO10"
+        },
+        {
+          "n": "14",
+          "name": "GPIO9"
+        },
+        {
+          "n": "13",
+          "name": "GPIO8"
+        },
+        {
+          "n": "12",
+          "name": "GPIO7"
+        },
+        {
+          "n": "11",
+          "name": "GPIO6"
+        },
+        {
+          "n": "10",
+          "name": "GPIO5"
+        },
+        {
+          "n": "9",
+          "name": "GPIO4"
+        },
+        {
+          "n": "8",
+          "name": "GPIO3"
+        },
+        {
+          "n": "7",
+          "name": "GPIO2"
+        },
+        {
+          "n": "6",
+          "name": "GPIO1"
+        },
+        {
+          "n": "5",
+          "name": "GPIO0"
+        },
+        {
+          "n": "4",
+          "name": "CHIP_PU"
+        },
+        {
+          "n": "3",
+          "name": "VDD3P3"
+        },
+        {
+          "n": "2",
+          "name": "VDD3P3"
+        },
+        {
+          "n": "1",
+          "name": "LNA_IN"
+        }
+      ]
+    },
+    {
+      "id": "ic.aps6404l",
+      "mpn": "APS6404L-3SQR-SN",
+      "code": "C5333729",
+      "value": "APS6404L-3SQR-SN",
+      "package": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
+      "pins": [
+        {
+          "n": "1",
+          "name": "CE#"
+        },
+        {
+          "n": "2",
+          "name": "SO/SIO[1]"
+        },
+        {
+          "n": "3",
+          "name": "SIO[2]"
+        },
+        {
+          "n": "4",
+          "name": "VSS"
+        },
+        {
+          "n": "5",
+          "name": "SI/SIO[0]"
+        },
+        {
+          "n": "6",
+          "name": "SCLK"
+        },
+        {
+          "n": "7",
+          "name": "SIO[3]"
+        },
+        {
+          "n": "8",
+          "name": "VDD"
+        }
+      ]
+    },
+    {
+      "id": "ant.ceramic_2g4",
+      "mpn": "2450AT18A100E",
+      "code": "C89334",
+      "value": "2450AT18A100E",
+      "package": "ANT-SMD_L3.2-W1.6",
+      "pins": [
+        {
+          "n": "1",
+          "name": "ANT"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "ind.2n7_0402",
+      "mpn": "LQG15HS2N7S02D",
+      "code": "C77108",
+      "value": "2.7nH",
+      "package": "L0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.1p_0402",
+      "mpn": "0402CG1R0C500NT",
+      "code": "C1550",
+      "value": "1pF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "mcu.esp32s3_pico1_n8r8",
+      "mpn": "ESP32-S3-PICO-1-N8R8",
+      "code": "C7545129",
+      "value": "ESP32-S3-PICO-1-N8R8",
+      "package": "QFN-56_L7.0-W7.0-P0.40-TL-EP4.0",
+      "pins": [
+        {
+          "n": "1",
+          "name": "LNA_IN"
+        },
+        {
+          "n": "2",
+          "name": "VDD3P3"
+        },
+        {
+          "n": "3",
+          "name": "VDD3P3"
+        },
+        {
+          "n": "4",
+          "name": "CHIP_PU"
+        },
+        {
+          "n": "5",
+          "name": "GPIO0"
+        },
+        {
+          "n": "6",
+          "name": "GPIO1"
+        },
+        {
+          "n": "7",
+          "name": "GPIO2"
+        },
+        {
+          "n": "8",
+          "name": "GPIO3"
+        },
+        {
+          "n": "9",
+          "name": "GPIO4"
+        },
+        {
+          "n": "10",
+          "name": "GPIO5"
+        },
+        {
+          "n": "11",
+          "name": "GPIO6"
+        },
+        {
+          "n": "12",
+          "name": "GPIO7"
+        },
+        {
+          "n": "13",
+          "name": "GPIO8"
+        },
+        {
+          "n": "14",
+          "name": "GPIO9"
+        },
+        {
+          "n": "15",
+          "name": "GPIO10"
+        },
+        {
+          "n": "16",
+          "name": "GPIO11"
+        },
+        {
+          "n": "17",
+          "name": "GPIO12"
+        },
+        {
+          "n": "18",
+          "name": "GPIO13"
+        },
+        {
+          "n": "19",
+          "name": "GPIO14"
+        },
+        {
+          "n": "20",
+          "name": "VDD3P3_RTC"
+        },
+        {
+          "n": "21",
+          "name": "XTAL_32K_P"
+        },
+        {
+          "n": "22",
+          "name": "XTAL_32K_N"
+        },
+        {
+          "n": "23",
+          "name": "GPIO17"
+        },
+        {
+          "n": "24",
+          "name": "GPIO18"
+        },
+        {
+          "n": "25",
+          "name": "GPIO19"
+        },
+        {
+          "n": "26",
+          "name": "GPIO20"
+        },
+        {
+          "n": "27",
+          "name": "GPIO21"
+        },
+        {
+          "n": "28",
+          "name": "SPICS1"
+        },
+        {
+          "n": "29",
+          "name": "VDD_SPI"
+        },
+        {
+          "n": "30",
+          "name": "NC"
+        },
+        {
+          "n": "31",
+          "name": "NC"
+        },
+        {
+          "n": "32",
+          "name": "NC"
+        },
+        {
+          "n": "33",
+          "name": "NC"
+        },
+        {
+          "n": "34",
+          "name": "NC"
+        },
+        {
+          "n": "35",
+          "name": "NC"
+        },
+        {
+          "n": "36",
+          "name": "SPICLK_N"
+        },
+        {
+          "n": "37",
+          "name": "SPICLK_P"
+        },
+        {
+          "n": "38",
+          "name": "GPIO33"
+        },
+        {
+          "n": "39",
+          "name": "GPIO34"
+        },
+        {
+          "n": "40",
+          "name": "GPIO35"
+        },
+        {
+          "n": "41",
+          "name": "GPIO36"
+        },
+        {
+          "n": "42",
+          "name": "GPIO37"
+        },
+        {
+          "n": "43",
+          "name": "GPIO38"
+        },
+        {
+          "n": "44",
+          "name": "MTCK"
+        },
+        {
+          "n": "45",
+          "name": "MTDO"
+        },
+        {
+          "n": "46",
+          "name": "VDD3P3_CPU"
+        },
+        {
+          "n": "47",
+          "name": "MTDI"
+        },
+        {
+          "n": "48",
+          "name": "MTMS"
+        },
+        {
+          "n": "49",
+          "name": "U0TXD"
+        },
+        {
+          "n": "50",
+          "name": "U0RXD"
+        },
+        {
+          "n": "51",
+          "name": "GPIO45"
+        },
+        {
+          "n": "52",
+          "name": "GPIO46"
+        },
+        {
+          "n": "53",
+          "name": "NC"
+        },
+        {
+          "n": "54",
+          "name": "NC"
+        },
+        {
+          "n": "55",
+          "name": "VDDA"
+        },
+        {
+          "n": "56",
+          "name": "VDDA"
+        },
+        {
+          "n": "57",
+          "name": "EP"
+        }
+      ]
+    },
+    {
+      "id": "ic.es8311",
+      "mpn": "ES8311",
+      "code": "C962342",
+      "value": "ES8311",
+      "package": "WQFN-20_L3.0-W3.0-P0.40-BL-EP1.7",
+      "pins": [
+        {
+          "n": "1",
+          "name": "CCLK"
+        },
+        {
+          "n": "2",
+          "name": "MCLK"
+        },
+        {
+          "n": "3",
+          "name": "PVDD"
+        },
+        {
+          "n": "4",
+          "name": "DVDD"
+        },
+        {
+          "n": "5",
+          "name": "DGND"
+        },
+        {
+          "n": "6",
+          "name": "SCLK/DMIC_SCL"
+        },
+        {
+          "n": "7",
+          "name": "ASDOUT"
+        },
+        {
+          "n": "8",
+          "name": "LRCK"
+        },
+        {
+          "n": "9",
+          "name": "DSDIN"
+        },
+        {
+          "n": "10",
+          "name": "AGND"
+        },
+        {
+          "n": "11",
+          "name": "AVDD"
+        },
+        {
+          "n": "12",
+          "name": "OUTP"
+        },
+        {
+          "n": "13",
+          "name": "OUTN"
+        },
+        {
+          "n": "14",
+          "name": "DACVREF"
+        },
+        {
+          "n": "15",
+          "name": "ADCVREF"
+        },
+        {
+          "n": "16",
+          "name": "VMID"
+        },
+        {
+          "n": "17",
+          "name": "MIC1N"
+        },
+        {
+          "n": "18",
+          "name": "MIC1P/DMIC_SDA"
+        },
+        {
+          "n": "19",
+          "name": "CDATA"
+        },
+        {
+          "n": "20",
+          "name": "CE"
+        },
+        {
+          "n": "21",
+          "name": "EP"
+        }
+      ]
+    },
+    {
+      "id": "ic.aw8737a",
+      "mpn": "AW8737AFCR",
+      "code": "C5162553",
+      "value": "AW8737A",
+      "package": "DSBGA-16_L1.6-W1.6-R4-C4-P0.40-BL_AW87318FCR",
+      "pins": [
+        {
+          "n": "A1",
+          "name": "INP"
+        },
+        {
+          "n": "A2",
+          "name": "INN"
+        },
+        {
+          "n": "A3",
+          "name": "VDD"
+        },
+        {
+          "n": "A4",
+          "name": "SHDN"
+        },
+        {
+          "n": "B1",
+          "name": "C2N"
+        },
+        {
+          "n": "B2",
+          "name": "C2N"
+        },
+        {
+          "n": "B3",
+          "name": "VDD"
+        },
+        {
+          "n": "B4",
+          "name": "VOP"
+        },
+        {
+          "n": "C1",
+          "name": "C1N"
+        },
+        {
+          "n": "C2",
+          "name": "GND"
+        },
+        {
+          "n": "C3",
+          "name": "GND"
+        },
+        {
+          "n": "C4",
+          "name": "GND"
+        },
+        {
+          "n": "D1",
+          "name": "C2P"
+        },
+        {
+          "n": "D2",
+          "name": "C1P"
+        },
+        {
+          "n": "D3",
+          "name": "PVDD"
+        },
+        {
+          "n": "D4",
+          "name": "VON"
+        }
+      ]
+    },
+    {
+      "id": "mic.msm381a3729",
+      "mpn": "MSM381A3729H9BPC",
+      "code": "C4747982",
+      "value": "MSM381A3729H9BPC",
+      "package": "MIC-SMD_4P-L3.8-W3.0-P1.70-TL-S2.46",
+      "pins": [
+        {
+          "n": "1",
+          "name": "VDD"
+        },
+        {
+          "n": "2",
+          "name": "GND"
+        },
+        {
+          "n": "3",
+          "name": "GND"
+        },
+        {
+          "n": "4",
+          "name": "OUT"
+        }
+      ]
+    },
+    {
+      "id": "conn.btb_lcd_axe512127",
+      "mpn": "AXE512127D",
+      "code": "C2982232",
+      "value": "AXE512127D",
+      "package": "CONN-SMD_12P-P0.40_PANASONIC_AXE512127D",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "3",
+          "name": "3"
+        },
+        {
+          "n": "4",
+          "name": "4"
+        },
+        {
+          "n": "5",
+          "name": "5"
+        },
+        {
+          "n": "6",
+          "name": "6"
+        },
+        {
+          "n": "7",
+          "name": "7"
+        },
+        {
+          "n": "8",
+          "name": "8"
+        },
+        {
+          "n": "9",
+          "name": "9"
+        },
+        {
+          "n": "10",
+          "name": "10"
+        },
+        {
+          "n": "11",
+          "name": "11"
+        },
+        {
+          "n": "12",
+          "name": "12"
+        },
+        {
+          "n": "Y1",
+          "name": "Y1"
+        },
+        {
+          "n": "Z1",
+          "name": "Z1"
+        },
+        {
+          "n": "Y2",
+          "name": "Y2"
+        },
+        {
+          "n": "Z2",
+          "name": "Z2"
+        }
+      ]
+    },
+    {
+      "id": "sensor.bmi270",
+      "mpn": "BMI270",
+      "code": "C2836813",
+      "value": "BMI270",
+      "package": "LGA-14_L3.0-W2.5-P0.50-BR",
+      "pins": [
+        {
+          "n": "1",
+          "name": "SDO"
+        },
+        {
+          "n": "2",
+          "name": "ASDX"
+        },
+        {
+          "n": "3",
+          "name": "ASCX"
+        },
+        {
+          "n": "4",
+          "name": "INT1"
+        },
+        {
+          "n": "5",
+          "name": "VDDIO"
+        },
+        {
+          "n": "6",
+          "name": "GNDIO"
+        },
+        {
+          "n": "7",
+          "name": "GND"
+        },
+        {
+          "n": "8",
+          "name": "VDD"
+        },
+        {
+          "n": "9",
+          "name": "INT2"
+        },
+        {
+          "n": "10",
+          "name": "OCSB"
+        },
+        {
+          "n": "11",
+          "name": "OSDO"
+        },
+        {
+          "n": "12",
+          "name": "CSB"
+        },
+        {
+          "n": "13",
+          "name": "SCX"
+        },
+        {
+          "n": "14",
+          "name": "SDX"
+        }
+      ]
+    },
+    {
+      "id": "ic.vsop38338",
+      "mpn": "VSOP38338",
+      "code": "C192566",
+      "value": "VSOP38338",
+      "package": "DFN-8_L2.0-W2.0-P0.50-BL-EP",
+      "pins": [
+        {
+          "n": "1",
+          "name": "NC"
+        },
+        {
+          "n": "2",
+          "name": "VS"
+        },
+        {
+          "n": "3",
+          "name": "OUT"
+        },
+        {
+          "n": "4",
+          "name": "NC"
+        },
+        {
+          "n": "5",
+          "name": "NC"
+        },
+        {
+          "n": "6",
+          "name": "GND"
+        },
+        {
+          "n": "7",
+          "name": "IN"
+        },
+        {
+          "n": "8",
+          "name": "GND"
+        },
+        {
+          "n": "9",
+          "name": "EP"
+        }
+      ]
+    },
+    {
+      "id": "led.ir928_emitter",
+      "mpn": "IR928-6C-F(6-1)",
+      "code": "C367227",
+      "value": "IR928-6C/F1",
+      "package": "LED-TH_IR928-6C-F",
+      "pins": [
+        {
+          "n": "1",
+          "name": "K"
+        },
+        {
+          "n": "2",
+          "name": "A"
+        }
+      ]
+    },
+    {
+      "id": "ic.sy7088",
+      "mpn": "SY7088DGC",
+      "code": "C178240",
+      "value": "SY7088",
+      "package": "DFN-8_L3.0-W2.0-P0.50-BL-EP",
+      "pins": [
+        {
+          "n": "1",
+          "name": "LX"
+        },
+        {
+          "n": "2",
+          "name": "LX"
+        },
+        {
+          "n": "3",
+          "name": "EN"
+        },
+        {
+          "n": "4",
+          "name": "SGND"
+        },
+        {
+          "n": "5",
+          "name": "FB"
+        },
+        {
+          "n": "6",
+          "name": "IN"
+        },
+        {
+          "n": "7",
+          "name": "OUT"
+        },
+        {
+          "n": "8",
+          "name": "OUT"
+        },
+        {
+          "n": "9",
+          "name": "PGND"
+        }
+      ]
+    },
+    {
+      "id": "ic.lgs4056",
+      "mpn": "LGS4056HDA",
+      "code": "C5124109",
+      "value": "LGS4056",
+      "package": "DFN-8_L2.0-W2.0-P0.50-TL-EP1.6",
+      "pins": [
+        {
+          "n": "1",
+          "name": "TEMP"
+        },
+        {
+          "n": "2",
+          "name": "PROG"
+        },
+        {
+          "n": "3",
+          "name": "GND"
+        },
+        {
+          "n": "4",
+          "name": "VCC"
+        },
+        {
+          "n": "5",
+          "name": "BAT"
+        },
+        {
+          "n": "6",
+          "name": "DONE"
+        },
+        {
+          "n": "7",
+          "name": "CHRG"
+        },
+        {
+          "n": "8",
+          "name": "CE"
+        },
+        {
+          "n": "9",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "ic.ch213k",
+      "mpn": "CH213K",
+      "code": "C5456874",
+      "value": "CH213K",
+      "package": "SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR",
+      "pins": [
+        {
+          "n": "1",
+          "name": "GND"
+        },
+        {
+          "n": "2",
+          "name": "VO-"
+        },
+        {
+          "n": "3",
+          "name": "VI+"
+        }
+      ]
+    },
+    {
+      "id": "mosfet.cj3439kdw",
+      "mpn": "CJ3439KDW",
+      "code": "C99824",
+      "value": "CJ3439KDW",
+      "package": "SOT-363_L2.1-W1.3-P0.65-LS2.3-BL",
+      "pins": [
+        {
+          "n": "2",
+          "name": "G1"
+        },
+        {
+          "n": "1",
+          "name": "S1"
+        },
+        {
+          "n": "6",
+          "name": "D1"
+        }
+      ]
+    },
+    {
+      "id": "mosfet.2n7002",
+      "mpn": "2N7002",
+      "code": "C8545",
+      "value": "2N7002",
+      "package": "SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR",
+      "pins": [
+        {
+          "n": "3",
+          "name": "D"
+        },
+        {
+          "n": "1",
+          "name": "G"
+        },
+        {
+          "n": "2",
+          "name": "S"
+        }
+      ]
+    },
+    {
+      "id": "mosfet.2n7002dw",
+      "mpn": "2N7002DW",
+      "code": "C232839",
+      "value": "2N7002DW",
+      "package": "SC-70-6_L2.2-W1.3-P0.65-LS2.2-BL",
+      "pins": [
+        {
+          "n": "1",
+          "name": "S2"
+        },
+        {
+          "n": "2",
+          "name": "G2"
+        },
+        {
+          "n": "3",
+          "name": "D1"
+        },
+        {
+          "n": "4",
+          "name": "S1"
+        },
+        {
+          "n": "5",
+          "name": "G1"
+        },
+        {
+          "n": "6",
+          "name": "D2"
+        }
+      ]
+    },
+    {
+      "id": "ind.cmc_usb_sdmm0806",
+      "mpn": "SDMM0806H-2-900T",
+      "code": "C370285",
+      "value": "SDMM0806H-2-900T",
+      "package": "FILTER-SMD_4P-L0.8-W0.6-TR_SDMM0806H",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "4",
+          "name": "4"
+        },
+        {
+          "n": "3",
+          "name": "3"
+        }
+      ]
+    },
+    {
+      "id": "ind.2u2h",
+      "mpn": "LCF1210-2R2J-T",
+      "code": "C251994",
+      "value": "2.2uH",
+      "package": "IND-SMD_L3.6-W2.9",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.2k2_0402",
+      "mpn": "0402WGF2201TCE",
+      "code": "C25879",
+      "value": "2.2kΩ",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.20k_0402",
+      "mpn": "0402WGF2002TCE",
+      "code": "C25765",
+      "value": "20kΩ",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.147k_0402",
+      "mpn": "0402WGF1473TCE",
+      "code": "C64171",
+      "value": "147kΩ",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "res.46k4_0402",
+      "mpn": "0402WGF4642TCE",
+      "code": "C52378",
+      "value": "46.4kΩ",
+      "package": "R0402",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.2u2_0805",
+      "mpn": "CL21A225KBQNNNE",
+      "code": "C377773",
+      "value": "2.2uF",
+      "package": "C0805",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    },
+    {
+      "id": "cap.33nf_0402",
+      "mpn": "0402F333M500NT",
+      "code": "C1585",
+      "value": "33nF",
+      "package": "C0402",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "esd.esd5311",
+      "mpn": "ESD5311N-2/TR",
+      "code": "C153721",
+      "value": "ESD5311",
+      "package": "X1-DFN1006-2_L1.0-W0.6_ESD5311N-2-TR",
+      "pins": [
+        {
+          "n": "1",
+          "name": "1"
+        },
+        {
+          "n": "2",
+          "name": "2"
+        }
+      ]
+    },
+    {
+      "id": "fb.120r_0603",
+      "mpn": "BLM18PG121SN1D",
+      "code": "C14709",
+      "value": "120Ω@100MHz",
+      "package": "L0603",
+      "pins": [
+        {
+          "n": "2",
+          "name": "2"
+        },
+        {
+          "n": "1",
+          "name": "1"
+        }
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "id": "lib.usbc_power_data_ingress",
+      "title": "USB-C 供电与 USB2 数据入口",
+      "category": "usb",
+      "maturity": "topology_ready",
+      "constraints": [
+        "CC 下拉按受电端角色配置",
+        "D+/D- 保持成对并在 PCB 顶层优先短直"
+      ]
+    },
+    {
+      "id": "lib.usbc_power_only_ingress",
+      "title": "USB-C 纯供电入口",
+      "category": "power",
+      "maturity": "topology_ready",
+      "constraints": [
+        "明确 VBUS/GND/CC 边界",
+        "接口朝向和机械可达性属于 PCB 约束"
+      ]
+    },
+    {
+      "id": "lib.reverse_current_protection",
+      "title": "电源反向电流保护",
+      "category": "protection",
+      "maturity": "topology_ready",
+      "constraints": [
+        "输入输出方向不可互换",
+        "功率器件与旁路电容形成紧凑回路"
+      ]
+    },
+    {
+      "id": "lib.buck_3v3",
+      "title": "降压 3.3V 电源",
+      "category": "power",
+      "maturity": "topology_ready",
+      "constraints": [
+        "输入电容贴近 VIN",
+        "SW 回路短小且远离敏感网络",
+        "反馈从安静输出点采样"
+      ]
+    },
+    {
+      "id": "lib.boost_supply",
+      "title": "升压电源",
+      "category": "power",
+      "maturity": "draft",
+      "constraints": [
+        "输入电容贴近输入脚",
+        "开关节点面积最小",
+        "输出与反馈回路按具体型号手册核实"
+      ]
+    },
+    {
+      "id": "lib.ldo_3v3",
+      "title": "LDO 3.3V 电源",
+      "category": "power",
+      "maturity": "compose_ready",
+      "constraints": [
+        "输入输出电容遵循具体型号稳定性要求",
+        "多物理 VOUT 引脚逐脚连接"
+      ]
+    },
+    {
+      "id": "lib.mcu_decoupling",
+      "title": "MCU 多电源脚去耦",
+      "category": "mcu-support",
+      "maturity": "draft",
+      "constraints": [
+        "每组电源脚就近去耦",
+        "电源先经过电容再到引脚",
+        "模拟电源按芯片手册隔离或滤波"
+      ]
+    },
+    {
+      "id": "lib.mcu_crystal_pair",
+      "title": "MCU 晶振与负载电容",
+      "category": "mcu-support",
+      "maturity": "draft",
+      "constraints": [
+        "晶振及负载电容靠近对应引脚",
+        "走线短且对称",
+        "不得从频率反推负载电容值"
+      ]
+    },
+    {
+      "id": "lib.mcu_reset_boot_debug",
+      "title": "复位、启动与调试接口",
+      "category": "mcu-support",
+      "maturity": "topology_ready",
+      "constraints": [
+        "上拉下拉按具体 MCU 启动表核实",
+        "调试接口放在可操作位置"
+      ]
+    },
+    {
+      "id": "lib.esp32s3_module_core",
+      "title": "ESP32-S3 模组核心",
+      "category": "mcu",
+      "maturity": "topology_ready",
+      "constraints": [
+        "天线区域执行全层 keepout",
+        "模组属性与具体 Flash/PSRAM 变体一致"
+      ]
+    },
+    {
+      "id": "lib.usb_uart_bridge",
+      "title": "USB 转串口",
+      "category": "usb-serial",
+      "maturity": "topology_ready",
+      "constraints": [
+        "USB 数据线不打过孔为优先约束",
+        "电源脚与内部稳压脚按具体型号核实"
+      ]
+    },
+    {
+      "id": "lib.usb_hub_core",
+      "title": "USB 2.0 Hub 核心",
+      "category": "usb",
+      "maturity": "topology_ready",
+      "constraints": [
+        "上下行差分对避免换层",
+        "晶振靠近 Hub 芯片",
+        "端口电源和过流网络独立核对"
+      ]
+    },
+    {
+      "id": "lib.microsd_interface",
+      "title": "MicroSD 存储接口",
+      "category": "storage",
+      "maturity": "topology_ready",
+      "constraints": [
+        "卡座靠近板边并保证插拔空间",
+        "接口模式与上拉配置按主控手册核实"
+      ]
+    },
+    {
+      "id": "lib.current_shunt_amplifier",
+      "title": "分流电阻电流检测",
+      "category": "sensing",
+      "maturity": "draft",
+      "constraints": [
+        "放大器差分输入使用 Kelvin 连接到采样电阻",
+        "载流路径与测量路径分离",
+        "量程由分流值与增益共同校核"
+      ]
+    },
+    {
+      "id": "lib.digital_power_monitor",
+      "title": "数字电流与功率监测",
+      "category": "sensing",
+      "maturity": "topology_ready",
+      "constraints": [
+        "差分采样使用 Kelvin 连接",
+        "地址脚状态明确",
+        "总线需要正确上拉"
+      ]
+    },
+    {
+      "id": "lib.adc_voltage_divider",
+      "title": "ADC 电压分压采样",
+      "category": "sensing",
+      "maturity": "draft",
+      "constraints": [
+        "分压与 ADC 满量程匹配",
+        "必要时增加输入滤波与保护",
+        "高阻源需校核采样时间"
+      ]
+    },
+    {
+      "id": "lib.environment_sensor_edge",
+      "title": "环境传感器接口",
+      "category": "sensing",
+      "maturity": "draft",
+      "constraints": [
+        "传感器靠近板边并避开热源",
+        "总线电平和上拉按模块接口核实",
+        "为开孔或空气流动预留净空"
+      ]
+    },
+    {
+      "id": "lib.presence_sensor_module",
+      "title": "人体存在传感器模块接口",
+      "category": "sensing",
+      "maturity": "draft",
+      "constraints": [
+        "模块朝向与探测面不可遮挡",
+        "机械净空覆盖模块本体和视场",
+        "电源与串口边界逐脚核实"
+      ]
+    },
+    {
+      "id": "lib.rgb_status_led",
+      "title": "RGB 状态灯",
+      "category": "indicator",
+      "maturity": "draft",
+      "constraints": [
+        "放在可视板边",
+        "限流或数字级联方式按器件类型区分",
+        "靠近用户接口时避免遮挡"
+      ]
+    },
+    {
+      "id": "lib.gpio_led_indicator",
+      "title": "GPIO LED 指示",
+      "category": "indicator",
+      "maturity": "topology_ready",
+      "constraints": [
+        "核对高低电平点亮极性",
+        "限流值按电源、电压和亮度计算"
+      ]
+    },
+    {
+      "id": "lib.buzzer_driver",
+      "title": "蜂鸣器驱动",
+      "category": "audio",
+      "maturity": "draft",
+      "constraints": [
+        "GPIO 驱动能力不足时增加开关管",
+        "感性器件按类型评估续流保护",
+        "放在板边且不阻塞声孔"
+      ]
+    },
+    {
+      "id": "lib.display_header",
+      "title": "OLED/LCD 显示接口",
+      "category": "display",
+      "maturity": "draft",
+      "constraints": [
+        "接口定义和电平逐脚核实",
+        "连接器朝向便于装配",
+        "I2C 总线仅保留一组有效上拉"
+      ]
+    },
+    {
+      "id": "lib.rotary_encoder_input",
+      "title": "旋转编码器输入",
+      "category": "button",
+      "maturity": "draft",
+      "constraints": [
+        "A/B/按键输入去抖策略明确",
+        "器件靠近板边并保留旋钮操作空间"
+      ]
+    },
+    {
+      "id": "lib.mounting_hole_set",
+      "title": "安装孔集合",
+      "category": "mechanical",
+      "maturity": "draft",
+      "constraints": [
+        "孔径与紧固件匹配",
+        "铜与器件避让圈明确",
+        "该项属于板级组合约束而非电气 Block"
+      ]
+    },
+    {
+      "id": "lib.usbc_debug_device",
+      "title": "USB-C 原生 USB 调试接口",
+      "category": "usb",
+      "maturity": "topology_ready",
+      "constraints": [
+        "双向 D+/D- 同名物理脚全部连接",
+        "串联电阻位于连接器与设备边界之间",
+        "SBU 明确保留悬空"
+      ],
+      "anchor": {
+        "code": "C2765186",
+        "mpn": "TYPE-C 16PIN 2MD(073)",
+        "labels": {
+          "A1B12": "GND",
+          "A4B9": "VBUS",
+          "B8": "SBU2",
+          "A5": "CC1",
+          "B7": "Dn2",
+          "A6": "Dp1",
+          "A7": "Dn1",
+          "B6": "Dp2",
+          "A8": "SBU1",
+          "B5": "CC2",
+          "B4A9": "VBUS",
+          "B1A12": "GND",
+          "14": "EH",
+          "13": "EH"
+        }
+      },
+      "asset": "usbc-debug-device.topology.json"
+    },
+    {
+      "id": "lib.usbc_power_receptacle",
+      "title": "USB-C 纯供电受电端",
+      "category": "power",
+      "maturity": "topology_ready",
+      "constraints": [
+        "两个 CC 脚分别下拉",
+        "全部 VBUS/GND 物理脚逐脚连接"
+      ],
+      "anchor": {
+        "code": "C668623",
+        "mpn": "TYPE-C 6P(073)",
+        "labels": {
+          "7": "EH",
+          "A12": "GND",
+          "A9": "VBUS",
+          "A5": "CC1",
+          "B5": "CC2",
+          "B9": "VBUS",
+          "B12": "GND"
+        }
+      },
+      "asset": "usbc-power-receptacle.topology.json"
+    },
+    {
+      "id": "lib.reverse_current_ideal_diode",
+      "title": "低压侧反向电流保护",
+      "category": "protection",
+      "maturity": "topology_ready",
+      "constraints": [
+        "输入输出方向固定",
+        "输入输出分别配置储能电容"
+      ],
+      "anchor": {
+        "code": "C5456874",
+        "mpn": "CH213K",
+        "labels": {
+          "1": "GND",
+          "2": "VO-",
+          "3": "VI+"
+        }
+      },
+      "asset": "reverse-current-ideal-diode.topology.json"
+    },
+    {
+      "id": "lib.sy8089_buck_3v3_live",
+      "title": "SY8089 5V 转 3.3V 降压",
+      "category": "power",
+      "maturity": "topology_ready",
+      "constraints": [
+        "电感位于 LX 与输出之间",
+        "反馈分压、前馈电容与使能上拉完整",
+        "输入输出各有大小电容"
+      ],
+      "anchor": {
+        "code": "C78988",
+        "mpn": "SY8089AAAC",
+        "labels": {
+          "1": "EN",
+          "2": "GND",
+          "3": "LX",
+          "4": "IN",
+          "5": "FB"
+        }
+      },
+      "asset": "sy8089-buck-3v3.topology.json"
+    },
+    {
+      "id": "lib.esp32s3_module_system_live",
+      "title": "ESP32-S3 模组最小系统与启动接口",
+      "category": "mcu",
+      "maturity": "topology_ready",
+      "constraints": [
+        "保留全部 41 个物理引脚状态",
+        "RESET/BOOT 上拉和按键回路完整",
+        "USB 串联边界与外设 GPIO 显式暴露"
+      ],
+      "anchor": {
+        "code": "C2913201",
+        "mpn": "ESP32-S3-WROOM-1-N8R8",
+        "labels": {
+          "1": "GND",
+          "2": "3V3",
+          "3": "EN",
+          "4": "IO4",
+          "5": "IO5",
+          "6": "IO6",
+          "7": "IO7",
+          "8": "IO15",
+          "9": "IO16",
+          "10": "IO17",
+          "11": "IO18",
+          "12": "IO8",
+          "13": "IO19",
+          "14": "IO20",
+          "15": "IO3",
+          "16": "IO46",
+          "17": "IO9",
+          "18": "IO10",
+          "19": "IO11",
+          "20": "IO12",
+          "21": "IO13",
+          "22": "IO14",
+          "23": "IO21",
+          "24": "IO47",
+          "25": "IO48",
+          "26": "IO45",
+          "27": "IO0",
+          "28": "IO35",
+          "29": "IO36",
+          "30": "IO37",
+          "31": "IO38",
+          "32": "IO39",
+          "33": "IO40",
+          "34": "IO41",
+          "35": "IO42",
+          "36": "RXD0",
+          "37": "TXD0",
+          "38": "IO2",
+          "39": "IO1",
+          "40": "GND",
+          "41": "GND"
+        }
+      },
+      "asset": "esp32s3-module-system.topology.json"
+    },
+    {
+      "id": "lib.addressable_rgb_indicator_live",
+      "title": "可寻址 RGB 指示灯",
+      "category": "indicator",
+      "maturity": "topology_ready",
+      "constraints": [
+        "5V 供电并就近去耦",
+        "数据输入与未使用级联输出分开记录"
+      ],
+      "anchor": {
+        "code": "C2843785",
+        "mpn": "XL-5050RGBC-2812B",
+        "labels": {
+          "1": "VDD",
+          "2": "DOU",
+          "3": "GND",
+          "4": "DIN"
+        }
+      },
+      "asset": "addressable-rgb-indicator.topology.json"
+    },
+    {
+      "id": "lib.co2_temperature_humidity_live",
+      "title": "CO2 与温湿度组合传感",
+      "category": "sensing",
+      "maturity": "topology_ready",
+      "constraints": [
+        "主机 I2C 上拉一次",
+        "两个传感器间内部 I2C 边界独立",
+        "暴露焊盘逐脚接地"
+      ],
+      "anchor": {
+        "code": "C49191471",
+        "mpn": "STCC4-D-R3",
+        "labels": {
+          "8": "SCL_C",
+          "7": "VDD",
+          "6": "VDDIO",
+          "5": "SDA",
+          "4": "VSS",
+          "3": "ADDR",
+          "2": "SDA_C",
+          "1": "SCL"
+        }
+      },
+      "asset": "co2-temperature-humidity.topology.json"
+    },
+    {
+      "id": "lib.transistor_buzzer_driver_live",
+      "title": "三极管蜂鸣器驱动与续流保护",
+      "category": "audio",
+      "maturity": "topology_ready",
+      "constraints": [
+        "基极串阻与下拉完整",
+        "续流二极管跨接蜂鸣器",
+        "蜂鸣器 NC 脚保持悬空"
+      ],
+      "anchor": {
+        "code": "C94598",
+        "mpn": "MLT-5020",
+        "labels": {
+          "3": "NC",
+          "2": "-",
+          "1": "+"
+        }
+      },
+      "asset": "transistor-buzzer-driver.topology.json"
+    },
+    {
+      "id": "lib.spi_tft_backlight_driver_live",
+      "title": "SPI TFT 与背光开关",
+      "category": "display",
+      "maturity": "topology_ready",
+      "constraints": [
+        "显示通信与背光控制端口分离",
+        "背光三极管含基极下拉",
+        "显示 NC 脚保持悬空"
+      ],
+      "anchor": {
+        "code": "C2890616",
+        "mpn": "N096-1608TBBIG11-H13",
+        "labels": {
+          "1": "NC",
+          "2": "NC",
+          "3": "SDA",
+          "4": "SCL",
+          "5": "RS",
+          "6": "RESET",
+          "7": "CS",
+          "8": "GND",
+          "9": "NC",
+          "10": "VDD",
+          "11": "LEDK",
+          "12": "LEDA",
+          "13": "GND"
+        }
+      },
+      "asset": "spi-tft-backlight-driver.topology.json"
+    },
+    {
+      "id": "lib.rotary_encoder_input_live",
+      "title": "旋转编码器三路上拉输入",
+      "category": "button",
+      "maturity": "topology_ready",
+      "constraints": [
+        "A/B/按键三路各自上拉",
+        "公共端与外壳焊盘接地"
+      ],
+      "anchor": {
+        "code": "C41430892",
+        "mpn": "SIQ-02FVS3",
+        "labels": {
+          "A": "A",
+          "S": "S",
+          "C": "C",
+          "B": "B",
+          "1": "EH",
+          "2": "EH"
+        }
+      },
+      "asset": "rotary-encoder-input.topology.json"
+    },
+    {
+      "id": "lib.hlk_ld2401_switched_live",
+      "title": "HLK-LD2401 可控电源与接口",
+      "category": "sensing",
+      "maturity": "topology_ready",
+      "constraints": [
+        "PMOS 高边开关由 NPN 下拉控制",
+        "开关输出带大小去耦",
+        "UART、存在输出和未使用脚状态全部保留"
+      ],
+      "anchor": {
+        "code": "C48935080",
+        "mpn": "HLK-LD2401",
+        "labels": {
+          "1": "TX",
+          "2": "RX",
+          "3": "OUT",
+          "4": "GND",
+          "5": "VIN",
+          "6": "3.3V",
+          "7": "DM",
+          "8": "DP",
+          "9": "PB4",
+          "10": "GND"
+        }
+      },
+      "asset": "hlk-ld2401-switched.topology.json"
+    }
+  ]
+}

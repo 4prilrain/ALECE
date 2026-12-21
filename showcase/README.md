@@ -59,13 +59,15 @@ python -X utf8 -m alece station-status runs/station-13a/v2
 
 ## ESP32 最小系统
 
+**以下是历史反例，勿照图打样。** 旧版天线区与底板重叠，尽管 DRC 和飞线都是零。[对比新版摆位及重开测量](../docs/layout-review.md)。
+
 > 给我一块ESP32最小系统板。
 
 <img src="esp32.png" width="540" alt="ESP32 最小系统板，模组和两个外接排针">
 
 2026-12-16 · dev17.4.3 候选包 · DeepSeek Flash · 常规模式。用户确认方案后生成，模型负责该版接线。3 次尝试中，第 1 次规划后等待 120 秒仍未出现入口，计失败；第 2、3 次完成。图为第 2 次：48 × 46 mm、8 件、68 焊盘、127 段走线、22 过孔。第三次是 130 段走线。三次记录不能外推总体成功率。
 
-[下载可编辑工程](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-ESP32.zip) · [校验值](https://github.com/4prilrain/ALECE/releases/download/dev17.5/SHA256SUMS.txt) · [版本说明](../docs/preview.md#esp32-示例)
+[历史反例归档](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-ESP32.zip) · [校验值](https://github.com/4prilrain/ALECE/releases/download/dev17.5/SHA256SUMS.txt) · [版本说明](../docs/preview.md#esp32-示例)
 
 查看 `review.json` 和两页图纸，编辑前复制整个 `project` 目录。零飞线、DRC 0，但 ERC 有一组 27 个未接脚提示。需要外部稳压 3.3 V 和串口下载器，没有 USB 直连；未验证上电、下载和天线效果。
 

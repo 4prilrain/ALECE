@@ -8,7 +8,7 @@ from base64 import b64encode
 from collections import Counter
 from unicodedata import normalize
 
-from . import bridge_escape
+from . import bridge_escape, layout_rules
 from .eda.client import LCEDA, write
 from .intent import clean
 from .requirements import negated, number
@@ -204,16 +204,8 @@ def graph_board(spec):
             }
         )
         used += 1
-    if spec.get("placement_profile") == "module-1":
-        from .module_support import deck
-
-        if size := deck(parts):
-            return {
-                "board_mm": size,
-                "pages": pages,
-                "parts": parts,
-                "marks": [[22, 2, "ALECE", 38]],
-            }
+    if layout_rules.radio(parts) or spec.get("placement_profile") == "module-1":
+        return module_board(parts, pages)
     return {
         "board_mm": [14 + pitch_x * cols, 14 + pitch_y * rows],
         "pages": pages,
@@ -222,11 +214,28 @@ def graph_board(spec):
     }
 
 
+def module_board(parts, pages):
+    from .module_support import deck
+
+    size = deck(parts)
+    if not size:
+        raise layout_rules.LayoutError(
+            "这组器件无法按已验证的天线悬空布局放置，已停止生成。"
+        )
+    return {
+        "board_mm": size,
+        "pages": pages,
+        "parts": parts,
+        "marks": [[22, 2, "ALECE", 38]],
+        "measure_layout": True,
+    }
+
+
 def compose(spec):
     if spec["type"] == "graph":
         return graph_board(spec)
     if spec["type"] == "placement":
-        return {
+        design = {
             "board_mm": [105, 86 if len(spec["items"]) <= 4 else 172],
             "pages": [
                 {
@@ -253,6 +262,9 @@ def compose(spec):
                 for i, p in enumerate(spec["items"])
             ],
         }
+        if layout_rules.radio(design["parts"]):
+            return module_board(design["parts"], design["pages"])
+        return design
     require(spec["type"] == "bridge", "未知工程种类")
     n, shared = spec["count"], spec["shared"]
     if type(n) is not int or n not in range(1, 5) or type(shared) is not bool:
@@ -396,9 +408,9 @@ def compose(spec):
 
 
 def build(path, card, progress=lambda x: None):
+    design = compose(card["spec"])
     path.mkdir(exist_ok=False, parents=True)
     write(path / "decision.json", card)
-    design = compose(card["spec"])
     name = "ALECE-Design-" + uuid.uuid4().hex[:8]
     root = path / "core"
     project = root / "project"
@@ -416,6 +428,10 @@ def build(path, card, progress=lambda x: None):
         client = LCEDA(root, index)
         with client.session("write") as writer:
             drawing = client.invoke("compose", {"name": name, "design": design})
+            if design.get("measure_layout"):
+                layout_rules.validate(
+                    design["parts"], design["board_mm"], drawing.get("layout")
+                )
             if card["spec"]["type"] == "graph":
                 progress(
                     {
@@ -572,6 +588,10 @@ def check_nets(design, obs):
             require(not any(net for _, net in pads), "封装研究中存在意外的网络")
 
 
+def routing_complete(receipt):
+    return receipt.get("state") == "completed" and receipt.get("partial") is False
+
+
 def review(path):
     root = path / "core"
     project = root / "project"
@@ -600,6 +620,12 @@ def review(path):
     )
     files = sorted(project.rglob("*.esch2"))
     require(len(files) == count, "缺少图纸")
+    checks = {}
+    if design.get("measure_layout"):
+        for stage, data in [("before_route", draw.get("layout")), ("reopened", obs)]:
+            checks[stage] = layout_rules.validate(
+                design["parts"], design["board_mm"], data
+            )
     check_nets(design, obs)
     sheets = []
     for k, file in enumerate(files):
@@ -619,10 +645,8 @@ def review(path):
             "未回读到主回路走线",
         )
     elif spec["type"] == "graph":
-        require(
-            read(root / "graph_route.json")["identity"] == obs["identity"],
-            "布线会话工程不符",
-        )
+        route = read(root / "graph_route.json")
+        require(route["identity"] == obs["identity"], "布线会话工程不符")
     else:
         require(not lines, "封装研究不应有走线")
     drc = obs["drc"]
@@ -644,6 +668,12 @@ def review(path):
         "sheets": sheets,
         "manufacturing": False,
         "notes": notes(spec),
+        **({"layout_checks": checks} if checks else {}),
+        **(
+            {"routing_complete": routing_complete(route)}
+            if spec["type"] == "graph"
+            else {}
+        ),
     }
 
 
@@ -659,7 +689,7 @@ def notes(spec):
                 for item in spec.get("calculations", [])
             ],
             *spec["notes"],
-            "只验证了网表和封装对应关系。工程评审稿，需核对功能、供电和保护后再打样。",
+            "工程评审稿。网表和封装核对不能代替功能、供电、保护与实物验证，暂勿打样。",
         ]
     if spec["type"] == "placement":
         return ["仅按器件库实物封装排布，供尺寸和摆位评估，尚无电气接线。"]
@@ -730,7 +760,25 @@ def result(path, expected=None):
         return "data:image/png;base64," + b64encode(data).decode("ascii")
 
     decision = read(path / "decision.json")
+    # Re-evaluate archived geometry without rewriting the original snapshot.
+    spec = decision["spec"]
+    layout = None
+    if spec["type"] == "graph":
+        route = read(path / "core" / "graph_route.json")
+        summary = {**summary, "routing_complete": routing_complete(route)}
+    if spec["type"] in ("graph", "placement"):
+        parts = spec.get("items", [])
+        if spec["type"] == "placement":
+            parts = [dict(p, ref=f"U{i + 1}") for i, p in enumerate(parts)]
+        try:
+            if layout_rules.radio(parts):
+                layout = layout_rules.validate(
+                    parts, summary["board_mm"], read(path / "core" / "observe.json")
+                )
+        except layout_rules.LayoutError as exc:
+            layout = {"passed": False, "message": str(exc)}
     return {
+        "layout_check": layout,
         "id": path.name,
         "kind": "study",
         "usage": usage(decision["spec"]),

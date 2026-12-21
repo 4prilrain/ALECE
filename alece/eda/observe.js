@@ -37,13 +37,6 @@ const layers = await eda.pcb_Layer.getAllLayers();
 extra.enabled = layers.filter(l => l.type === 'SIGNAL' && l.layerStatus === 1).map(l => l.id);
 extra.stack = await eda.pcb_Layer.getStackup();
 if (input.station_layout || input.module_map) extra.designators = {};
-function measurePad(p) {
-    return {number:String(p.getState_PadNumber?.() ?? p.getState_Number()),
-        net:p.getState_Net(), x:p.getState_X(), y:p.getState_Y(), layer:p.getState_Layer(),
-        shape:p.getState_Pad(), hole:p.getState_Hole(),
-        rotation:p.getState_Rotation(), plated:p.getState_Metallization(),
-        dx:p.getState_HoleOffsetX?.(), dy:p.getState_HoleOffsetY?.()};
-}
 for (const c of await PC.getAll()) {
     const pins = await PC.getAllPinsByPrimitiveId(id(c));
     if (input.station_layout || input.module_map) {
@@ -69,11 +62,7 @@ for (const c of await PC.getAll()) {
 {
     const pads = await eda.pcb_PrimitivePad.getAll();
     extra.pad_count = pads.length;
-    extra.mounts = pads.filter(p => /^H[0-9]+$/.test(p.getState_PadNumber())).map(p => ({
-        number:p.getState_PadNumber(), layer:p.getState_Layer(), net:p.getState_Net(),
-        x:p.getState_X(), y:p.getState_Y(), hole:p.getState_Hole(), pad:p.getState_Pad(),
-        plated:p.getState_Metallization(), dx:p.getState_HoleOffsetX(), dy:p.getState_HoleOffsetY()
-    }));
+    extra.mounts = measureMounts(pads);
 }
 // Read persisted copper only. Never repair or refill during observation.
 const lines = await eda.pcb_PrimitiveLine.getAll();

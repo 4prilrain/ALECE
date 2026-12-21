@@ -27,9 +27,6 @@ def run():
         patch.dict(os.environ, {"ALECE_DEEPSEEK_API_KEY": ""}),
         patch("alece.providers.post", side_effect=answer),
     ):
-        root = Path(__file__).resolve().parents[1] / "runs"
-        app.desk.boards = root / "examples"
-        app.desk.examples = root / "station-13a"
         for name, label in [("one", "实验室模型"), ("two", "本机模型")]:
             app.desk.configure(
                 "standard", None, True, form={**FORM, "model": name, "label": label}

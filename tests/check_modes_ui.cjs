@@ -150,9 +150,9 @@ const path = require("node:path");
     await quick("pro");
     assert.equal(await p.locator("#start").count(), 0);
     assert.match(await p.inputValue("#words"), /分压/);
-    await p.click("[data-act=open][data-value=sample1]");
-    await p.waitForSelector("[data-act=boardStep]");
     if (process.env.MODE_FREECAD) {
+      await p.click("[data-act=open][data-value=station-20261214-120000-11111111]");
+      await p.waitForSelector("[data-act=boardStep]");
       await settings();
       await p.click("[data-page=tools]");
       const python = await p.inputValue("#path-freecad");

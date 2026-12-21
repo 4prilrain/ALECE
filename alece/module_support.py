@@ -2,7 +2,7 @@
 
 import re
 
-from . import requirements
+from . import layout_rules, requirements
 from .active_sheet import CAPS, RESISTORS
 from .blocks import PARTS
 
@@ -157,13 +157,13 @@ def deck(placed):
     chips = [
         p
         for p in placed
-        if p["mpn"].upper() in MODULES and p["package"] == "SMD,25.5x18mm"
+        if (p["mpn"].upper(), p["code"], p["package"]) == layout_rules.WROOM
     ]
-    rc = [p for p in placed if p["package"] == "0603" and len(p["pins"]) == 2]
+    rc = [p for p in placed if p["package"] == "0603" and len(p.get("pins", {})) == 2]
     ports = [
         p
         for p in placed
-        if p["package"] == "插件,P=2.54mm" and 4 <= len(p["pins"]) <= 6
+        if p["package"] == "插件,P=2.54mm" and 4 <= len(p.get("pins", {})) <= 6
     ]
     if (
         len(chips) != 1
@@ -174,10 +174,17 @@ def deck(placed):
         return None
     # Pad 2 is 7.73 mm left and 9 mm below the origin on the observed footprint.
     # The antenna end points left. Keep all support components below the module.
-    chips[0].update(pcb_mm=[16.5, 28, 0], offset=10.8)
-    rc.sort(key=lambda p: {"100nF": 0, "10uF": 1, "1uF": 2}.get(p.get("nominal"), 3))
+    chip = chips[0]
+    # First row copper starts at x≈0.525; antenna ends at x≈-0.30.
+    chip.update(pcb_mm=[10, 28, 0], offset=10.8)
+    cap = layout_rules.bypass(rc, chip) if "pins" in chip else None
+    if "pins" in chip and not cap:
+        raise layout_rules.LayoutError("模组 3V3 和 GND 之间需要一颗 100 nF 去耦电容。")
+    rc.sort(
+        key=lambda p: 0 if p is cap else {"10uF": 1, "1uF": 2}.get(p.get("nominal"), 3)
+    )
     for i, p in enumerate(rc):
-        p.update(pcb_mm=[8.8 + 4.6 * i, 15.4, 0], offset=1.6)
+        p.update(pcb_mm=[3.0 + 4.6 * i, 15.5, 0], offset=1.6)
     for i, p in enumerate(ports):
         p.update(pcb_mm=[14 + 20 * (i % 2), 10.7 - 4.6 * (i // 2), 0], offset=2.0)
     return [48, 46]

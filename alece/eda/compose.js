@@ -47,7 +47,7 @@ for (const [k,page] of pages.entries()) {
         check(seen.size===Object.keys(p.pins).length,'Missing pins '+p.ref);
     }
     await pause(500);
-    check(await SD.save(),'Sheet save');
+    check((await SD.save()) === true,'Sheet save');
     await pause(700);
 }
 await openDoc(identity.pcb);
@@ -75,5 +75,16 @@ for(const [i,[x,y]] of [[4,4],[width-4,4],[4,height-4],[width-4,height-4]].entri
     const d=mm(3.2);
     check(await eda.pcb_PrimitivePad.create(12,'H'+(i+1),mm(x),mm(y),0,['ELLIPSE',d,d],'',['ROUND',d],0,0,0,false,0),'Mount');
 }
-await pause(700);check(await PD.save(),'Board save');await pause(1000);
-return {identity,sheetIds,count:components.length};
+await pause(700);check((await PD.save()) === true,'Board save');await pause(1000);
+const result = {identity,sheetIds,count:components.length};
+if (input.design.measure_layout) {
+    const placed = [];
+    for (const c of await PC.getAll()) {
+        const pins = await PC.getAllPinsByPrimitiveId(id(c));
+        placed.push({ref:ref(c), code:c.getState_SupplierId(), side:c.getState_Layer(),
+            at:[c.getState_X(), c.getState_Y(), c.getState_Rotation()], geometry:pins.map(measurePad)});
+    }
+    result.layout = {placed, mounts:measureMounts(await eda.pcb_PrimitivePad.getAll()),
+        outline:await eda.pcb_PrimitivePolyline.getAll(undefined,11)};
+}
+return result;

@@ -153,10 +153,10 @@ class BeginnerDesign(unittest.TestCase):
             "IO22",
         ]
         lib = {
-            "C100": {
+            "C701341": {
                 "mpn": "ESP32-WROOM-32E-N4",
                 "package": "SMD,25.5x18mm",
-                "code": "C100",
+                "code": "C701341",
                 "labels": {str(i): v for i, v in enumerate(names, 1)},
             }
         }

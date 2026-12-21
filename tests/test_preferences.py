@@ -214,3 +214,23 @@ class Preferences(unittest.TestCase):
                 self.desk.tool_path(tool, "check", str(python))
         with self.assertRaises(Notice):
             self.desk.tool_path("other", "browse")
+
+    def test_third_party_migration_and_persisted_opt_out(self):
+        self.assertTrue(self.data["general"]["third_party"])
+        self.desk.configure("standard", None, False, options=self.data)
+        path = self.desk.settings.path
+        legacy = json.loads(path.read_text("utf8"))
+        del legacy["options"]["general"]["third_party"]
+        path.write_text(json.dumps(legacy), "utf8")
+        self.assertTrue(
+            Desk(self.root).settings.public()["options"]["general"]["third_party"]
+        )
+        self.data["general"]["third_party"] = False
+        self.desk.configure("standard", None, False, options=self.data)
+        fresh = Desk(self.root)
+        fresh.configure("standard", None, False, options=legacy["options"])
+        self.assertFalse(fresh.settings.public()["options"]["general"]["third_party"])
+        for invalid in (1, "false", None):
+            self.data["general"]["third_party"] = invalid
+            with self.assertRaises(Notice):
+                self.desk.configure("standard", None, False, options=self.data)

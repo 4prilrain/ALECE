@@ -1,5 +1,4 @@
 "use strict";
-// The first page is a blank design, not the first sample in the library.
 const projectNames = {
   study: 'PCB 初版',
   interface: "数字信号缓冲子板",
@@ -69,17 +68,19 @@ function studyIntro(s) {
 function studyCanvas(d) {
   const s = d.study;
   const info = s.type === 'placement' ? '仅封装摆位' : s.traces+' 段走线 · '+s.vias+' 个过孔 · '+s.ratlines+' 条飞线';
-  const issues = s.drc || s.erc || s.sheet_errors || s.ratlines || s.drc_state !== 'passed';
+  const routeWarning = s.routing_complete === false ? '<p role="alert">自动布线未确认完整完成。仅供编辑，请检查连接，暂勿打样。</p>' : '';
+  const warning = routeWarning + (d.layout_check ? `<p role="status"><strong>${d.layout_check.passed ? "布局核对" : "布局未通过 · 暂勿打样"}</strong> · ${esc(d.layout_check.message)}</p>` : "");
+  const issues = routeWarning || d.layout_check?.passed === false || s.drc || s.erc || s.sheet_errors || s.ratlines || s.drc_state !== 'passed';
   if (s.type === 'graph' && plainDesign()) {
-    const problems = s.ratlines || s.drc || s.sheet_errors || s.drc_state !== 'passed';
-    const outcome = problems ? '还需检查部分连接，暂时不要下单。' : '已保存可编辑的电路板和原理图。' + (s.erc ? '部分连接还需要复核，打样前请先检查。' : '');
+    const problems = routeWarning || s.ratlines || s.drc || s.sheet_errors || s.drc_state !== 'passed';
+    const outcome = d.layout_check?.passed === false ? '此版本仅供查看，请先修正布局。' : problems ? '还需检查部分连接，暂时不要下单。' : '已保存可编辑的电路板和原理图。' + (s.erc ? '部分连接还需要复核，打样前请先检查。' : '');
     const pages = btn('studyPage','电路板','outline',0)+d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('');
-    return `<div class="report idea native-view" id="idea"><div class="folio">${ic('board')} 嘉立创 EDA / ${s.board_mm.join(' × ')} mm</div><h2>电路板初版</h2><p>${outcome}</p>${d.usage ? '<p>'+esc(d.usage)+'</p>' : ''}<div class="actions">${pages}</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="${d.layout}"></div><details class="engineering"><summary>查看设计和检查记录</summary><p>${info} · DRC ${esc(s.drc_state)} / ${s.drc} · ERC ${s.erc} · 图框 ${s.sheet_errors}</p><p>${esc((d.open_pins||[]).join('、'))}</p><ul>${serialList(s.notes)}</ul><p>${esc(Object.entries(s.violations).map(([k,v])=>k+' × '+v).join(' · '))}</p></details></div>`;
+    return `<div class="report idea native-view" id="idea"><div class="folio">${ic('board')} 嘉立创 EDA / ${s.board_mm.join(' × ')} mm</div><h2>电路板初版</h2><p>${outcome}</p>${warning}${d.usage ? '<p>'+esc(d.usage)+'</p>' : ''}<div class="actions">${pages}</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="${d.layout}"></div><details class="engineering"><summary>查看设计和检查记录</summary><p>${info} · DRC ${esc(s.drc_state)} / ${s.drc} · ERC ${s.erc} · 图框 ${s.sheet_errors}</p><p>${esc((d.open_pins||[]).join('、'))}</p><ul>${serialList(s.notes)}</ul><p>${esc(Object.entries(s.violations).map(([k,v])=>k+' × '+v).join(' · '))}</p></details></div>`;
   }
   const checks = s.notes.filter(x=>x.includes('按高阻负载估算'));
   const summary = (checks.length ? '<p>'+checks.map(esc).join('<br>')+'</p>' : '') +
     (d.open_pins?.length ? '<p>图中未接的引脚：'+esc(d.open_pins.join('、'))+'。以实际网络为准。</p>' : '');
-  return '<div class="report idea native-view" id="idea"><div class="folio">'+ic('board')+' 嘉立创 EDA / '+s.board_mm.join(' × ')+' mm</div><h2>'+esc(s.title)+'</h2><p>'+s.parts+' 件器件 · '+info+'</p><div class="actions">'+btn('studyPage','PCB','outline',0)+d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('')+'</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="'+d.layout+'"></div>'+summary+'<p>'+esc(s.notes.at(-1))+'</p><details class="engineering"'+(issues?' open':'')+'><summary>工程核对 · DRC '+(s.drc_state==='passed'?s.drc:esc(s.drc_state)+' / '+s.drc)+' · ERC '+s.erc+' · 图框问题 '+s.sheet_errors+'</summary><p>'+esc(s.notes.slice(0,-1).filter(x=>!checks.includes(x)).join(' '))+'</p><p>'+esc(Object.entries(s.violations).map(([k,v])=>k+' × '+v).join(' · '))+'</p></details></div>';
+  return '<div class="report idea native-view" id="idea"><div class="folio">'+ic('board')+' 嘉立创 EDA / '+s.board_mm.join(' × ')+' mm</div><h2>'+esc(s.title)+'</h2><p>'+s.parts+' 件器件 · '+info+'</p>'+warning+'<div class="actions">'+btn('studyPage','PCB','outline',0)+d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('')+'</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="'+d.layout+'"></div>'+summary+'<p>'+esc(s.notes.at(-1))+'</p><details class="engineering"'+(issues?' open':'')+'><summary>工程核对 · DRC '+(s.drc_state==='passed'?s.drc:esc(s.drc_state)+' / '+s.drc)+' · ERC '+s.erc+' · 图框问题 '+s.sheet_errors+'</summary><p>'+esc(s.notes.slice(0,-1).filter(x=>!checks.includes(x)).join(' '))+'</p><p>'+esc(Object.entries(s.violations).map(([k,v])=>k+' × '+v).join(' · '))+'</p></details></div>';
 }
 function canDesign(d) {
   return !!(d?.architecture && !d.alignment?.blocked && !d.parts?.path && !d.io_trial && !d.measurement && !d.wiring && !d.active_sheet && env.eda && selected && !current());
@@ -329,7 +330,7 @@ function projectCanvas(d) {
         ),
       )
       .join("")}</div>
-    <p class="sheet-note">${document.documentElement.lang === "en" ? (selected ? "Send to preview a design. Drawing requires confirmation." : "Explore examples or write a request. Only Send contacts a model.") : !selected ? "可以先看示例或写下需求。选好模型后，只有点发送才会开始设计。" : allowed("auto") ? "只向所选模型发送需求。自动绘制需要本次授权，关键条件缺失时暂停。" : "先看使用方案，再判断哪些部分能画。点发送才会请求模型，绘图前会另外确认。"}</p></section>`;
+    <p class="sheet-note">${document.documentElement.lang === "en" ? (selected ? "Send to preview a design. Drawing requires confirmation." : "Describe what you want to make. Only Send contacts a model.") : !selected ? "可以先写下需求。选好模型后，只有点发送才会开始设计。" : allowed("auto") ? "只向所选模型发送需求。自动绘制需要本次授权，关键条件缺失时暂停。" : "先看使用方案，再判断哪些部分能画。点发送才会请求模型，绘图前会另外确认。"}</p></section>`;
 }
 function projectNext(d) {
   if (d?.study) return '<div class="actions">'+btn('folder','打开工程目录','primary')+btn('resumeIdea','回到设计方案','outline')+'</div>';

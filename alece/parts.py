@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import active_devices, measurement, nominal, providers, requirements
+from . import active_devices, knowledge, measurement, nominal, providers, requirements
 from .architecture import per_channel_rate
 from .circuit import fields, require
 from .eda.client import LCEDA, write
@@ -142,8 +142,12 @@ def propose(card, text, focus, provider, *, for_design=False):
             for q, ref in REFERENCES.items()
         },
     }
+    if primary := knowledge.primary_parts(card["description"]):
+        body["primary_parts"] = primary
     if for_design:
         body.update(nominal.hints(card["description"]))
+        for mpn, hint in knowledge.requested_parts(card["description"]).items():
+            body["reference_parts"].setdefault(mpn, hint)
         body["reference_parts"].update(
             {
                 "ESP32-WROOM-32E-N4": "ESP32 3.3 V 模组，非原生 USB；仅在匹配用户指定系列时选择"
@@ -154,7 +158,8 @@ def propose(card, text, focus, provider, *, for_design=False):
         body,
         providers.credential(provider),
         parse=parse,
-        prompt=DESIGN_PROMPT if for_design else PROMPT,
+        prompt=(DESIGN_PROMPT if for_design else PROMPT)
+        + "优先使用厂商资料 reference_index 和 primary_parts；第三方提示仅作补充，不能替代嘉立创查库。",
         schema=FORMAT,
         name="part_queries",
     )[0]

@@ -24,7 +24,9 @@
 
 ## Quick start
 
-**[Download for Windows x64](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-dev17.5-windows-x64.zip)** · [17.5 release notes and checksums](https://github.com/4prilrain/ALECE/releases/tag/dev17.5) · [ESP32 project](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-ESP32.zip)
+**Current source (unreleased):** Run `python ALECE.pyw` with Python 3.11+. The workbench no longer includes projects and now supports [ESP32 antenna checks](docs/layout-review.md) and optional third-party references. The older dev17.5 ZIP below still includes six examples. Do not fabricate the old ESP32 layout.
+
+**[Download for Windows x64](https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-dev17.5-windows-x64.zip)** · [17.5 release notes and checksums](https://github.com/4prilrain/ALECE/releases/tag/dev17.5)
 
 Extract the entire ZIP to a new writable folder and run `ALECE.exe`. No Python installation is required. You can open six included examples or [check a board](#try-it-offline) without an API key. For English navigation, go to **设置 → 常规设置 → 工作台语言**, choose **English**, then select **应用设置**. Project text, prompts and some tool messages stay in their original language.
 
@@ -106,9 +108,11 @@ python -X utf8 -m unittest discover -s tests -t .
 
 - [CLI guide](docs/cli.en.md) · Build an approved proposal, audit saved records and diagnose or repair a connection in a copy.
 - [Preview notes (Chinese)](docs/preview.md) · Model setup, EDA prerequisites, results and limits.
-- [Build and test (Chinese)](docs/build.md) · Optional replay data, UI checks and Windows packaging.
+- [Build and test (Chinese)](docs/build.md) · UI fixtures, browser checks and Windows packaging.
 
 ## License
+
+**Third-party material:** [easyeda-agent Skills v1.27.0](third_party/easyeda-agent/README.md) (© 2026 zhoushoujianwork and contributors, [MIT](third_party/easyeda-agent/LICENSE)). Settings → General lists primary references and lets you toggle third-party hints (on by default). Manufacturer and LCEDA sources always take priority. `python -X utf8 -m alece knowledge USB-C` follows this preference; `python -X utf8 -m alece knowledge C701341 --primary-only` only searches local primary notes. Opening originals requires network access. No offline hit confirms availability or a verified design.
 
 ALECE source code is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
 

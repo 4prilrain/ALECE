@@ -40,6 +40,7 @@ jobs:
         run: python -m ruff check .
       - if: matrix.python == '3.12'
         run: python -m ruff format --check .
+      - run: python tools/easyeda_index.py
       - run: python -m unittest discover -s tests -t .
       - run: python ALECE.pyw --check
 
@@ -59,15 +60,18 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node tools/check_scripts.cjs
-      - name: Verify and unpack public replay data
+      - name: Isolate legacy station fixtures for UI tests only
         shell: pwsh
         run: |
+          Set-Location $env:RUNNER_TEMP
           Invoke-WebRequest -Uri 'https://github.com/4prilrain/ALECE/releases/download/dev17.5/ALECE-examples.zip' -OutFile samples.zip -MaximumRetryCount 2
           if ((Get-FileHash samples.zip).Hash -ne 'ba87dfed602899570322715da06815eff84cccbcc851bf076f0f2c57f3213dc5') { throw 'Unexpected sample archive' }
-          Expand-Archive -LiteralPath samples.zip -DestinationPath .
+          Expand-Archive -LiteralPath samples.zip -DestinationPath ui-fixtures
       - run: python ALECE.pyw --check
       - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.62.1
       - name: Run browser regressions with simulated models
+        env:
+          ALECE_TEST_STATIONS: ${{ runner.temp }}/ui-fixtures/runs/station-13a
         shell: pwsh
         run: |
           foreach ($suite in 'workbench','modes','preferences','guidance','parts','interface','io','measurement') {
@@ -78,4 +82,4 @@ jobs:
           }
       - run: python -m pip install pyinstaller==6.22.3
       - name: Build, extract and self-test the Windows executable
-        run: python tools/build_windows.py samples.zip
+        run: python tools/build_windows.py
