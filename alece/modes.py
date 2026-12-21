@@ -16,7 +16,7 @@ def preset(base):
         "permissions": {
             "parts": True,
             "draw": True,
-            "step": base in ("pro", "super"),
+            "step": base in (DEFAULT, "pro", "super"),
             "auto": base == "super",
         },
     }

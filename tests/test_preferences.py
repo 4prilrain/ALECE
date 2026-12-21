@@ -256,6 +256,8 @@ class Preferences(unittest.TestCase):
             (self.policy, "name", "常规模式"),
             (self.policy["permissions"], "auto", True),
             (self.policy["permissions"], "step", 1),
+            (self.data["modes"]["standard"]["permissions"], "auto", True),
+            (self.data["modes"]["teach"]["permissions"], "step", True),
             (self.data["general"], "language", "xx"),
             (self.data["tools"], "freecad", str(self.root / "not-installed.exe")),
         ):
@@ -266,6 +268,34 @@ class Preferences(unittest.TestCase):
             ):
                 self.desk.configure(CUSTOM, None, False, options=self.data)
             self.assertEqual(path.read_bytes(), before)
+
+    def test_standard_step_migrates_only_the_builtin_once(self):
+        standard = self.data["modes"]["standard"]["permissions"]
+        self.assertTrue(standard["step"])
+        self.assertFalse(standard["auto"])
+        self.assertFalse(self.data["modes"]["teach"]["permissions"]["step"])
+        self.policy["base"] = "standard"
+        self.policy["permissions"]["step"] = False
+        standard.update(step=False, draw=False)
+        self.desk.configure(CUSTOM, None, False, options=self.data)
+        path = self.desk.settings.path
+        saved = json.loads(path.read_text("utf8"))
+        del saved["mode_defaults_version"]
+        path.write_text(json.dumps(saved), "utf8")
+        fresh = Desk(self.root)
+        prefs = fresh.settings.public()
+        self.assertEqual(prefs["mode"], CUSTOM)
+        standard["step"] = True
+        self.assertEqual(prefs["options"], self.data)
+        self.assertEqual(json.loads(path.read_text("utf8")), saved)
+        standard["step"] = False
+        fresh.configure("standard", None, False, options=self.data)
+        reopened = Desk(self.root)
+        self.assertEqual(reopened.settings.public()["options"], self.data)
+        with self.assertRaisesRegex(Notice, "FreeCAD"):
+            reopened.board_step("sample1", "v", 1.6, "standard")
+        with self.assertRaisesRegex(Notice, "FreeCAD"):
+            reopened.external_step("draft", "standard")
 
     def test_freecad_environment_requires_the_bundled_interpreter(self):
         cad = self.root / "CAD" / "bin"
@@ -310,7 +340,10 @@ class Preferences(unittest.TestCase):
                     side_effect=lambda *_: mechanical.executable(),
                 ),
             ):
-                self.assertEqual(fresh.board_step("sample1", "v", 1.6, "pro"), python)
+                for mode in ("standard", "pro", "super"):
+                    self.assertEqual(
+                        fresh.board_step("sample1", "v", 1.6, mode), python
+                    )
             done = threading.Event()
             used = []
 

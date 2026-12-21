@@ -72,7 +72,10 @@ function lesson(d) {
 function modeSheet(d) {
   if (!d || (d.alignment?.blocked && workMode !== "super")) return "";
   if (workMode === "teach") return lesson(d);
-  if (!["pro", "super"].includes(workMode)) return "";
+  if (workMode === "standard")
+    return d.board?.checks && allowed("step")
+      ? btn("boardStep", ic("cube") + tr("导出板框 STEP", "Export board STEP"), "link")
+      : "";
   const p = d.proposal,
     c = d.board?.checks,
     r = d.run,

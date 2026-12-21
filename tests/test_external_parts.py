@@ -114,9 +114,9 @@ class ExternalParts(unittest.TestCase):
             patch("alece.mechanical.executable", return_value=Path("python.exe")),
         ):
             with self.assertRaises(workbench.Notice):
-                self.desk.external_step(out["save_key"], "standard")
+                self.desk.external_step(out["save_key"], "teach")
             picker.assert_not_called()
             self.assertTrue(
-                self.desk.external_step(out["save_key"], "pro")["cancelled"]
+                self.desk.external_step(out["save_key"], "standard")["cancelled"]
             )
             picker.assert_called_once_with("switch")

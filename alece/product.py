@@ -80,7 +80,17 @@ def verify(root, spec, panel, bindings):
         )
 
 
-def guide(spec, panel, solid):
+def case_note(solid, status):
+    if solid:
+        return "FreeCAD 已回读 STEP 和 STL，壳体与键帽静止、按下位置的干涉检查通过。"
+    reason = {
+        "disabled": "当前模式关闭了 FreeCAD，请在「设置 → 工作模式」中启用后重新生成。",
+        "unavailable": "未找到可用的 FreeCAD，请在「设置 → 本机工具」中配置后重新生成。",
+    }.get(status, "")
+    return "仅生成了 OpenSCAD 源文件，未执行基本装配检查。" + reason
+
+
+def guide(spec, panel, solid, status=None):
     lines = [
         "# 装配与验收 · 设计待复核，非下单许可",
         "先在嘉立创 EDA 专业版中打开 core/project 下的原生工程。核对 audit.json 中的布线、飞线、图纸和 ERC/DRC 结果。有未通过项时禁止生产。即使生成了制造预审文件，仍须逐层检查 CAM、槽孔、极性、库存和回流路径。",
@@ -112,11 +122,7 @@ def guide(spec, panel, solid):
         "1. 先由工程人员检查短路、极性与供电。在装壳前按住 BOOTSEL 接电脑，从 https://circuitpython.org/board/raspberry_pi_pico/ 获取匹配 Pico 的 CircuitPython 11 UF2，复制到 RPI-RP2。待 CIRCUITPY 出现，将 firmware 目录内所有文件复制到根目录（先备份已有程序）。没有自动烧录。",
         "2. 查串口有无报错，依按键表逐个操作，检查连击、同时触发、旋钮方向和显示刷新。程序未经过真机验收。",
         "3. "
-        + (
-            "case 内有 STEP、STL 和 OpenSCAD 源。"
-            if solid
-            else "case 内有 OpenSCAD 源；渲染导出 STL，或在专业/超能模式配置并授权 FreeCAD 后重新生成。"
-        )
+        + case_note(solid, status)
         + f"打印 base 和 lid 各 1 件、cap 共 {len(panel['keys'])} 件。方形键面边长 {panel.get('cap_mm', 16)} mm。先试打一个键帽。核对装配间隙、按键行程、接口插拔、模块高度及螺柱尺寸。",
         f"4. 断电后将键帽从上盖内侧穿出，板放入下壳，接口对准开孔；合盖后从底部用 {len(panel['mounts'])} 颗 M2×14 塑料自攻螺钉固定，确认不压迫元件。复测各操作。",
     ]
@@ -175,10 +181,11 @@ def build(dest, card, update, allow_step):
     bindings = panel_firmware.generate(dest / "firmware", spec, actual)
     try:
         solid = panel_case.generate(dest / "case", actual, allow_step)
-    except subprocess.SubprocessError as exc:
-        raise ValueError("外壳未通过 FreeCAD 生成与回读，未交付工程。") from exc
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("外壳文件生成或 FreeCAD 检查失败，未交付工程。") from exc
+    status = "passed" if solid else "unavailable" if allow_step else "disabled"
     verify(dest, spec, actual, bindings)
-    (dest / "ASSEMBLY.md").write_text(guide(spec, actual, solid), "utf8")
+    (dest / "ASSEMBLY.md").write_text(guide(spec, actual, solid, status), "utf8")
     blockers = issues(report)
     if not blockers:
         update(
@@ -194,6 +201,7 @@ def build(dest, card, update, allow_step):
         dict(
             nets=graph["nets"],
             solid=solid,
+            case_check=status,
             order_ready=False,
             blockers=blockers,
             exported=not blockers,
@@ -395,5 +403,6 @@ def result(root, expected=None):
             if audit["blockers"]
             else "已导出制造预审文件，仍需复核 CAM 和实物装配。"
         )
+        + case_note(audit["solid"], audit.get("case_check"))
         + "不可直接下单。",
     }

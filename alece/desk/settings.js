@@ -13,7 +13,7 @@ const styles = {
     name: "常规模式",
     icon: "conversation",
     brief: "用日常语言描述想法",
-    detail: "用日常语言说出想法，只需决定想要的效果。",
+    detail: "用日常语言说出想法。生成交互整机时自动调用本机 FreeCAD 检查外壳和按键。",
     heading: "你想让它帮你做什么？",
     lead: "说说你在什么情况下，希望发生什么。不用先选芯片，也不用知道怎么接线。",
   },
@@ -47,7 +47,7 @@ const englishStyles = {
   standard: [
     "Standard",
     "Describe the result in plain language",
-    "Describe what should happen. Leave the choice of components and wiring to ALECE.",
+    "Describe the result. Interactive builds use local FreeCAD to check the case and keys.",
     "What should your board do?",
     "Describe what should happen and when. No need to choose a chip or work out the wiring.",
   ],
@@ -134,6 +134,11 @@ function policyDetail(item) {
     return tr(
       "自主规划和复核。绘制前由你确认。",
       "Plan and review autonomously. You confirm before drawing.",
+    );
+  if (item.base === "standard" && !item.permissions.step)
+    return tr(
+      "用日常语言说出想法。已关闭 FreeCAD 基本装配检查。",
+      "Describe the result in plain language. FreeCAD assembly checks are off.",
     );
   if (item.base === "pro" && !item.permissions.step)
     return tr(
@@ -423,11 +428,10 @@ function modePane() {
       "step",
       tr("调用 FreeCAD", "Run FreeCAD"),
       tr(
-        "导出板框 STEP，或为交互整机生成并回读外壳和键帽 STEP、STL。",
-        "Export board STEP or generate and reopen STEP and STL enclosure parts for interactive designs.",
+        "生成交互整机时自动检查壳体与键帽干涉，回读 STEP、STL。也可导出板框或手动匹配自购件模型。",
+        "Check case and keycap fit and reopen STEP/STL during interactive builds. Also allow board export and manual part matching.",
       ),
-      !["pro", "super"].includes(base) &&
-        tr("专业或超能模式可用。", "Professional or Super only."),
+      base === "teach" && tr("教学模式不可用。", "Unavailable in Teaching mode."),
     ],
     [
       "auto",
@@ -467,7 +471,7 @@ function modePane() {
     } else if (el.id === "modeBase") {
       current.base = el.value;
       // Changing the base cannot silently elevate previously disabled capabilities.
-      if (!["pro", "super"].includes(current.base)) flags.step = false;
+      if (current.base === "teach") flags.step = false;
       if (current.base !== "super") flags.auto = false;
       modePane();
       $("#modeBase").focus({ preventScroll: true });
@@ -506,7 +510,7 @@ function changePolicy(action) {
     item.permissions = {
       parts: true,
       draw: true,
-      step: ["pro", "super"].includes(item.base),
+      step: item.base !== "teach",
       auto: item.base === "super",
     };
   }
@@ -536,8 +540,8 @@ function toolsPane() {
       "cube",
       "FreeCAD",
       tr(
-        "导出板框 STEP 模型。选择 FreeCAD.exe 或它自带的 python.exe。",
-        "Export a STEP outline. Choose FreeCAD.exe or its bundled python.exe.",
+        "基本装配检查与 STEP、STL 导出。选择 FreeCAD.exe 或它自带的 python.exe。",
+        "Basic assembly checks and STEP/STL export. Choose FreeCAD.exe or its bundled python.exe.",
       ),
       tr(
         "https://www.freecad.org/zh/download/",

@@ -159,18 +159,24 @@ def diagnose(projects, settings, *, provider=None, english=False, startup=False)
                     "Required commands unavailable. Check the Pro version and path.",
                 ),
             )
+        enabled = prefs["options"]["modes"][prefs["mode"]]["permissions"]["step"]
         add(
             "freecad",
             "FreeCAD",
-            bool(tools["freecad"]) and mechanical.SCRIPT.is_file(),
+            enabled
+            and bool(tools["freecad"])
+            and mechanical.SCRIPT.is_file()
+            and mechanical.SCRIPT.with_name("case_step.py").is_file(),
             tr(
-                "已找到 STEP 导出环境，未执行导出。",
-                "STEP tools found. Export not tested.",
+                "已找到 FreeCAD。生成交互整机时自动检查壳体和键帽，本次诊断未运行检查。",
+                "FreeCAD found. Case and keycap checks run during interactive builds, not diagnostics.",
             ),
             tr(
-                "仅导出 STEP 时需要。请选择 FreeCAD 安装目录。",
-                "Only needed for STEP export. Select the FreeCAD folder.",
-            ),
+                "无法执行基本装配检查，请检查 FreeCAD 安装路径和 ALECE 文件。",
+                "Assembly checks unavailable. Check the FreeCAD path and ALECE files.",
+            )
+            if enabled
+            else tr("当前模式未启用 FreeCAD。", "FreeCAD is disabled in this mode."),
             optional=True,
         )
     return {

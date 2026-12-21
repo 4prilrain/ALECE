@@ -454,8 +454,8 @@ class Desk:
 
     @design_action
     def board_step(self, name, expected_version, thickness, work_mode):
-        if work_mode not in ("pro", "super") or not isinstance(expected_version, str):
-            raise Notice("请在专业或超能模式中打开已核对的 PCB。")
+        if not isinstance(expected_version, str):
+            raise Notice("请先打开已核对的 PCB 版本。")
         if not modes.permitted("step"):
             raise Notice("当前模式未启用 FreeCAD，可在设置的工作模式中开启。")
         board = self.result(name, expected_version)
@@ -476,8 +476,8 @@ class Desk:
 
     @design_action
     def external_step(self, source, work_mode):
-        if work_mode not in ("pro", "super") or not modes.permitted("step"):
-            raise Notice("请在专业或超能模式下启用 FreeCAD。")
+        if not modes.permitted("step"):
+            raise Notice("当前模式未启用 FreeCAD，可在设置的工作模式中开启。")
         if not isinstance(source, str):
             raise Notice("请重新打开草案。")
         if saved_outline(source):

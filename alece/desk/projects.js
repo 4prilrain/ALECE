@@ -166,12 +166,13 @@ function externalView(d) {
   if (!plan) return "";
   let layout = "";
   if (plan.centres_mm.length) {
+    const hint = freecadHint();
     const [w,h] = plan.size_mm, s = (plan.pitch_mm || 1) - 1;
     const cells = !plan.pitch_mm ? `<rect width="${w}" height="${h}" fill="#fff" stroke="#76af9b" stroke-width=".5"/>` : plan.centres_mm.map(([x,y],i) =>
       `<rect x="${x-s/2}" y="${y-s/2}" width="${s}" height="${s}" fill="#fff" stroke="#76af9b" stroke-width=".25" rx="1.5"/><text x="${x}" y="${y+1}" text-anchor="middle" font-size="3.5" fill="#134c45">K${i+1}</text>`).join("");
     layout = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="124" role="img" aria-label="装配预留区">${cells}</svg>
       <details><summary>预留区 ${w} × ${h} mm · 查看中心坐标</summary><p>${plan.centres_mm.map(([x,y],i)=>`位置 ${i+1} (${x}, ${y})`).join(" · ")}</p></details>
-      ${allowed("step") && env.freecad ? btn("externalStep", "匹配本地 STEP 模型", "outline") : "<p>专业或超能模式启用 FreeCAD 后，可选择本地 STEP 模型。</p>"}`;
+      ${hint ? `<p>${hint}</p>` : btn("externalStep", "匹配本地 STEP 模型", "outline")}`;
   }
   return `<section class="payload" id="externalParts"><b>自购与装配 · 不计入贴片采购</b>${externalLines(plan).map(t=>`<p>${esc(t)}</p>`).join("")}${layout}<small>${esc(plan.note)}</small></section>`;
 }
@@ -305,6 +306,21 @@ function downloadBrief() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+function freecadHint() {
+  if (!allowed("step"))
+    return workMode === "teach"
+      ? tr("教学模式不运行 FreeCAD。", "FreeCAD is unavailable in Teaching mode.")
+      : tr("FreeCAD 已关闭，可在「设置 → 工作模式」中启用。", "Enable FreeCAD in Settings → Work modes.");
+  if (!env.freecad)
+    return tr("未找到 FreeCAD，请在「设置 → 本机工具」中配置。", "Set the FreeCAD path in Settings → Local tools.");
+  return "";
+}
+function casePreview() {
+  const hint = freecadHint();
+  return hint
+    ? hint + tr("本次仅生成 OpenSCAD 外壳源文件，不进行基本装配检查。", " Only OpenSCAD sources will be generated. Assembly checks will not run.")
+    : tr("生成时自动调用 FreeCAD 检查上下壳及键帽静止和按下时的干涉，输出并回读 STEP、STL。", "FreeCAD will check the case and keycaps at rest and pressed, then verify STEP and STL files.");
+}
 function productCanvas(d) {
   const spec=d.product, p=d.panel;
   if (!spec) return `<div class="report idea"><h2>整机需求还没有全部覆盖</h2><p>${esc(d.text)}</p>${externalView(d)}<p class="caution">${esc(d.message)}</p></div>`;
@@ -317,7 +333,7 @@ function productCanvas(d) {
   <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm · 键面 ${cap} × ${cap} mm</p>
   <p>Pico H · Micro USB 供电${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
   <p>嘉立创 EDA 专业版原生工程 · 独立重开核对引脚与布局后生成 CircuitPython 程序、外壳和装配说明。</p>
-  <p>${d.audit ? `原生回读：${Number(d.audit.nets)} 个网络、${Number(d.audit.ratlines)} 条飞线、ERC ${Number(d.audit.erc)}、DRC ${Number(d.audit.drc)}。${esc(d.message)}${d.audit.solid?'STEP 和 STL 已回读。':'外壳为 OpenSCAD 源文件。'}`:'外壳默认输出 OpenSCAD，专业或超能模式授权并配置 FreeCAD 可同时生成 STEP 和 STL。'}</p>
+  <p>${d.audit ? `原生回读：${Number(d.audit.nets)} 个网络、${Number(d.audit.ratlines)} 条飞线、ERC ${Number(d.audit.erc)}、DRC ${Number(d.audit.drc)}。${esc(d.message)}` : casePreview()}</p>
   ${d.pages ? `<div class="actions">${btn('studyPage','PCB','outline',0)}${d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('')}</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="${d.layout}"></div>`:''}
   <p class="caution">${!env.eda&&!d.id?'未找到嘉立创 EDA 专业版，请在设置 → 本机工具中配置。':'未完成 CAM、代焊、烧录与试装验收，不可直接下单。'}</p></div>`;
 }
@@ -390,7 +406,7 @@ function projectCanvas(d) {
     );
   return `<section class="start-sheet"><div class="folio">${ic("pen")} ${tr("新建设计", "New design")}</div>
     <h2>${styleFor(workMode).heading}</h2>
-    <p>${workMode === "pro" && !allowed("step") ? policyDetail(policy()) : styleFor(workMode).lead}</p>
+    <p>${["standard", "pro"].includes(workMode) && !allowed("step") ? policyDetail(policy()) : styleFor(workMode).lead}</p>
     <div class="synthesis">${!selected ? btn("settings", ic("settings") + tr("设置模型连接", "Connect model"), "primary") : ""}
     ${btn("compose", ic("pen") + tr("写下我的想法", "Write my idea"), selected ? "primary" : "outline")}</div>
     <div class="folio">${tr("从一句话开始 · 点一下可以改写", "Start with an example · Click to edit")}</div><div class="routes">${tr(prompts, [["Remind me", "Tell me when the washing machine stops."], ["Keep count", "Count how often I open my cupboard each day."], ["Hands-free", "Use a foot switch to flip reference pictures while drawing."]])

@@ -36,6 +36,20 @@ class Health(unittest.TestCase):
         self.assertEqual(list(self.desk.projects.iterdir()), [])
         self.call.assert_not_called()
 
+    def test_assembly_diagnostics_never_launch_freecad(self):
+        def status():
+            return self.desk.health()["checks"][-1]
+
+        self.assertIn("无法执行基本装配检查", status()["message"])
+        self.tools["freecad"] = str(self.root / "python.exe")
+        self.assertEqual(status()["state"], "ok")
+        self.assertIn("本次诊断未运行", status()["message"])
+        options = self.desk.settings.public()["options"]
+        options["modes"]["standard"]["permissions"]["step"] = False
+        self.desk.configure("standard", None, False, options=options)
+        self.assertIn("未启用", status()["message"])
+        self.call.assert_not_called()
+
     def test_saved_profile_and_redaction(self):
         provider = self.desk.configure("standard", None, True, form=FORM)["selected"]
         self.tools["eda"] = str(self.root / "lceda-pro.exe")

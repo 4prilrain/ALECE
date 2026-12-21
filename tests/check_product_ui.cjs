@@ -42,11 +42,7 @@ const assert = require('node:assert/strict');
     await p.selectOption('#models','deepseek');
     await click('apply');
     await p.waitForSelector('#modal[open]',{state:'hidden'});
-    if (!host) {
-      await p.click("#workMode");
-      await p.click("#modeList [data-value=pro]");
-      await p.waitForSelector("#workMode[data-mode=pro]:enabled");
-    }
+    await p.waitForSelector("#workMode[data-mode=standard]:enabled");
     await p.fill("#words",process.env.INPUT_TEXT + "使用4颗MX机械轴体，配1U键帽。");
     await p.press("#words","Enter");
     await p.waitForSelector("#externalParts");

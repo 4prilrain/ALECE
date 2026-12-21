@@ -360,6 +360,10 @@ class Settings:
                 if not preset or not os.getenv(preset.env):
                     startup = None
             options = validate_options(obj.get("options", defaults()))
+            # Legacy clients forced STEP off for standard. Only migrate the built-in
+            # preset; custom policies and later explicit opt-outs stay untouched.
+            if "mode_defaults_version" not in obj:
+                options["modes"][modes.DEFAULT]["permissions"]["step"] = True
             selected = obj.get("active_mode", obj["mode"])
             if options["modes"][selected]["base"] != obj["mode"]:
                 raise ValueError
@@ -457,6 +461,7 @@ class Settings:
             data = {
                 "mode": options["modes"][mode]["base"],
                 "active_mode": mode,
+                "mode_defaults_version": 2,
                 "options": options,
                 "startup": provider if remember else None,
                 "profiles": list(rows.values()),

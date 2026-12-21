@@ -70,7 +70,12 @@ def conversation(desk, root, args, provider):
     result = desk.result(job["id"])
     audit = result["audit"]
     print(job["id"], audit)
-    if audit["blockers"] or not audit["exported"] or not audit["solid"]:
+    if (
+        audit["blockers"]
+        or not audit["exported"]
+        or not audit["solid"]
+        or audit["case_check"] != "passed"
+    ):
         raise SystemExit("Build did not pass native export and solid checks")
 
 
@@ -87,12 +92,10 @@ def main():
         help="Authorize one new LCEDA project and FreeCAD solids after the last turn",
     )
     args = parser.parse_args()
-    if args.build and args.mode != "super":
-        parser.error("--build requires --mode super")
     runs = Path("runs").resolve()
     runs.mkdir(exist_ok=True)
     root = Path(tempfile.mkdtemp(dir=runs, prefix="interaction-live-"))
-    print(root, flush=True)
+    print(root, args.mode, flush=True)
     with tempfile.TemporaryDirectory() as temp:
         desk = Desk(root, Path(temp).resolve(), follow_settings=True)
         profile = {
