@@ -43,6 +43,18 @@ if solids["base"].common(solids["lid"]).Volume > 1e-5:
     raise ValueError("Interference")
 # Check the cap both at rest and depressed, using the switch top as datum.
 for x, y in caps:
+    if "plate" in solids:
+        # Conservative sweep of the complete 18 mm keycap envelope, 4 mm travel.
+        sweep = Part.makeBox(18, 18, 14, FreeCAD.Vector(x - 9, y - 9, 7.6))
+        opening = Part.makeBox(
+            13.95, 13.95, 1.5, FreeCAD.Vector(x - 6.975, y - 6.975, 3.5)
+        )
+        if opening.common(solids["plate"]).Volume > 1e-5 or any(
+            sweep.common(solids[part]).Volume > 1e-5
+            for part in ("lid", "plate", "base")
+        ):
+            raise ValueError("MX key travel obstructed")
+        continue
     for z in (4.3, 4.0):
         cap = solids["cap"].copy()
         cap.translate(FreeCAD.Vector(x, y, z))

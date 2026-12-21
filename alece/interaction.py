@@ -2,7 +2,13 @@
 
 import re
 
-from . import component_preferences, controllers, providers, requirements
+from . import (
+    component_preferences,
+    controllers,
+    external_parts,
+    providers,
+    requirements,
+)
 from .circuit import require
 from .synthesis import STRING, array, obj
 
@@ -61,7 +67,8 @@ def direct_use(text):
     if any(requirements.positive(r"无线|蓝牙|Bluetooth", c) for c in clauses):
         return False
     return any(
-        requirements.positive(r"按键|按钮|快捷键|敲|按下|演奏|旋钮", c) for c in clauses
+        requirements.positive(r"按键|按钮|机械轴|MX轴|快捷键|敲|按下|演奏|旋钮", c)
+        for c in clauses
     ) and any(
         requirements.positive(
             r"声音|发声|音色|音符|演奏|耳机|鼓声|琴声|计数|快捷键|键盘|HID", c
@@ -144,6 +151,21 @@ def check_shortcuts(text, actions):
         require([k for k in keys if k in named] == named, "按键顺序与原话不符")
 
 
+def mx_key_map(actions, columns):
+    """The executable action order is authoritative, not free-form model prose."""
+    names = {action: label for label, action in EDIT.items()}
+    keys = [
+        names.get(a, a.removeprefix("key_").upper() if a.startswith("key_") else a)
+        for a in actions
+    ]
+    rows = ["、".join(keys[i : i + columns]) for i in range(0, len(keys), columns)]
+    return (
+        "接口朝上，每行从左到右："
+        + "；".join(f"第{i}行：{row}" for i, row in enumerate(rows, 1))
+        + "。"
+    )
+
+
 def validate(text, value):
     require(
         type(value) is dict and set(value) == set(SCHEMA["properties"]),
@@ -167,9 +189,15 @@ def validate(text, value):
         and type(display) is bool,
         "按键、旋钮或显示功能超出当前驱动范围",
     )
+    mx = external_parts.native_mx(text)
+    if mx:
+        require(len(a) == mx["count"], "每颗 MX 轴必须恰好对应一个动作")
+        value = {**value, "pitch_mm": mx["pitch_mm"]}
     require(
-        type(value["pitch_mm"]) is int
-        and 20 <= value["pitch_mm"] <= 26
+        (
+            mx is not None
+            or (type(value["pitch_mm"]) is int and 20 <= value["pitch_mm"] <= 26)
+        )
         and type(value["tempo"]) is int
         and 40 <= value["tempo"] <= 220,
         "键距或节拍超出范围",
@@ -189,7 +217,10 @@ def validate(text, value):
         and set(requirements.controller_specs(text)) <= {"RP2040"},
         "主控与本次设置或要求不符",
     )
-    models = ["SC0917", "B3F-4000"]
+    models = [
+        "SC0917",
+        ("CPG151101S11" if mx["socket"] else "MX1A-11NW") if mx else "B3F-4000",
+    ]
     if display:
         models.append("SSD1306")
     if sound:
@@ -226,6 +257,8 @@ def validate(text, value):
         return any(requirements.positive(pattern, c) for c in clauses)
 
     unsupported = r"蓝牙|Bluetooth|无线|电池|充电|扬声器|喇叭|外放|联网|录音|采样导入|力度感应|触摸|触控|机械轴|热插拔|MIDI|Type[- ]?C|USB[- ]?C|锂电|ESP32|STM32|nRF52|市电|220V|指示灯|LED灯|蜂鸣|马达|电机|震动|振动|传感器|压力|背光|播放文件|录制|循环播放|Wi-?Fi|节奏编排|音序器|步进编曲|组合键|宏按键|踏板|麦克风|摄像头|电容键|外接音箱|蓝牙耳机|和弦|力度检测|USB声卡|Ctrl\s*\+(?!\s*[cvzs](?![a-z0-9+]))|(?:Alt|Shift|Win|Cmd|Command)\s*\+"
+    if mx:
+        unsupported = unsupported.replace("|机械轴|热插拔", "")
     for clause in clauses:
         if match := requirements.positive(unsupported, clause):
             raise ValueError("尚未支持：" + match[0])
@@ -249,6 +282,15 @@ def validate(text, value):
     if bpms:
         require(int(bpms[-1]) == value["tempo"], "初始速度不符")
     require(not (counter and d in ("tempo", "volume")), "显示内容冲突")
+    if mx:
+        return {
+            **value,
+            "rationale": mx_key_map(a, mx["columns"]),
+            "audio": sound,
+            "counter": counter,
+            "cap_mm": 18,
+            "mx": mx,
+        }
     cap = 16
     if large_keys(text):
         require(value["pitch_mm"] >= 22, "大键帽需要至少 22 mm 键距")
@@ -274,7 +316,15 @@ def propose(text, plan, provider, preference, prior=None):
         "functions": plan["blocks"],
         "preferences": defaults,
     }
-    if re.search("口袋|随身|便携", text):
+    if mx := external_parts.native_mx(text):
+        context["MX装配"] = mx
+        defaults["assembly"] = (
+            "板上使用实际MX封装或底层热插拔座，轴体和1U键帽用户装配。"
+        )
+        context["映射要求"] = (
+            "MX装配已支持，单键独立GPIO输入，不用矩阵。按count确定动作数，pitch_mm填0，由机械尺寸决定。不要把轴体、键帽、定位板或热插拔写成未支持项。理由里直接解释用户关心的排列和按键用途，禁止提及字段或填值。"
+        )
+    if not mx and re.search("口袋|随身|便携", text):
         context["便携尺寸参考"] = (
             "板宽70 mm加列数乘键距，4键以内单排，更多按两排均分向上取整，"
             "外壳再加5.2 mm，高79.2 mm。满足功能前提下控制宽度，不保证放进任意口袋。"
@@ -319,15 +369,20 @@ def layout(spec):
     n = len(spec["actions"])
     columns = n if n <= 4 else (n + 1) // 2
     pitch = spec["pitch_mm"]
-    w = 70 + columns * pitch
-    h = 74
+    mx = spec.get("mx")
+    if mx:
+        columns = mx["columns"]
+    w = round(70 + columns * pitch + (12 if mx else 0), 4)
+    h = max(74, round(mx["rows"] * pitch + 24, 4)) if mx else 74
     keys = []
     for i, action in enumerate(spec["actions"]):
         keys.append(
             {
                 "ref": f"SW{i + 1}",
-                "x": 70 + pitch * (i % columns + 0.5),
-                "y": 37 if columns == n else 37 + pitch * (i // columns - 0.5),
+                "x": round((76 if mx else 70) + pitch * (i % columns + 0.5), 4),
+                "y": round(h / 2 + pitch * (i // columns + 0.5 - mx["rows"] / 2), 4)
+                if mx
+                else (37 if columns == n else 37 + pitch * (i // columns - 0.5)),
                 "action": action,
                 "gpio": (16, 17, 18, 19, 20, 21, 22, 26, 0, 1, 2, 3)[i],
             }
@@ -345,6 +400,7 @@ def layout(spec):
     }
     return {
         "pins": pins,
+        **({"mx": mx} if mx else {}),
         **({"cap_mm": spec["cap_mm"]} if "cap_mm" in spec else {}),
         "width": w,
         "height": h,

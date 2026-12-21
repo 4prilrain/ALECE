@@ -1935,6 +1935,27 @@ button.route:focus-visible {
   margin: 6px 0;
   font: 13px/1.65 var(--mono);
 }
+#externalChoices label {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  align-items: center;
+  margin: 10px 0;
+  font-weight: 600;
+}
+#externalChoices select {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  text-overflow: ellipsis;
+}
+.model-cache { display: block; margin: 14px 0 8px; }
+#forgetModel:disabled { display: none; }
+#externalResult { line-height: 1.65; overflow-wrap: anywhere; }
+#externalResult a { display: inline-block; margin-top: 8px; color: var(--solder); }
+#externalParts details { margin: 10px 0; }
 .payload small {
   font-size: 12px;
   line-height: 1.6;

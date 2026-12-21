@@ -61,7 +61,7 @@ from .intent import clean
 from .operating_point import explain
 from .settings import ConfigError, Settings, defaults
 from .station_intent import local
-from .workflow import fingerprint, read
+from .workflow import WriterBusy, fingerprint, read
 
 ASSETS = Path(__file__).with_name("desk")
 FILES = {
@@ -475,20 +475,67 @@ class Desk:
             ) from None
 
     @design_action
-    def external_step(self, source, work_mode):
+    def model_library(self, work_mode):
+        if not modes.permitted("step"):
+            raise Notice("请先启用 FreeCAD。")
+        return {
+            "items": [
+                {k: e[k] for k in ("role", "id", "name")}
+                for e in external_parts.library_entries(
+                    self.settings.path.parent / "models"
+                )
+            ]
+        }
+
+    @design_action
+    def forget_model(self, role, model_id, work_mode):
+        if not modes.permitted("step"):
+            raise Notice("请先启用 FreeCAD。")
+        for entry in external_parts.library_entries(
+            self.settings.path.parent / "models"
+        ):
+            if (role, model_id) == (entry["role"], entry["id"]):
+                try:
+                    entry["path"].unlink()
+                except OSError:
+                    raise Notice("无法移除该库副本，请重新打开模型列表。") from None
+                return {"removed": True}
+        raise Notice("未找到指定的本机模型副本。")
+
+    @design_action
+    def external_step(self, source, work_mode, selected=None, remember=False):
         if not modes.permitted("step"):
             raise Notice("当前模式未启用 FreeCAD，可在设置的工作模式中开启。")
         if not isinstance(source, str):
             raise Notice("请重新打开草案。")
-        if saved_outline(source):
+        native = None
+        if source.startswith("product-"):
+            card = self.result(source)
+            if (
+                not card.get("mx_binding", {}).get("available")
+                or not card["audit"]["solid"]
+            ):
+                raise Notice("请先完成原生工程检查与 FreeCAD 结构导出。")
+            native = self.resolve(source)
+        elif saved_outline(source):
             card = self.result(source)
         else:
             with self.lock:
                 card = self.concepts.get(source)
-        if not card or not card.get("architecture"):
+                if not card and source in self.drafts:
+                    card = self.drafts[source][0]
+        if not card or not (
+            card.get("architecture") or card.get("panel", {}).get("mx")
+        ):
             raise Notice("请重新打开草案。")
         try:
-            return external_parts.assemble(external_parts.plan(card["description"]))
+            return external_parts.assemble(
+                external_parts.plan(card["description"]),
+                native=native,
+                library=self.settings.path.parent / "models",
+                selected=selected,
+                remember=remember,
+            )
         except ValueError as exc:
             raise Notice(str(exc)) from None
         except (OSError, KeyError, TypeError, subprocess.SubprocessError):
@@ -707,16 +754,20 @@ class Desk:
                     and interactive
                     and not deferred
                     and interaction.can_delegate(text, plan["questions"])
-                    and not reserved
+                    and (not reserved or external_parts.native_mx(card["description"]))
                     and not alignment(card)["blocked"]
                 ):
-                    card = product.proposal(
+                    proposed = product.proposal(
                         card["description"],
                         plan,
                         provider,
                         modes.active.get()["spacing"],
                         prior,
                     )
+                    if reserved and proposed.get("gap"):
+                        design_note = proposed["message"]
+                    else:
+                        card = proposed
                 # One explicit new-project grant covers the same lookup and netlist
                 # steps as the manual button. Never issue a ticket for placement.
                 if (
@@ -2281,7 +2332,7 @@ class Desk:
                         base=src,
                         progress=update,
                     )
-        except (Notice, layout_rules.LayoutError) as e:
+        except (Notice, layout_rules.LayoutError, WriterBusy) as e:
             data = {"state": "failed", "message": str(e)}
         except Exception:  # noqa: BLE001 - a native save can still be pending
             data = {
@@ -2558,6 +2609,8 @@ ROUTES = {
         "pilot",
         "board_step",
         "external_step",
+        "model_library",
+        "forget_model",
         "inspect_pcb",
         "cancel_draw",
         "home",

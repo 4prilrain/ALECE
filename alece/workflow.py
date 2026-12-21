@@ -184,6 +184,10 @@ def approved(root, token):
     return request, design, digest
 
 
+class WriterBusy(RuntimeError):
+    """Could not acquire the native writer; no command was issued."""
+
+
 @contextmanager
 def single_writer():
     # The OS releases this advisory lock even if the Python process terminates.
@@ -199,7 +203,7 @@ def single_writer():
 
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
-            raise RuntimeError("已有 ALECE 任务在操作 EDA，稍后再试。") from exc
+            raise WriterBusy("已有 ALECE 任务在操作 EDA，稍后再试。") from exc
         yield
 
 

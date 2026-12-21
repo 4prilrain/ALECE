@@ -37,7 +37,7 @@ ROUND_RECT = "7404b6c314efc2d7eddec469b83981ef6858be2502c5835886ff5768b270d32e"
 MIL = 0.0254
 
 
-def _archive(raw, with_mounts, *, vias=False, paste=True):
+def _archive(raw, with_mounts, *, vias=False, paste=True, bottom_paste=False):
     names = {f"Gerber_{v}.{k}" for k, v in LAYERS.items()}
     names.update(
         (
@@ -50,6 +50,8 @@ def _archive(raw, with_mounts, *, vias=False, paste=True):
     )
     if vias:
         names.add("Drill_PTH_Through_Via.DRL")
+    if bottom_paste:
+        names.add("Gerber_BottomPasteMaskLayer.GBP")
     if not paste:
         names.remove("Gerber_TopPasteMaskLayer.GTP")
     if with_mounts:

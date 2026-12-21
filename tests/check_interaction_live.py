@@ -1,6 +1,8 @@
 """Opt-in, real loopback inference through Desk. Never supply or replay a plan."""
 
 import argparse
+import base64
+import hashlib
 import json
 import os
 import tempfile
@@ -69,7 +71,7 @@ def conversation(desk, root, args, provider):
         raise SystemExit(job["message"])
     result = desk.result(job["id"])
     audit = result["audit"]
-    print(job["id"], audit)
+    print(job["id"], audit, flush=True)
     if (
         audit["blockers"]
         or not audit["exported"]
@@ -77,6 +79,37 @@ def conversation(desk, root, args, provider):
         or audit["case_check"] != "passed"
     ):
         raise SystemExit("Build did not pass native export and solid checks")
+    if args.mx_models:
+        if not result.get("mx_binding", {}).get("available"):
+            raise SystemExit("No verified native MX model bindings")
+        # Only after the last inference: exercise the local library in this
+        # run's isolated profile. No paths or files go to the model provider.
+        library = desk.settings.path.parent / "models"
+        library.mkdir()
+        selected = {}
+        for role, path in zip(("switch", "cap"), args.mx_models, strict=True):
+            if (
+                path.suffix.lower() not in (".step", ".stp")
+                or path.stat().st_size > 16_000_000
+            ):
+                raise SystemExit(
+                    "Expected switch and cap STEP files of at most 16 MB each"
+                )
+            raw = path.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            (library / f"{role}-{digest}-{path.name[:72]}.step").write_bytes(raw)
+            selected[role] = digest
+        actual = desk.external_step(job["id"], args.mode, selected)
+        report = actual["report"]
+        print(report)
+        (root / "key-area.zip").write_bytes(
+            base64.b64decode(actual["zip"], validate=True)
+        )
+        mx = result["panel"]["mx"]
+        if not report["fit"]["clearance_passed"] or report["fit"]["native_sockets"] != (
+            mx["count"] if mx["socket"] else 0
+        ):
+            raise SystemExit("Key-area interference or missing native sockets")
 
 
 def main():
@@ -91,7 +124,16 @@ def main():
         action="store_true",
         help="Authorize one new LCEDA project and FreeCAD solids after the last turn",
     )
+    parser.add_argument(
+        "--mx-models",
+        nargs=2,
+        type=Path,
+        metavar=("SWITCH", "CAP"),
+        help="Check two trusted local STEP files against the new native board and write key-area.zip",
+    )
     args = parser.parse_args()
+    if args.mx_models and not args.build:
+        parser.error("--mx-models requires --build")
     runs = Path("runs").resolve()
     runs.mkdir(exist_ok=True)
     root = Path(tempfile.mkdtemp(dir=runs, prefix="interaction-live-"))

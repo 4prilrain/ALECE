@@ -12,18 +12,19 @@ from tempfile import TemporaryDirectory
 
 from . import local_tools, mechanical, requirements
 
-MX = r"(?<![a-z])(?:cherry\s*MX(?:2A)?(?![a-z0-9])|MX(?:2A)?(?:-[a-z0-9]{4})?(?![a-z0-9])\s*(?:机械键盘开关|机械键盘轴|机械轴|键轴|轴体|轴|[青茶红黑银]轴|switch(?:es)?))"
+MX = r"(?<![a-z])(?:cherry\s*MX(?:2A)?(?![a-z0-9])|MX(?:2A)?(?:-[a-z0-9]{4})?(?![a-z0-9])\s*(?:(?:[35三五]\s*(?:脚|针|pin)|热插拔)\s*){0,2}(?:机械键盘开关|机械键盘轴|机械轴|键轴|轴体|轴|[青茶红黑银]轴|switch(?:es)?))"
 SWITCH = MX + r"|机械轴(?:体)?|机械键轴|机械键盘轴|键轴"
 CAP = r"(?:\d+(?:\.\d+)?\s*U\s*)?(?:键帽|keycaps?)"
 BUY = r"(?:自行购买|自行采购|自己买|自购|自备|外购|另购)"
+PINS = r"(?:[35三五]\s*(?:脚|针|pin)\s*)?"
 COUNT = requirements.NUM + r"(?:个|颗|只|枚|把|台)?\s*"
 SCRIPT = Path(__file__).with_name("skills") / "external_step.py"
 
 
 # Only these exact Keyboardio files use the Y-up datum. See docs/external-parts.md.
 REFERENCE = {
-    "7a06d112acc9c4c61b326c96370491a768bfc6a90a4362d64d0c42fb885a2f40": ("switch", 6.5),
-    "af8a988dca65073c1ceec507662236df1f4f6eaa810a4bc7f51e7c48c9a394a3": ("cap", 11.1),
+    "7a06d112acc9c4c61b326c96370491a768bfc6a90a4362d64d0c42fb885a2f40": ("switch", 7.0),
+    "af8a988dca65073c1ceec507662236df1f4f6eaa810a4bc7f51e7c48c9a394a3": ("cap", 11.6),
 }
 
 
@@ -34,7 +35,7 @@ def requires_layout(text):
 
 def _requested(pattern, clause):
     # Keep negation in scope through qualifiers in “不要自购 4 颗 MX 轴”.
-    prefix = rf"(?:{BUY}\s*)?(?:{COUNT})?"
+    prefix = rf"(?:{BUY}\s*)?(?:{COUNT})?{PINS}"
     return requirements.positive(
         rf"(?:{prefix}(?:{SWITCH}|{CAP})(?:和|与|或|、))?{prefix}(?:{pattern})", clause
     )
@@ -75,6 +76,11 @@ def plan(text):
     for c in requirements.user_clauses(
         text, split=lambda t: re.split(r"[，,。；;！？!?\n]", t)
     ):
+        if switch and re.fullmatch(
+            rf"(?:用户|轴体|轴座|热插拔轴座)?\s*{BUY}(?:热插拔轴座|轴座|轴体)?",
+            c.strip(),
+        ):
+            continue
         if requirements.positive(BUY, c) and not re.search(
             SWITCH + "|" + CAP, c, re.IGNORECASE
         ):
@@ -128,7 +134,15 @@ def plan(text):
             )
     if items:
         # Counts in unrelated clauses (LEDs, encoders, pins) are not key counts.
-        pattern = COUNT + r"(?:" + SWITCH + "|" + CAP + r"|独立按键|按键|键位|键(?!盘))"
+        pattern = (
+            COUNT
+            + PINS
+            + r"(?:"
+            + SWITCH
+            + "|"
+            + CAP
+            + r"|独立按键|按键|键位|键(?!盘))"
+        )
         counts = {
             requirements.number(m[1])
             for c in clauses
@@ -162,7 +176,10 @@ def plan(text):
         sizes = re.findall(r"(\d+(?:\.\d+)?)\s*U(?![a-z])", text, re.IGNORECASE)
         # Only infer a grid if both axes are explicitly named, never from a board size.
         grid_pattern = requirements.NUM + r"[行排]\s*" + requirements.NUM + "列"
-        grids = re.findall(grid_pattern, text)
+        grid_pattern = rf"(?:{grid_pattern})|(?:{requirements.NUM}[×x*]\s*{requirements.NUM}(?:排列|排布|布局|键位))"
+        grids = [
+            tuple(n for n in match if n) for match in re.findall(grid_pattern, text)
+        ]
         grid = [requirements.number(n) for n in grids[0]] if len(grids) == 1 else []
         remaining = re.sub(grid_pattern, "", text, count=1) if grid else text
         custom = re.search(
@@ -171,8 +188,13 @@ def plan(text):
             re.IGNORECASE,
         )
         pitch_mentions = len(re.findall(r"键距|中心距|pitch", text, re.IGNORECASE))
+        legs = {
+            3 if p in "3三" else 5
+            for p in re.findall(r"([35三五])\s*(?:脚|针|pin)", text, re.IGNORECASE)
+        }
         if (
             mx
+            and len(legs) <= 1
             and count is not None
             and 1 <= count <= 12
             and not custom
@@ -184,6 +206,13 @@ def plan(text):
             columns = grid[1] if grid else (count if count <= 4 else (count + 1) // 2)
             rows = (count + columns - 1) // columns
             result.update(
+                mx={
+                    "legs": next(iter(legs), 5),
+                    "socket": any(r == "socket" for r, _, _ in items),
+                    "columns": columns,
+                    "rows": rows,
+                    "pitch_mm": pitch,
+                },
                 pitch_mm=pitch,
                 size_mm=[
                     round(columns * pitch, 4),
@@ -208,19 +237,107 @@ def plan(text):
     return result
 
 
-def assemble(spec):
-    """Only the native picker can supply a path. Model files stay on the local machine."""
+def native_mx(text):
+    """Only bind known, complete 1U assemblies; keep all other requests editable."""
+    spec = plan(text)
+    if not spec or not spec.get("mx") or spec["mx"]["rows"] > 3:
+        return None
+    if {r["role"] for r in spec["items"]} - {"switch", "cap", "socket"} or not any(
+        r["role"] == "cap" for r in spec["items"]
+    ):
+        return None
+    if re.search(
+        r"无定位板|不(?:需要|用|要|带)定位板|无钢板|无板|无焊盘|矩阵|二极管|反装|南向|卫星轴|非标|MX2A|MX-[A-Z0-9]{4}|混用|混合|侧装|矮轴|磁轴|光轴|异形|(?:[01246789四六七八九])脚",
+        text,
+        re.IGNORECASE,
+    ):
+        return None
+    if re.search(
+        r"大(?:号|尺寸)?键帽|宽键帽|加大键|侧刻异形|[\d.]\s*(?:mm|毫米)\s*(?:厚的?)?定位板|(?:定位板|行程|板厚|开孔|孔径)[^，,。；;]{0,8}\d+(?:\.\d+)?\s*(?:mm|毫米)",
+        text,
+        re.IGNORECASE,
+    ):
+        return None
+    if spec["mx"]["socket"] and re.search(r"焊接式|直接焊|直焊", text):
+        return None
+    return {**spec["mx"], "count": len(spec["centres_mm"])}
+
+
+def library_entries(folder):
+    """Only offer local, previously validated copies; do not expose their source paths."""
+    entries = []
+    if folder.is_dir() and folder.resolve() == folder:
+        for path in sorted(folder.glob("*.step")):
+            match = re.fullmatch(
+                r"(switch|socket|cap|other)-([a-f0-9]{64})-(.{1,72})\.step", path.name
+            )
+            if match and path.is_file() and path.resolve() == path:
+                entries.append(
+                    {"role": match[1], "id": match[2], "name": match[3], "path": path}
+                )
+    return entries
+
+
+def assemble(spec, *, native=None, library=None, selected=None, remember=False):
+    """Accept picker files or exact IDs from the user's own local library."""
     exe = mechanical.executable()
     if not exe or not spec or not spec["centres_mm"]:
         raise ValueError("请先配置 FreeCAD 并确认预留尺寸或等距键位。")
     models = {}
+    selected = {} if selected is None else selected
+    if (
+        type(remember) is not bool
+        or not isinstance(selected, dict)
+        or not all(isinstance(v, str) for v in selected.values())
+    ):
+        raise ValueError("模型选择无效。")
+    entries = library_entries(library) if library else []
+    binding = None
     with TemporaryDirectory(prefix="alece-external-") as tmp:
         root = Path(tmp)
+        if native:
+            binding = json.loads((native / "case/mx.json").read_bytes())
+            if binding["mx"] != {**spec["mx"], "count": len(spec["centres_mm"])}:
+                raise ValueError("工程与预留基准不符。")
+            for name in ("board", "plate", "base", "lid", "spacer"):
+                path = (
+                    native
+                    / ("manufacturing-review" if name == "board" else "case")
+                    / (name + ".step")
+                )
+                if (
+                    not path.is_file()
+                    or path.resolve() != path
+                    or path.stat().st_size > 32_000_000
+                ):
+                    raise ValueError("缺少已核对的原生板或结构 STEP。")
+                raw = path.read_bytes()
+                binding.setdefault("sha256", {})[name] = hashlib.sha256(raw).hexdigest()
+                (root / (name + ".step")).write_bytes(raw)
+        roles = {item["role"] for item in spec["items"]}
+        if binding:
+            roles.discard("socket")
+        if "pitch_mm" in spec:
+            roles.discard("other")
+        if selected.keys() - roles:
+            raise ValueError("选择了与此次装配不符的模型角色。")
         for item in spec["items"]:
             role = item["role"]
-            if role == "other" and "pitch_mm" in spec:
+            if role not in roles:
                 continue
-            filename = local_tools.browse(role)
+            cached = None
+            if role in selected:
+                cached = next(
+                    (
+                        e
+                        for e in entries
+                        if e["role"] == role and e["id"] == selected[role]
+                    ),
+                    None,
+                )
+                if not cached:
+                    raise ValueError("请重新选择本机库中的模型。")
+            filename = cached["path"] if cached else local_tools.browse(role)
             if not filename:
                 return {"cancelled": True}
             path = Path(filename)
@@ -239,17 +356,23 @@ def assemble(spec):
                 m["sha256"] for m in models.values()
             }:
                 raise ValueError("模型格式错误或不同角色重复使用同一文件。")
+            if cached and digest != cached["id"]:
+                raise ValueError("模型库文件已更改，请重新选择。")
             expected, lift = REFERENCE.get(digest, (role, 0))
+            if role == "switch" and lift and spec.get("mx", {}).get("legs") == 3:
+                raise ValueError("该参考轴有五脚，三脚轴请选实际三脚模型。")
             if expected != role:
                 raise ValueError("选中的参考文件与当前角色不符。请按顺序选择模型。")
             models[role] = {
-                "file": path.name,
+                "file": cached["name"] if cached else path.name,
+                "rotate_z_deg": 180 if role == "switch" and lift else 0,
                 "sha256": digest,
                 "rotate_x_deg": 90 if lift else 0,
                 "lift_mm": lift,
             }
             (root / f"{role}.step").write_bytes(raw)
         data = {
+            "binding": binding,
             "lifts": {r: m["lift_mm"] for r, m in models.items()},
             "centres": spec["centres_mm"],
             "cell": [spec["pitch_mm"]] * 2 if "pitch_mm" in spec else spec["size_mm"],
@@ -260,7 +383,7 @@ def assemble(spec):
             cwd=root,
             env=mechanical.worker_env(exe),
             check=True,
-            timeout=90,
+            timeout=180 if binding else 90,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -279,6 +402,24 @@ def assemble(spec):
             "readback": report,
             "status": "仅装配 models 中列出的用户指定模型，未验证料号、孔位、行程和装配配合。STEP 坐标为 (x, -y, 0)，PCB 顶面为 Z=0。",
         }
+        if binding:
+            manifest["binding"] = binding
+            manifest["status"] = (
+                "原生 PCB 键区装配，原点为板框左下，PCB 顶面 Z=0。按位号绑定，非键区器件不参与。未验证轴芯运动、触点及实物配合。"
+            )
+        if remember and library:
+            if library.resolve() != library:
+                raise ValueError("本机模型库路径已改变。")
+            library.mkdir(parents=True, exist_ok=True)
+            for role, model in models.items():
+                if role in selected or any(
+                    e["id"] == model["sha256"] and e["role"] == role for e in entries
+                ):
+                    continue
+                label = re.sub(r"[^\w. ()-]", "_", model["file"])[:72]
+                target = library / f"{role}-{model['sha256']}-{label}.step"
+                with target.open("xb") as stream:
+                    stream.write((root / f"{role}.step").read_bytes())
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(output, "assembly.step")

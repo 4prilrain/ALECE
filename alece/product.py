@@ -80,7 +80,11 @@ def verify(root, spec, panel, bindings):
         )
 
 
-def case_note(solid, status):
+def case_note(solid, status, mx=False):
+    if solid and mx:
+        return (
+            "FreeCAD 已回读结构件并检查定位板和键帽预留行程。尚需匹配自购模型及试装。"
+        )
     if solid:
         return "FreeCAD 已回读 STEP 和 STL，壳体与键帽静止、按下位置的干涉检查通过。"
     reason = {
@@ -126,6 +130,18 @@ def guide(spec, panel, solid, status=None):
         + f"打印 base 和 lid 各 1 件、cap 共 {len(panel['keys'])} 件。方形键面边长 {panel.get('cap_mm', 16)} mm。先试打一个键帽。核对装配间隙、按键行程、接口插拔、模块高度及螺柱尺寸。",
         f"4. 断电后将键帽从上盖内侧穿出，板放入下壳，接口对准开孔；合盖后从底部用 {len(panel['mounts'])} 颗 M2×14 塑料自攻螺钉固定，确认不压迫元件。复测各操作。",
     ]
+    if mx := panel.get("mx"):
+        n = len(panel["keys"])
+        lines[-2:] = [
+            f"3. 自购 {n} 颗 {mx['legs']} 脚常规 MX 机械轴、{n} 个同规格 1U 键帽。核实柄型、行别和行程。原生全量 BOM 仅作位号对照，不是代购授权。",
+            (
+                f"底面 {n} 只 Kailh CPG151101S11（C2803348）。轴座先焊，再托住轴座插轴。注意该库接触孔约 3.00 mm，处于图纸公差下限；库焊盘 2.90 × 2.50 mm 与图纸建议 2.55 × 2.50 mm 不同。确认板厚 1.6 mm、成孔公差、焊盘、工艺和实际供货后再打样。"
+                if mx["socket"]
+                else "焊接轴使用 CHERRY MX1A-11NW（C3316924）库封装；三脚轴不使用侧定位孔。库料号不是对自购轴型号的认定。先装定位板再焊轴，不要重复采购。"
+            ),
+            "4. case 中的 base、lid、plate 各 1 件，spacer 共 4 件。定位板厚 1.5 mm，开口 14 mm，四个 3.5 mm 隔套垫在定位板和 PCB 间。板面上方 5 mm 为定位板上表面。量测加工误差与卡扣，先试做单孔。",
+            "5. 断电组装，螺钉按实测柱高和咬合深度选择。试按至全行程，核对回弹、键帽互碰及壳体干涉。静态模型不证明触点接合、轴芯运动和实物配合。",
+        ]
     return "\n\n".join(lines) + "\n"
 
 
@@ -136,13 +152,57 @@ def hashes(root):
         if path.is_dir() or path == root / "manifest.json":
             continue
         require(
-            path.is_file() and 0 < path.stat().st_size < 8000000 and len(result) < 200,
+            path.is_file()
+            and 0
+            < path.stat().st_size
+            < (32_000_000 if path.name == "board.step" else 8000000)
+            and len(result) < 200,
             "工程文件异常",
         )
         result[path.relative_to(root).as_posix()] = hashlib.sha256(
             path.read_bytes()
         ).hexdigest()
     return result
+
+
+def binding(panel, design, obs):
+    """Make the assembly datum reproducible from the independently reopened board."""
+    measured = panel_native.measured(panel, design, obs)
+    props = {
+        c["props"]["Designator"]: c["props"] for c in obs["pcb"]["components"].values()
+    }
+    rows = {r["ref"]: r for r in obs["placed"]}
+    keys = []
+    for key in measured["keys"]:
+        ref = key["ref"]
+        row = rows[ref]
+        attrs = props[ref]
+        ident = attrs.get("3D Model", "")
+
+        keys.append(
+            {
+                "ref": ref,
+                "centre_mm": [key["x"], round(measured["height"] - key["y"], 4)],
+                "origin_mil": row["at"],
+                "side": row["side"],
+                "code": row["code"],
+                "model": ident,
+                "transform": attrs.get("3D Model Transform", ""),
+                "title": attrs.get("3D Model Title", ""),
+            }
+        )
+    return {
+        "pcb": obs["identity"]["pcb"],
+        "size_mm": design["board_mm"],
+        "keys": keys,
+        "mx": panel["mx"],
+        "spacers": [
+            [x, measured["height"] - y] for x, y in measured["mounts"] if x > 64
+        ],
+        "travel_mm": 4,
+        "plate_mm": [3.5, 5],
+        "opening_mm": 14,
+    }
 
 
 def build(dest, card, update, allow_step):
@@ -184,6 +244,9 @@ def build(dest, card, update, allow_step):
     except (OSError, subprocess.SubprocessError) as exc:
         raise ValueError("外壳文件生成或 FreeCAD 检查失败，未交付工程。") from exc
     status = "passed" if solid else "unavailable" if allow_step else "disabled"
+    if panel.get("mx"):
+        panel_native.mechanical_holes(dest / "core/project", design)
+        save(dest / "case/mx.json", binding(actual, design, obs))
     verify(dest, spec, actual, bindings)
     (dest / "ASSEMBLY.md").write_text(guide(spec, actual, solid, status), "utf8")
     blockers = issues(report)
@@ -266,6 +329,10 @@ def export(root, design, obs):
                 "studyPages": len(design["pages"]),
                 "dest": dest.as_posix(),
                 "gerber": True,
+                "boardStep": any(
+                    p["code"] in (panel_native.MX, panel_native.SOCKET)
+                    for p in design["parts"]
+                ),
             },
         )
     require(
@@ -279,6 +346,8 @@ def export(root, design, obs):
     raw = {
         k: fabrication._load(dest, k, limit) for k, limit in fabrication.OUTPUTS.items()
     }
+    if "board.step" in record["files"]:
+        raw["board.step"] = fabrication._load(dest, "board.step", 32_000_000)
     require(
         record["files"] == {k: len(v) for k, v in raw.items()}
         and all(
@@ -292,8 +361,15 @@ def export(root, design, obs):
 
 def check_export(raw, project, design, obs):
     vias = obs["copper"]["vias"]
-    has_paste = any(not p["hole"] for r in obs["placed"] for p in r["geometry"])
-    files = fab_io._archive(raw["gerber.zip"], True, vias=bool(vias), paste=has_paste)
+    paste = {p["layer"] for r in obs["placed"] for p in r["geometry"] if not p["hole"]}
+    require(paste <= {1, 2}, "未知锡膏层")
+    files = fab_io._archive(
+        raw["gerber.zip"],
+        True,
+        vias=bool(vias),
+        paste=1 in paste,
+        bottom_paste=2 in paste,
+    )
     fab_io._outline(files, *design["board_mm"])
     for layer, ext in ((1, "GTL"), (2, "GBL")):
         text = files[f"Gerber_{fab_io.LAYERS[ext]}.{ext}"].decode("utf-8-sig")
@@ -384,9 +460,32 @@ def result(root, expected=None):
         card["kind"] == "product" and interaction.layout(spec) == card["panel"],
         "设计不一致",
     )
+    mx_info = None
+    if card["panel"].get("mx"):
+        data = read(root / "case/mx.json")
+        require(
+            data
+            == binding(
+                card["panel"],
+                board_study.compose(card["spec"]),
+                read(root / "core/observe.json"),
+            ),
+            "键区装配基准与原生板不一致",
+        )
+        available = (
+            audit["exported"]
+            and (root / "manufacturing-review/board.step").is_file()
+            and all(k["model"] and k["title"] and k["transform"] for k in data["keys"])
+        )
+        mx_info = {"keys": data["keys"], "available": available}
+        spec = {
+            **spec,
+            "rationale": interaction.mx_key_map(spec["actions"], data["mx"]["columns"]),
+        }
     return {
         "kind": "product",
         "state": "concept",
+        **({"mx_binding": mx_info} if mx_info else {}),
         "id": root.name,
         "description": clean(card["description"]),
         "product": spec,
@@ -403,6 +502,11 @@ def result(root, expected=None):
             if audit["blockers"]
             else "已导出制造预审文件，仍需复核 CAM 和实物装配。"
         )
-        + case_note(audit["solid"], audit.get("case_check"))
+        + case_note(audit["solid"], audit.get("case_check"), mx_info is not None)
+        + (
+            "原生板 3D 数据不全，联合装配待核对。"
+            if mx_info and not mx_info["available"]
+            else ""
+        )
         + "不可直接下单。",
     }

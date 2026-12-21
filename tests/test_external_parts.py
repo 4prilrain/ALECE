@@ -5,7 +5,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from alece import component_preferences, external_parts, workbench
+from alece import (
+    component_preferences,
+    external_parts,
+    interaction,
+    panel_case,
+    panel_native,
+    product,
+    workbench,
+)
 from tests.test_product import PLAN, TEXT
 
 
@@ -16,7 +24,7 @@ class ExternalParts(unittest.TestCase):
         )
 
     def test_mx_draft_survives_without_eda_or_store(self):
-        text = TEXT + "使用4颗MX机械轴体，配1U键帽。"
+        text = TEXT + "使用4颗MX机械轴体，配1U键帽，不要定位板。"
         with (
             patch("alece.workbench.has_eda", return_value=False),
             patch("alece.providers.request", return_value=(PLAN, {})) as request,
@@ -120,3 +128,115 @@ class ExternalParts(unittest.TestCase):
                 self.desk.external_step(out["save_key"], "standard")["cancelled"]
             )
             picker.assert_called_once_with("switch")
+
+    def test_mx_count_grid_and_limits(self):
+        native = external_parts.native_mx
+        text = "做一个USB有线快捷键盘，4颗五脚MX机械轴，2行2列，配1U键帽，热插拔，从左到右依次是复制、粘贴、撤销、保存。"
+        self.assertEqual(
+            native(text),
+            {
+                "count": 4,
+                "legs": 5,
+                "columns": 2,
+                "rows": 2,
+                "socket": True,
+                "pitch_mm": 19.05,
+            },
+        )
+        self.assertEqual(native("4个MX五脚轴，2×2排列，热插拔轴座自购"), native(text))
+        self.assertTrue(native("4个MX热插拔轴")["socket"])
+        self.assertFalse(native("4个MX轴，不要热插拔")["socket"])
+        self.assertEqual(native("3颗三脚MX轴，焊接式，配1U键帽")["legs"], 3)
+        for extra in (
+            "三脚",
+            "2U",
+            "不要定位板",
+            "矩阵",
+            "另一排3列",
+            "键距18mm",
+            "矮轴",
+            "直接焊接",
+            "加大键帽",
+            "定位板厚2mm",
+            "自购风扇",
+        ):
+            self.assertIsNone(native(text + extra), extra)
+
+    def test_mx_legend_uses_firmware_order(self):
+        actions = list(interaction.EDIT.values())
+        self.assertEqual(
+            interaction.mx_key_map(actions, 2),
+            "接口朝上，每行从左到右：第1行：复制、粘贴；第2行：撤销、保存。",
+        )
+        with self.assertRaisesRegex(ValueError, "顺序"):
+            interaction.check_shortcuts(
+                "快捷键依次复制、粘贴、撤销、保存", [actions[i] for i in (0, 2, 1, 3)]
+            )
+
+    def test_plate_and_npth_follow_the_key_grid(self):
+        text = "4颗五脚MX机械轴，2行2列，配1U键帽，热插拔"
+        mx = external_parts.native_mx(text)
+        panel = interaction.layout(
+            {
+                "actions": list(interaction.EDIT.values()),
+                "mx": mx,
+                "pitch_mm": mx["pitch_mm"],
+                "cap_mm": 18,
+                "audio": False,
+                "display": False,
+                "dial": "none",
+            }
+        )
+        self.assertEqual(panel_native.queries(panel), [panel_native.CPU, "C2803348"])
+        guides = panel_native.guide_holes(panel)
+        self.assertEqual(len(guides), 12)
+        self.assertEqual(
+            guides[:3],
+            [[85.525, 46.525, 4], [80.445, 46.525, 1.7], [90.605, 46.525, 1.7]],
+        )
+        shapes = panel_case.shapes(panel)
+        self.assertNotIn("cap", shapes)
+        self.assertEqual(shapes["plate"][0][0][0][2::3], [3.5, 1.5])
+        self.assertEqual(
+            len([c for c in shapes["plate"][0][1] if c[3:5] == [14, 14]]), 4
+        )
+        self.assertEqual(shapes["spacer"][0][0][0][-1], 3.5)
+        mx["legs"] = 3
+        self.assertEqual(panel_native.guide_holes(panel), guides[::3])
+        mx["socket"] = False
+        self.assertEqual(panel_native.queries(panel), [panel_native.CPU, "C3316924"])
+        self.assertFalse(panel_native.guide_holes(panel))
+        self.assertNotIn("干涉检查通过", product.case_note(True, "passed", True))
+
+    def test_local_library_deletes_only_the_chosen_copy(self):
+        folder = self.desk.settings.path.parent / "models"
+        folder.mkdir(parents=True, exist_ok=True)
+        digest = "b" * 64
+        path = folder / f"switch-{digest}-R1.step"
+        path.write_bytes(b"ISO-10303-21; changed")
+        original = folder / "R1.step"
+        original.write_bytes(path.read_bytes())
+        self.assertEqual(
+            self.desk.model_library("standard")["items"],
+            [{"role": "switch", "id": digest, "name": "R1"}],
+        )
+        with (
+            patch("alece.mechanical.executable", return_value=Path("python.exe")),
+            self.assertRaisesRegex(ValueError, "已更改"),
+        ):
+            external_parts.assemble(
+                external_parts.plan("1颗MX轴，配1U键帽"),
+                library=folder,
+                selected={"switch": digest},
+            )
+        for role, model_id, mode in [
+            ("switch", digest, "teach"),
+            ("cap", digest, "standard"),
+            ("switch", "../R1.step", "standard"),
+        ]:
+            with self.assertRaises(workbench.Notice):
+                self.desk.forget_model(role, model_id, mode)
+        self.assertTrue(path.exists())
+        self.desk.forget_model("switch", digest, "standard")
+        self.assertFalse(path.exists())
+        self.assertTrue(original.is_file())

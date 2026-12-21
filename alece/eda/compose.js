@@ -64,7 +64,7 @@ for (const p of parts) {
     const c=components.find(c=>ref(c)===p.ref);
     check(c && c.getState_SupplierId()===p.code,'PCB identity '+p.ref);
     const [x,y,rotation]=p.pcb_mm;
-    check(await PC.modify(id(c),{x:mm(x),y:mm(y),rotation}),'Placement '+p.ref);
+    check(await PC.modify(id(c),{x:mm(x),y:mm(y),rotation,...(p.side ? {layer:p.side}: {})}),'Placement '+p.ref);
     const api=eda.pcb_PrimitiveAttribute;
     const labels=await api.get(await api.getAllPrimitiveId(id(c)));
     const label=labels.find(a=>a.getState_Key()==='Designator');
@@ -76,6 +76,9 @@ for(const [x,y,title,size] of marks){
 for(const [i,[x,y]] of (input.design.mounts ?? [[4,4],[width-4,4],[4,height-4],[width-4,height-4]]).entries()){
     const d=mm(input.design.panel ? 2.5 : 3.2);
     check(await eda.pcb_PrimitivePad.create(12,'H'+(i+1),mm(x),mm(y),0,['ELLIPSE',d,d],'',['ROUND',d],0,0,0,false,0),'Mount');
+}
+for(const [i,[x,y,d]] of (input.design.guides ?? []).entries()){
+    check(await eda.pcb_PrimitivePad.create(12,'H'+(input.design.mounts.length+i+1),mm(x),mm(y),0,['ELLIPSE',mm(d),mm(d)],'',['ROUND',mm(d)],0,0,0,false,0),'Switch guide');
 }
 await pause(700);check((await PD.save()) === true,'Board save');await pause(1000);
 const result = {identity,sheetIds,count:components.length};

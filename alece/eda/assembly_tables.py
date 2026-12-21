@@ -105,8 +105,8 @@ def verify_tables(bom, pnp, design, obs, *, mounting=None):
         x, y, angle = p["pcb_mm"]
         u, v, rot = actual["at"]
         check(
-            row["Layer"] == "T"
-            and actual["side"] == 1
+            row["Layer"] == ("B" if p.get("side") == 2 else "T")
+            and actual["side"] == p.get("side", 1)
             and row["Rotation"] == str(angle)
             and angle == rot,
             "贴装面或旋转角不符：" + ref,

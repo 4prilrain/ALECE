@@ -11,10 +11,20 @@ async function exportTable(name, file) {
     check(await eda.sys_FileSystem.saveFileToFileSystem(input.dest + '/' + name, file), 'Export failed: ' + name);
     files[name] = file.size;
 }
-if (input.fitOnly === true) {
-    const file = await make.get3DFile('board', 'step', ['Component Model'], 'Outfit', false);
-    check(file?.size && await eda.sys_FileSystem.saveFileToFileSystem(input.dest + '/board.step', file), 'STEP export failed');
-    return {identity, files: {'board.step': file.size}};
+if (input.fitOnly === true || input.boardStep === true) {
+    // Optional mechanical data must not suppress a valid electrical design.
+    // Do not retry or ignore uncertain file writes.
+    let file;
+    try {
+        file = await make.get3DFile('board', 'step', ['Component Model'], 'Outfit', false);
+    } catch (error) {
+        if (input.fitOnly === true) throw error;
+    }
+    if (input.fitOnly === true || (file?.size && file.size <= 32000000)) {
+        check(file?.size && await eda.sys_FileSystem.saveFileToFileSystem(input.dest + '/board.step', file), 'STEP export failed');
+        if (input.fitOnly === true) return {identity, files: {'board.step': file.size}};
+        files['board.step'] = file.size;
+    }
 }
 await exportTable('bom.csv', await make.getBomFile('bom', 'csv'));
 await exportTable('pnp.csv', await make.getPickAndPlaceFile('pnp', 'csv', 'mm'));

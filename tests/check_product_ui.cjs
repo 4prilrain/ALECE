@@ -43,7 +43,7 @@ const assert = require('node:assert/strict');
     await click('apply');
     await p.waitForSelector('#modal[open]',{state:'hidden'});
     await p.waitForSelector("#workMode[data-mode=standard]:enabled");
-    await p.fill("#words",process.env.INPUT_TEXT + "使用4颗MX机械轴体，配1U键帽。");
+    await p.fill("#words",process.env.INPUT_TEXT + "使用4颗MX机械轴体，配1U键帽，不要定位板。");
     await p.press("#words","Enter");
     await p.waitForSelector("#externalParts");
     assert.match(await p.innerText("#externalParts"), /MX 机械轴体 · 4 件/);
@@ -57,6 +57,9 @@ const assert = require('node:assert/strict');
     assert.match(await p.locator("#externalParts").first().textContent(),/键帽 · 4 件/);
     if (!host) {
       await click("externalStep");
+      await p.waitForSelector("#chooseExternal");
+      assert.equal(await p.locator("#externalChoices select").count(),2);
+      assert.equal(await p.isChecked("#rememberModels"),false);
       await p.click("#chooseExternal");
       await p.waitForSelector("#externalResult:text('已取消')");
       await p.click("#modal [data-act=close]");

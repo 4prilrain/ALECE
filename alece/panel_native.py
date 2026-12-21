@@ -10,6 +10,30 @@ from .workflow import single_writer
 # Manufacturer pin functions. Pin numbers for the Pico come from the live GP labels.
 CPU = "SC0917"
 KEY = "B3F-4000"
+MX = "C3316924"
+SOCKET = "C2803348"
+
+
+def key_part(panel):
+    if mx := panel.get("mx"):
+        return SOCKET if mx["socket"] else MX
+    return KEY
+
+
+def guide_holes(panel):
+    # Soldered MX1A already has all three non-plated holes in the footprint.
+    if key_part(panel) != SOCKET:
+        return []
+    offsets = [(0, 4)]
+    if panel["mx"]["legs"] == 5:
+        offsets.extend([(-5.08, 1.7), (5.08, 1.7)])
+    return [
+        [round(k["x"] + dx, 4), round(panel["height"] - k["y"], 4), d]
+        for k in panel["keys"]
+        for dx, d in offsets
+    ]
+
+
 DIAL = "EC11E15244G1"
 JACK = "SJ1-3523N"
 HEADER = "C2691448"
@@ -26,7 +50,7 @@ FILTER = (
 
 
 def queries(panel):
-    names = [CPU, KEY]
+    names = [CPU, key_part(panel)]
     if panel["dial"]:
         names.append(DIAL)
     if panel["screen"]:
@@ -72,6 +96,14 @@ def graph(panel, batches):
             ),
             f"器件已停用：{q}",
         )
+        if q in (MX, SOCKET):
+            expected = "MX1A-11NW" if q == MX else "CPG151101S11"
+            require(
+                part["mpn"] == expected
+                and part["code"] == q
+                and dict(data["pins"]) == {"1": "1", "2": "2"},
+                "MX 库型号或引脚变化",
+            )
         catalog[q] = data
     items = []
 
@@ -167,6 +199,16 @@ def graph(panel, batches):
     )
     for key in panel["keys"]:
         ref = key["ref"]
+        if panel.get("mx"):
+            # LCEDA's footprint origin is the midpoint of the two switch contacts.
+            add(
+                ref,
+                key_part(panel),
+                [round(key["x"] - 0.635, 4), round(key["y"] - 3.81, 4)],
+                {"1": "GND", "2": ref + "_IN"},
+            )
+            items[-1]["side"] = 2 if panel["mx"]["socket"] else 1
+            continue
         # Omron B3F 12 mm: 1/2 and 3/4 are internally common.
         add(
             ref,
@@ -209,6 +251,7 @@ def graph(panel, batches):
         "library": batches[0]["library"],
         "board_mm": [panel["width"], panel["height"]],
         "mounts": [[x, panel["height"] - y] for x, y in panel["mounts"]],
+        "guides": guide_holes(panel),
         "nets": len(set(nets) - {None}),
         "open_pins": nets.count(None),
         "notes": [],
@@ -223,11 +266,36 @@ def measured(panel, design, obs):
     layout_rules.check_rectangle(obs["outline"], size)
     rows = {r["ref"]: r for r in obs["placed"]}
     require(len(rows) == len(obs["placed"]) == len(design["parts"]), "布局器件数量异常")
-    mounts = {m["number"]: m for m in obs["mounts"]}
-    require(len(mounts) == len(obs["mounts"]) == len(panel["mounts"]), "安装孔数量不符")
+    all_holes = {m["number"]: m for m in obs["mounts"]}
+    mounts = {
+        f"H{i + 1}": all_holes.get(f"H{i + 1}") for i in range(len(panel["mounts"]))
+    }
+    guides = guide_holes(panel)
+    require(
+        guides == design.get("guides", [])
+        and len(all_holes) == len(obs["mounts"]) == len(mounts) + len(guides)
+        and all(mounts.values()),
+        "定位孔数量不符",
+    )
+    for i, (x, y, d) in enumerate(guides, len(mounts) + 1):
+        m = all_holes.get(f"H{i}")
+        require(
+            m
+            and m["layer"] == 12
+            and m["hole"][0] == "ROUND"
+            and m["plated"] is False
+            and not m["net"]
+            and m["dx"] == m["dy"] == 0
+            and all(
+                abs(a * 0.0254 - b) < 0.005
+                for a, b in zip((m["x"], m["y"], m["hole"][1]), (x, y, d), strict=True)
+            ),
+            "MX 定位孔偏移或孔径错误",
+        )
+    require(len(mounts) == len(panel["mounts"]), "安装孔数量不符")
 
     def mm(n):
-        return round(n * 0.0254, 2)
+        return round(n * 0.0254, 4)
 
     for i, xy in enumerate(design["mounts"]):
         m = mounts[f"H{i + 1}"]
@@ -237,10 +305,12 @@ def measured(panel, design, obs):
             and m["plated"] is False
             and not m["net"]
             and m["dx"] == m["dy"] == 0
-            and [mm(m["x"]), mm(m["y"])] == xy,
+            and abs(mm(m["x"]) - xy[0]) < 0.002
+            and abs(mm(m["y"]) - xy[1]) < 0.002,
             "安装孔位置或尺寸异常",
         )
-        out["mounts"][i] = [mm(m["x"]), round(h - mm(m["y"]), 2)]
+        # LCEDA quantizes free pad coordinates to 0.1 mil (0.00254 mm).
+        out["mounts"][i] = [xy[0], round(h - xy[1], 4)]
     positions = {}
     for item in design["parts"]:
         ref = item["ref"]
@@ -248,8 +318,11 @@ def measured(panel, design, obs):
         x, y, rotation = r["at"]
         require(
             r["code"] == item["code"]
-            and r["side"] == 1
-            and [mm(x), mm(y), rotation] == item["pcb_mm"],
+            and r["side"] == item.get("side", 1)
+            and all(
+                abs(a - b) < 0.002
+                for a, b in zip([mm(x), mm(y), rotation], item["pcb_mm"], strict=True)
+            ),
             f"原生布局不符：{ref}",
         )
         geo = r["geometry"]
@@ -258,9 +331,44 @@ def measured(panel, design, obs):
             and {p["number"]: p["net"] or None for p in geo} == item["pins"],
             f"实测焊盘与网络不符：{ref}",
         )
-        positions[ref] = [mm(x), round(h - mm(y), 2)]
+        if item["code"] in (MX, SOCKET):
+            socket = item["code"] == SOCKET
+            require(
+                item["code"] == key_part(panel)
+                and r["side"] == (2 if socket else 1)
+                and rotation == 0,
+                "MX 贴装面错误",
+            )
+            for pad in geo:
+                sign = -1 if pad["number"] == "1" else 1
+                require(
+                    pad["layer"] == (2 if socket else 12)
+                    and pad["dx"] == pad["dy"] == 0
+                    and abs(mm(pad["x"] - x) - sign * (6.725 if socket else 3.175))
+                    < 0.005
+                    and abs(mm(pad["y"] - y) - sign * 1.27) < 0.005,
+                    "MX 接点镜像或偏移",
+                )
+                if socket:
+                    require(
+                        not pad["hole"]
+                        and pad["shape"][0] == "RECT"
+                        and abs(mm(pad["shape"][1]) - 2.9) < 0.005
+                        and abs(mm(pad["shape"][2]) - 2.5) < 0.005,
+                        "轴座焊盘尺寸变化",
+                    )
+                else:
+                    require(
+                        pad["plated"]
+                        and pad["hole"][0] == "ROUND"
+                        and abs(mm(pad["hole"][1]) - 1.5) < 0.005,
+                        "轴脚孔径变化",
+                    )
+            positions[ref] = [round(mm(x) + 0.635, 4), round(h - mm(y) + 3.81, 4)]
+        else:
+            positions[ref] = [mm(x), round(h - mm(y), 4)]
     layout_rules.check_clearance(
-        obs["placed"], obs["mounts"], size, diameter=2.5, count=len(mounts)
+        obs["placed"], list(mounts.values()), size, diameter=2.5, count=len(mounts)
     )
 
     # Check the orientation of asymmetric interfaces against measured contacts.
@@ -324,10 +432,30 @@ def mechanical_holes(project, design):
     for p in design["parts"]:
         x, y, r = p["pcb_mm"]
         require(not r and p["footprint"] in sources, "封装来源或朝向不符")
-        for dx, dy, radius in holes.get(sources[p["footprint"]], []):
-            regions.append([x / 0.0254 + dx, y / 0.0254 + dy, radius])
+        embedded = holes.get(sources[p["footprint"]], [])
+        if p["code"] in (MX, SOCKET):
+            expected = (
+                [[-125, 50, 59.055], [125, -50, 59.055]]
+                if p["code"] == SOCKET
+                else [[-175, -150, 33.5], [25, -150, 78.74], [225, -150, 33.5]]
+            )
+            require(sorted(embedded) == expected, "MX 封装槽孔改变，请重新校核")
+        for dx, dy, radius in embedded:
+            regions.append(
+                [
+                    x / 0.0254 + dx,
+                    y / 0.0254 + (-dy if p.get("side") == 2 else dy),
+                    radius,
+                ]
+            )
     return regions
 
 
 def exclusions(project, design):
-    return [[x, y, r + 0.3 / 0.0254] for x, y, r in mechanical_holes(project, design)]
+    # The native router can graze the centre NPTH even when it sees a pad.
+    # Apply the same copper guard to standalone guides as to footprint cutouts.
+    holes = mechanical_holes(project, design)
+    holes.extend(
+        (x / 0.0254, y / 0.0254, d / 0.0508) for x, y, d in design.get("guides", [])
+    )
+    return [[x, y, r + 0.3 / 0.0254] for x, y, r in holes]

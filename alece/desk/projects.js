@@ -164,6 +164,18 @@ function externalLines(plan) {
 function externalView(d) {
   const plan = d.external;
   if (!plan) return "";
+  const mx = d.panel?.mx;
+  if (mx) {
+    const native = !!d.audit;
+    const hint = freecadHint() || (native && (!d.audit.solid || !d.audit.exported || !d.mx_binding?.available) ? "缺少通过检查的板件或结构 STEP，暂不能联合装配。" : "");
+    const refs = d.mx_binding?.keys || d.panel.keys;
+    const mounting = mx.socket ? `${Number(mx.count)} 个底面热插拔轴座 C2803348，另购轴体。轴座孔径及焊盘须对照实购版本复核。` : "顶面焊接 C3316924 兼容封装，三脚轴不使用两侧定位孔。";
+    return `<section class="payload" id="externalParts"><b>自购与装配 · ${Number(mx.legs)} 脚 MX</b>
+      <p>${Number(mx.count)} 颗轴体、${Number(mx.count)} 个 1U 键帽 · 键距 ${Number(mx.pitch_mm)} mm · 定位板厚 1.5 mm，方孔 14 mm</p>
+      <p>${mounting} ${native ? "请对照原生全量 BOM，避免重复采购。" : "生成后按实际板位复核。"}</p>
+      <details><summary>${native ? "原生 PCB 键心 · 左下为原点，单位 mm" : "预计位号"}</summary>${refs.map(k=>`<p>${esc(k.ref)} ${k.centre_mm ? esc(k.centre_mm.join(", ")) : ""}</p>`).join("")}</details>
+      ${hint ? `<p>${hint}</p>` : btn("externalStep", native ? "按原生 PCB 匹配模型" : "独立预览本地模型", "outline")}</section>`;
+  }
   let layout = "";
   if (plan.centres_mm.length) {
     const hint = freecadHint();
@@ -177,19 +189,44 @@ function externalView(d) {
   return `<section class="payload" id="externalParts"><b>自购与装配 · 不计入贴片采购</b>${externalLines(plan).map(t=>`<p>${esc(t)}</p>`).join("")}${layout}<small>${esc(plan.note)}</small></section>`;
 }
 async function externalStep() {
-  const source = draft?.save_key || draft?.id;
+  const source = draft?.id || draft?.save_key || draft?.ticket;
   if (!source || !draft.external?.centres_mm.length || !allowed("step")) return;
-  const roles = draft.external.items.filter(x=>!draft.external.pitch_mm || x.role!=="other").map(x=>x.label).join(" → ");
-  dialog("自购件装配 · 本地 STEP", `<p>依次选择：${esc(roles)}。每类选择一个与实物型号相符的可信 STEP 文件，等距键位重复使用同一套模型。</p>
-    <p>可识别指定版本的 Keyboardio MX 轴与 1U R1 键帽并按参考基准定位。其他 STEP 须已定位：预留单元中心为 XY 原点，PCB 顶面 Z=0，正 Z 向上。</p>
-    <p class="sub">检查实体、预留区边界、静态相交体积及导出回读。料号、开孔、轴帽配合和动态行程仍需复核。不上传文件，不写入 PCB。</p>
+  const work_mode = modeId, native = !!draft.panel?.mx && !!draft.audit;
+  const roles = draft.external.items.filter(x=>!(draft.external.pitch_mm && x.role==="other") && !(native && x.role==="socket"));
+  let items;
+  try { ({items} = await call("model_library", {work_mode})); }
+  catch(e) { dialog("本地模型库", `<p>${esc(e.message)}</p>`); return; }
+  const fields = roles.map(({role,label})=>`<label>${esc(label)}<select data-role="${esc(role)}"><option value="">选择本地 STEP…</option>${items.filter(m=>m.role===role).map(m=>`<option value="${esc(m.id)}">${esc(m.name)} · ${esc(m.id.slice(0,10))}</option>`).join("")}</select></label>`).join("");
+  dialog(native ? "原生 PCB 键区装配" : "独立装配 · 不含 PCB", `<p>${native ? "使用独立重开的原生板位、结构件及板上轴座（如有）。仅检查键区。" : "按预留区装配，检查静态相交。"} 每类选一个可信且与实物相符的模型，所有位置复用。</p>
+    <p>指定版本的 Keyboardio 五脚轴与 1U R1 键帽自动对齐。其他 STEP 须已定位：键心或预留中心为 XY 原点，PCB 顶面 Z=0，正 Z 向上。</p>
+    <div id="externalChoices">${fields}</div>
+    <label class="model-cache"><input type="checkbox" id="rememberModels"> 将新选的模型副本保存在本机，下次可复用</label>
+    <button id="forgetModel" class="outline" disabled>移除一个已选副本</button>
+    <p class="sub">不上传模型，不修改原始文件或原生工程。下载包包含所选模型的几何数据。</p>
     <button id="chooseExternal" class="primary">选择模型并组装</button><p role="status" id="externalResult"></p>`);
-  const pick = $("#chooseExternal"), status = $("#externalResult");
+  const pick = $("#chooseExternal"), status = $("#externalResult"), forget = $("#forgetModel");
+  const selects = [...document.querySelectorAll("#externalChoices select")];
+  const chosen = () => selects.filter(s=>s.value);
+  $("#externalChoices").onchange = () => { forget.disabled = chosen().length !== 1; };
+  forget.onclick = async () => {
+    const [field] = chosen();
+    if (!field || !confirm(`仅移除本机库副本「${field.selectedOptions[0].text}」？源文件不受影响。`)) return;
+    forget.disabled = pick.disabled = true;
+    try {
+      await call("forget_model", {work_mode,role:field.dataset.role,model_id:field.value});
+      return await externalStep();
+    } catch(e) { status.textContent = e.message; }
+    finally { forget.disabled = pick.disabled = false; }
+  };
   pick.onclick = async () => {
-    pick.disabled = true;
+    pick.disabled = forget.disabled = true;
+    const selected = Object.fromEntries(chosen().map(s=>[s.dataset.role,s.value]));
+    const remember = $("#rememberModels").checked;
+    selects.forEach(s=>s.disabled=true);
+    $("#rememberModels").disabled = true;
     status.textContent = "等待本地文件选择和 FreeCAD 回读…";
     try {
-      const result = await call("external_step", {source, work_mode:modeId});
+      const result = await call("external_step", {source, work_mode, selected, remember});
       if (result.cancelled) { status.textContent = "已取消，未修改草案。"; return; }
       if (!modal.open || !status.isConnected) return;
       const link = document.createElement("a");
@@ -198,11 +235,20 @@ async function externalStep() {
       link.textContent = "下载装配 STEP 和模型对应表";
       const overlaps = Object.values(result.report.overlap_mm3).some(v=>v>0);
       status.textContent = `已回读 ${result.report.instances} 个实例。${overlaps ? "检测到实体相交，请核对基准与配合。" : "未检测到静态相交，仍需验证行程和配合。"}`;
-      status.append(link);
+      const fit = result.report.fit;
+      if (native) {
+        const collisions = Object.entries(result.report.overlap_mm3).filter(([,v])=>v>0).map(([k,v])=>`${k}: ${v} mm³`);
+        const springs = Object.values(fit.spring_overlap_mm3).flat();
+        status.textContent = `已回读 ${result.report.solids} 个实体。键区刚体与 ${fit.travel_mm} mm 键帽行程包络${fit.clearance_passed ? "检查通过" : "未通过"}。轴帽最近距离 ${fit.switch_cap_gap_mm} mm。` +
+          (collisions.length ? `干涉：${collisions.join("；")}。` : "") +
+          (springs.length ? `轴座距下壳最近 ${fit.socket_case_min_gap_mm} mm。弹片单片最大几何交叠 ${Math.max(...springs)} mm³，须试插确认接触。` : "") +
+          (fit.excluded_refs.length ? `未纳入：${fit.excluded_refs.join("、")}。` : "") + "未验证内部运动或实物配合。";
+      }
+      status.append(document.createElement("br"),link);
       modal.addEventListener("close",()=>URL.revokeObjectURL(link.href),{once:true});
       pick.hidden = true;
     } catch(e) { status.textContent = e.message; }
-    finally { pick.disabled = false; }
+    finally { if (pick.isConnected && !pick.hidden) { pick.disabled = false; $("#rememberModels").disabled = false; selects.forEach(s=>s.disabled=false); forget.disabled = chosen().length !== 1; } }
   };
 }
 function systemCanvas(d) {
@@ -333,7 +379,7 @@ function productCanvas(d) {
   <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm · 键面 ${cap} × ${cap} mm</p>
   <p>Pico H · Micro USB 供电${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
   <p>嘉立创 EDA 专业版原生工程 · 独立重开核对引脚与布局后生成 CircuitPython 程序、外壳和装配说明。</p>
-  <p>${d.audit ? `原生回读：${Number(d.audit.nets)} 个网络、${Number(d.audit.ratlines)} 条飞线、ERC ${Number(d.audit.erc)}、DRC ${Number(d.audit.drc)}。${esc(d.message)}` : casePreview()}</p>
+  <p>${d.audit ? `原生回读：${Number(d.audit.nets)} 个网络、${Number(d.audit.ratlines)} 条飞线、ERC ${Number(d.audit.erc)}、DRC ${Number(d.audit.drc)}。${esc(d.message)}` : p.mx && !freecadHint() ? "生成时先检查定位板和键帽行程包络；实际自购模型请在生成后匹配。" : casePreview()}</p>
   ${d.pages ? `<div class="actions">${btn('studyPage','PCB','outline',0)}${d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('')}</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="${d.layout}"></div>`:''}
   <p class="caution">${!env.eda&&!d.id?'未找到嘉立创 EDA 专业版，请在设置 → 本机工具中配置。':'未完成 CAM、代焊、烧录与试装验收，不可直接下单。'}</p></div>`;
 }
@@ -871,7 +917,7 @@ function canBuildInterface(d) {
 }
 function deliveryMessage(d) {
   if (d.kind === "product") return d.message;
-  if (requiresLayout(d) && !d.alignment?.blocked) return "自购件已单列，可以继续查板上器件。预留位置和模型需单独核对，尚未写入 PCB。";
+  if (requiresLayout(d) && !d.alignment?.blocked) return d.design_note || "自购件已单列，可以继续查板上器件。预留位置和模型需单独核对，尚未写入 PCB。";
   if (d.design_note) return plainDesign() && canDesign(d) && !canBuildInterface(d) ? '我保留了你的要求和已查到的资料。' : d.design_note;
   if (plainDesign() && canDesign(d) && !canBuildInterface(d) && !d.parts) return '我会帮你选零件、检查连接，再给你看电路板（PCB）方案。点「开始设计」或回复“开始吧”就行。';
   if (d.auto_study === 'graph') return '已按器件库的真实引脚设计接线，将在新工程中绘制原理图和 PCB。';

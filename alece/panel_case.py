@@ -23,11 +23,26 @@ def shapes(panel):
         holes.append([x, h - y, -9, 1.15, 9])
         lid.append([x, h - y, 0, 2.6, 16.1])
         cuts.append([x, h - y, -1, 0.85, 16])
+    mx = panel.get("mx")
     width = panel.get("cap_mm", 16)
     opening = width + 0.7  # 0.35 mm of sliding clearance on each side
     flange = width + 2.4
+    plate = [[65, 1, 3.5, w - 66, h - 2, 1.5]]
+    plate_cuts = []
+    if mx:
+        # One open key bay. Four through bosses locate the plate on a shoulder.
+        cuts.append([74, 10, 15, w - 78, h - 20, 4])
+        for support in lid[1:]:
+            x, y = support[:2]
+            if x > 64:
+                support[2:] = [5, 2.6, 11.1]
+                plate_cuts.append([x, y, 3.4, 1.15, 1.7])
+
     for key in panel["keys"]:
         x, y = key["x"], h - key["y"]
+        if mx:
+            plate_cuts.append([x - 7, y - 7, 3.4, 14, 14, 1.7])
+            continue
         cuts.append([x - opening / 2, y - opening / 2, 15, opening, opening, 4])
     if panel["screen"]:
         x, y = panel["screen"]
@@ -39,7 +54,7 @@ def shapes(panel):
         if panel[port]:
             x, y = panel[port]
             cavity.append([x - dx, h - y - 1, z, 2 * dx, 5, 15 - z])
-    return {
+    parts = {
         "base": [(base, cavity), (supports, holes)],
         "lid": [(lid, cuts)],
         "cap": [
@@ -53,6 +68,12 @@ def shapes(panel):
             )
         ],
     }
+
+    if mx:
+        parts.pop("cap")
+        parts["plate"] = [(plate, plate_cuts)]
+        parts["spacer"] = [([[0, 0, 0, 2.6, 3.5]], [[0, 0, -1, 1.15, 5]])]
+    return parts
 
 
 def scad(groups):

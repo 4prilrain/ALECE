@@ -175,6 +175,7 @@ def graph_board(spec):
             "library": spec["library"],
             "board_mm": spec["board_mm"],
             "mounts": spec["mounts"],
+            "guides": spec.get("guides", []),
             "pages": pages,
             "parts": parts,
             "marks": [],
@@ -594,7 +595,7 @@ def check_nets(design, obs):
         px, py, rotation = part["pcb_mm"]
         require(
             row["code"] == part["code"]
-            and row["side"] == 1
+            and row["side"] == part.get("side", 1)
             and abs(x * 0.0254 - px) < 0.01
             and abs(y * 0.0254 - py) < 0.01
             and r == rotation,
