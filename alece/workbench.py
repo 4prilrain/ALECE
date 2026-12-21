@@ -2983,6 +2983,8 @@ def launch(runs):
 def _desktop(app, webview):
     from ctypes import c_void_p, windll
 
+    # Give source launches their own taskbar group instead of pythonw.exe's.
+    windll.shell32.SetCurrentProcessExplicitAppUserModelID("ALECE.Workbench.Desktop")
     webview.settings["ALLOW_DOWNLOADS"] = True
     window = webview.create_window(
         "ALECE",
