@@ -2862,6 +2862,17 @@ dialog.settings-dialog {
 .permission input:checked:after { left: 17px; }
 .permission input:disabled { opacity: .45; cursor: default; }
 .general-field { padding: 18px 0; }
+#pane-controllers .pref-head { margin-bottom: 8px; }
+#mcuAdd, .mcu-row { display: flex; align-items: center; gap: 12px; }
+#mcuAdd #mcuName { margin: 0; }
+#mcuAdd button, .mcu-row button { flex: none; }
+#mcuList { margin-bottom: 14px; border-bottom: 1px solid var(--edge); }
+.mcu-row { border-top: 1px solid var(--edge); }
+.mcu-row .permission { border: none; flex: 1; min-width: 0; align-items: center; justify-content: flex-start; }
+.mcu-row .permission b { font: 600 14px var(--mono); }
+.mcu-row .permission input { margin: 0; }
+.mcu-row .permission input:not(:checked) + span, .mcu-row button { color: var(--muted); }
+.mcu-row button:hover { color: #9e401a; }
 .source-list { border-top: 1px solid var(--edge); padding: 14px 0; overflow-wrap: anywhere; }
 .source-list summary { cursor: pointer; font-weight: 600; }
 .source-list a { color: var(--solder); }
@@ -2891,7 +2902,7 @@ dialog.settings-dialog {
   .settings-dialog .sectionHead, .pref-foot { padding: 10px 14px; gap: 6px; }
   .preferences { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .pref-nav { flex-direction: row; gap: 3px; border: 0; border-bottom: 1px solid var(--edge); padding: 6px 8px; }
-  .pref-nav button { justify-content: center; padding: 6px; font-size: 13px; min-height: 35px; flex: 1; }
+  .pref-nav button { justify-content: center; padding: 6px 2px; min-width: 0; white-space: normal; font-size: 13px; min-height: 35px; flex: 1; }
   .pref-nav .ic, .pref-nav button[aria-current="page"]:after, .pref-brand { display: none; }
   .pref-page { padding: 16px 14px; scrollbar-gutter: auto; }
   .pref-head { margin-bottom: 15px; flex-wrap: wrap; }

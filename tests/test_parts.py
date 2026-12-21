@@ -65,6 +65,40 @@ class PartsTest(unittest.TestCase):
             patch("alece.parts.lookup", side_effect=AssertionError)
         )
 
+    def test_controller_preferences_reach_both_selection_paths_not_manual_lookup(self):
+        opts = self.desk.settings.public()["options"]
+        opts["controllers"] = [
+            {"model": "esp32-c6", "enabled": True},
+            {"model": "ESP32-S3", "enabled": False},
+        ]
+        self.desk.configure("standard", None, False, options=opts)
+        mpn = "ESP32-S3-WROOM-1-N16R8"
+        self.provider.side_effect = lambda *a, **kw: (
+            kw["parse"]({"items": [candidate(mpn)]}),
+            {},
+        )
+        for design in (False, True):
+            with self.assertRaisesRegex(Notice, "已停用"):
+                self.desk.find_parts(self.key, provider="deepseek", for_design=design)
+            body = self.provider.call_args.args[1]
+            self.assertEqual(list(body["preferred_controllers"]), ["ESP32-C6"])
+            self.assertNotIn("reference_index", body)
+            self.assertFalse(body.get("reference_parts"))
+            self.assertNotIn("ESP32-WROOM-32E-N4", str(self.provider.call_args))
+            self.assertNotIn("STM32F103C8T6", str(self.provider.call_args))
+        self.eda.assert_not_called()
+        self.assertEqual(parts.propose(self.card, mpn, 0, None)[0][0]["mpn"], mpn)
+        self.provider.side_effect = lambda *a, **kw: (
+            kw["parse"]({"items": [candidate(mpn), candidate()]}),
+            {},
+        )
+        self.eda.side_effect = lambda root, items: snapshot()
+        self.desk.find_parts(self.key, provider="deepseek")
+        self.assertEqual(self.eda.call_args.args[1], [candidate()])
+        with self.assertRaisesRegex(Notice, "已停用"):
+            self.desk.find_parts(self.key, provider="deepseek", for_design=True)
+        self.eda.assert_called_once()
+
     def test_two_measures_of_incompatibility_are_independent(self):
         row = fixture()
         row["pins"][2][1] = "0S0"
@@ -170,7 +204,7 @@ class PartsTest(unittest.TestCase):
         selected, total = parts.shortlist({"items": raw}, 2, 0)
         self.assertEqual(total, 7)
         self.assertEqual(
-            [i["mpn"] for i in selected], [ADC, "1729128", "OPA227", "OPA2188"]
+            [i["mpn"] for i in selected], ["1729128", ADC, "OPA227", "OPA2188"]
         )
         subset, count = parts.shortlist(
             {"items": raw + [candidate(CODE), candidate("???")]}, 2, 0

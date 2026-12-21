@@ -27,6 +27,56 @@ class Preferences(unittest.TestCase):
         self.policy = self.data["modes"][CUSTOM] = modes.preset("pro")
         self.policy.update(name="易焊接", prompt="只选手焊友好的封装。\n列出取舍。")
 
+    def test_controller_defaults_migration_and_explicit_empty_list(self):
+        names = ["ESP32-C3", "ESP32-S3", "STM32F103C8T6", "RP2040", "nRF52840"]
+        self.assertEqual(
+            self.data["controllers"], [{"model": m, "enabled": True} for m in names]
+        )
+        del self.data["controllers"]
+        self.desk.configure("standard", None, False, options=self.data)
+        path = self.desk.settings.path
+        saved = json.loads(path.read_text("utf8"))
+        del saved["options"]["controllers"]
+        path.write_text(json.dumps(saved), "utf8")
+        fresh = Desk(self.root)
+        self.assertEqual(
+            fresh.settings.public()["options"]["controllers"], defaults()["controllers"]
+        )
+        fresh.configure(
+            "standard", None, False, options={**self.data, "controllers": []}
+        )
+        fresh.configure("pro", None, False, options=self.data)
+        self.assertEqual(
+            Desk(self.root).settings.public()["options"]["controllers"], []
+        )
+
+    def test_bad_controller_rows_do_not_overwrite_preferences(self):
+        row = {"model": "nrf52840", "enabled": False}
+        self.data["controllers"] = [row]
+        self.desk.configure("standard", None, False, options=self.data)
+        for invalid in (
+            None,
+            {},
+            [None],
+            [row, {**row, "model": "NRF52840"}],
+            [{**row, "enabled": 1}],
+            [{**row, "model": "C8734"}],
+            [{**row, "model": "<svg onload=1>"}],
+            [{**row, "pinout": {}}],
+            [{**row, "model": f"MCU{i}"} for i in range(33)],
+        ):
+            with self.assertRaises(Notice):
+                self.desk.configure(
+                    "standard",
+                    None,
+                    False,
+                    options={**self.data, "controllers": invalid},
+                )
+        self.assertEqual(
+            Desk(self.root).settings.public()["options"]["controllers"],
+            [{"model": "nRF52840", "enabled": False}],
+        )
+
     def test_legacy_model_migration_and_custom_lifetime(self):
         alias = self.desk.configure("standard", None, True, form=FORM)["selected"]
         path = self.desk.settings.path

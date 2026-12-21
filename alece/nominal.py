@@ -65,10 +65,7 @@ def hints(text):
     # Reuse the local component index. These must still go through live lookup.
     choices = [(mpn, value) for _, mpn, value in [*RESISTORS.values(), *CAPS.values()]]
     choices.append((PARTS["series"][1], "1kΩ"))
-    choices.extend(
-        (PARTS["header" + str(n)][1], f"1×{n + 2}P 2.54mm") for n in range(2, 5)
-    )
-    result = {"reference_parts": dict(choices)}
+    result = {"reference_parts": {}}
     target = cutoff(text)
     if target:
         options = [
@@ -80,6 +77,9 @@ def hints(text):
         ]
         hz, rn, cn = min(options, key=lambda row: abs(math.log(row[0] / target)))
         if abs(hz / target - 1) <= 0.1:
+            result["reference_parts"] = {
+                name: value for name, value in choices if name in (rn, cn)
+            }
             result["calculation"] = {
                 "assumption": "仅当采用一阶无源RC低通，按高阻负载估算。优先按此选型，显式用户要求优先。",
                 "target_hz": target,

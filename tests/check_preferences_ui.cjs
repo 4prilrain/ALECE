@@ -36,6 +36,19 @@ const path = require("node:path");
     await shot("workspace");
     await p.fill("#words", "保留这段想法");
     await open();
+    await pane("controllers");
+    const models = () => p.locator("#mcuList b").allTextContents();
+    const defaults = ["ESP32-C3", "ESP32-S3", "STM32F103C8T6", "RP2040", "nRF52840"];
+    assert.deepEqual(await models(), defaults);
+    await shot("controllers");
+    await p.uncheck('[data-mcu="0"]');
+    await p.click('[data-remove-mcu="3"]');
+    await p.fill("#mcuName", "esp32-s3");
+    await p.press("#mcuName", "Enter");
+    assert.match(await p.innerText("#prefFeedback"), /已在/);
+    await p.fill("#mcuName", "esp32-c6");
+    await p.click("#mcuAdd button");
+    await pane("models");
     await p.selectOption("#models", { label: "实验室模型" });
     await shot("models");
     await pane("modes");
@@ -88,6 +101,12 @@ const path = require("node:path");
     await shot("english");
     assert.match(await p.innerText("#workMode"), /手焊优先/);
     await open();
+    await pane("controllers");
+    assert.deepEqual(await models(), [...defaults.filter((m) => m !== "RP2040"), "ESP32-C6"]);
+    assert.ok(!(await p.isChecked('[data-mcu="0"]')));
+    await p.check('[data-mcu="0"]');
+    await p.click("#mcuReset");
+    assert.deepEqual(await models(), defaults);
     assert.equal(await p.innerText("[data-page=modes]"), "Work modes");
     await pane("general");
     assert.ok(!(await p.isChecked(thirdParty)));
@@ -120,6 +139,11 @@ const path = require("node:path");
     assert.match(previews[0].work_mode, /^custom-/);
     await p.click(".new");
     await open();
+    await pane("controllers");
+    assert.ok(!(await p.isChecked('[data-mcu="0"]')));
+    assert.ok((await models()).includes("ESP32-C6"));
+    await p.click("#mcuReset");
+    await pane("models");
     await p.selectOption("#models", { label: "本机模型" });
     await pane("tools");
     await p.click("[data-tool=eda][data-method=reset]");
@@ -145,7 +169,7 @@ const path = require("node:path");
     await p.click(".source-list summary");
     for (const width of [960, 760, 390, 320]) {
       await p.setViewportSize({ width, height: 720 });
-      for (const page of ["models", "modes", "tools", "general"]) {
+      for (const page of ["models", "modes", "controllers", "tools", "general"]) {
         await pane(page);
         for (const sel of [
           "#modal",
@@ -160,6 +184,7 @@ const path = require("node:path");
             `${width} ${sel}`,
           );
         }
+        if (width === 390 && page === "controllers") await shot("mobile-controllers");
         if (width === 390 && page === "tools") await shot("mobile-tools");
       }
     }

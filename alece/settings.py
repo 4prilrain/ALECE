@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
-from . import local_tools, modes, providers
+from . import controllers, local_tools, modes, providers
 from .intent import clean
 
 
@@ -187,6 +187,7 @@ def _target(row, key):
 
 def defaults():
     return {
+        "controllers": controllers.defaults(),
         "modes": {key: modes.preset(key) for key in modes.CHOICES},
         "general": {
             "language": "zh-CN",
@@ -199,8 +200,15 @@ def defaults():
 
 
 def validate_options(data, old=None):
+    # An absent field is a legacy profile/client. An empty list is intentional.
+    if isinstance(data, dict) and "controllers" not in data:
+        data = {**data, "controllers": (old or defaults())["controllers"]}
     if not isinstance(data, dict) or set(data) != set(defaults()):
         raise ConfigError("设置项不完整，请重新打开设置。")
+    try:
+        data["controllers"] = controllers.normalize(data["controllers"])
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from None
     general, tools, policies = data["general"], data["tools"], data["modes"]
     # Older installs and already-open clients have no source toggle. Never
     # re-enable an explicit opt-out on a partial update from an old client.

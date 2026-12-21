@@ -100,7 +100,7 @@ function wireDialog(value) {
     "试算接线",
     `<form id="wireForm" class="part-form"><p>${fixedScope ? "保留已选的测量点、供电和读数方式。如要改动这些条件，请返回比较接法或补充需求。" : "这些是试算假设，不是已确认的需求。最多选 4 颗外设，可重复。共地、同电平直连，模拟前端外接。"}</p>
     <label>谁来读取数据？<select id="wireController"><option value="">主控待定 · 预留排针</option><option value="external">外接主控 · 引到排针</option>${hosts}</select></label>
-    ${hosts || fixedScope ? "" : "<p>需要板载主控？请将外设与 C8734 一起查库，再试算接线。</p>"}
+    ${hosts || fixedScope || !measurementHostEnabled() ? "" : "<p>需要板载主控？请将外设与 C8734 一起查库，再试算接线。</p>"}
     <div id="hostOptions" hidden>
     <p>工作台自动分配引脚，并添加启动、复位、去耦和调试接口。此方案由外部提供 3.3 V，不含固件。</p>
     <label id="hostBus">I²C 目标速率<select id="wireBusKhz"><option value="100">100 kHz</option><option value="400">400 kHz</option></select></label>
@@ -521,14 +521,19 @@ function measurementView(d) {
   <details ${m.items.length ? "" : "hidden"}><summary>为什么选这些器件</summary>${m.items.map((i) => `<div><b>${esc(i.name)} · ${esc(i.mpn)}</b><p>你说「${esc(i.quote)}」 · 方案第 ${i.block} 项「${esc(d.architecture.plan.blocks[i.block - 1].name)}」</p><p>${esc(i.caveat)}</p></div>`).join("")}</details>
   ${m.paths.length ? btn("measureDialog", used ? "重新比较接法" : "比较测量接法", used ? "outline" : "primary") : btn("correct", "补充使用条件", "outline")}</section>`;
 }
+function measurementHostEnabled() {
+  return !env.settings.options.controllers.some((row) => row.model === "STM32F103C8T6" && !row.enabled);
+}
 function measureDialog() {
   if (busy || !draft?.measurement?.paths.length) return;
   const m = draft.measurement;
+  const paths = m.paths.filter((p) => p.id !== "onboard" || measurementHostEnabled());
   dialog(
     "由谁读取测量结果？",
     `<form id="measureForm">
     <p>${esc(m.items.map((i) => i.name).join("、"))} · ${measurePower(m)}</p>
-    ${m.paths.map((p) => `<label><input type="radio" name="way" value="${esc(p.id)}" required><span><b>${esc(p.title)}</b><strong>约 ${p.count} 件</strong><small>${esc(p.tradeoff)}</small></span></label>`).join("")}
+    ${paths.length === m.paths.length ? "" : "<p>板载读数方案使用的 STM32F103C8T6 已停用，可在设置 → 主控优选中重新启用。</p>"}
+    ${paths.map((p) => `<label><input type="radio" name="way" value="${esc(p.id)}" required><span><b>${esc(p.title)}</b><strong>约 ${p.count} 件</strong><small>${esc(p.tradeoff)}</small></span></label>`).join("")}
     <p>件数只比较这部分板上用料，不含板外设备，不是报价。${measurementLimits(m)}</p>
     <details><summary>查看选型依据</summary>${m.items.map((i) => `<p>${esc(i.name)} · ${esc(i.mpn)}<br>${esc(i.caveat)}</p>`).join("")}<p>若由板载主控读数，另用 STM32F103C8T6，暂按 100 kHz 总线时钟试算。测量芯片和主控需先查库核对。</p></details>
     <p class="sub">${env.eda ? `使用独立空白工程查嘉立创器件库。无需再次请求模型，不画图。${draft.parts ? "本次将替换当前候选和接线，已保存版本不变。" : ""}` : "需要安装嘉立创 EDA 专业版 CLI 并登录后才能查库。"}</p>

@@ -22,6 +22,7 @@ from . import (
     architecture,
     board_intent,
     board_review,
+    controllers,
     design_agent,
     design_intent,
     fabrication,
@@ -180,6 +181,7 @@ def design_action(fn):
             bound.arguments["work_mode"] = policy["base"]
         with (
             installed(prefs["options"]),
+            controllers.use(prefs["options"]["controllers"]),
             knowledge.sources(prefs["options"]["general"]["third_party"]),
         ):
             token = modes.active.set(policy)
@@ -192,6 +194,8 @@ def design_action(fn):
 
 
 def describe(prefs):
+    prefs["controller_defaults"] = controllers.BUILTINS
+    prefs["controller_limit"] = controllers.LIMIT
     prefs["primary_sources"] = primary_sources.documents()
     # These are the actual per-stage instructions, not a second UI-only prompt.
     prefs["instructions"] = {
@@ -1006,6 +1010,10 @@ class Desk:
             raise Notice("请重新打开系统方案。")
         try:
             if path is not None:
+                if path == "onboard" and controllers.disabled(measurement.MCU[0]):
+                    raise Notice(
+                        "测量试算的板载主控已停用。请在主控优选中启用，或使用外接读数方案。"
+                    )
                 items = measurement.selected(card, path)
                 suggested = len(items)
             else:
@@ -1013,6 +1021,8 @@ class Desk:
                     items, suggested = parts.propose(
                         card, query, focus, provider, for_design=for_design
                     )
+        except parts.DisabledController as exc:
+            raise Notice(str(exc)) from None
         except providers.ProviderError as exc:
             raise Notice(
                 PROVIDER_NOTICES.get(exc.reason, "未取得有效的型号建议。")

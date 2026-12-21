@@ -197,6 +197,7 @@ let setup;
 const tabNames = () => ({
   models: ["chip", tr("模型接入", "Models")],
   modes: ["scope", tr("工作模式", "Work modes")],
+  controllers: ["board", tr("主控优选", "MCUs")],
   tools: ["cable", tr("本机工具", "Local tools")],
   general: ["settings", tr("常规设置", "General")],
 });
@@ -230,6 +231,7 @@ function settings(forDesign = false, page = "models") {
   modelPane();
   modePane();
   toolsPane();
+  controllerPane();
   generalPane();
   const body = $(".preferences");
   body.addEventListener("input", () => prefFeedback(""));
@@ -649,6 +651,74 @@ function selectTool(kind, method) {
     );
   });
 }
+function controllerPane() {
+  const pane = $("#pane-controllers");
+  const { controller_defaults: defaults, controller_limit: limit } = env.settings;
+  const rows = setup.controllers;
+  pane.innerHTML = `
+    <div class="pref-head"><h3>${tr("主控优选", "Preferred MCUs")}</h3>
+      <button type="button" class="link" id="mcuReset">${tr("恢复默认", "Restore defaults")}</button></div>
+    <p class="mode-intro">${tr("需要板载主控时，模型会根据需求优先考虑已启用的型号。停用可阻止自动选用，移除只取消偏好。手动查库不受影响。", "When a controller is needed, the model favors enabled entries that fit the design. Disable to block automatic selection, or remove to clear a preference. Manual lookup stays available.")}</p>
+    <form id="mcuAdd">
+      <input type="text" id="mcuName" maxlength="48" autocomplete="off" spellcheck="false" aria-label="${tr("主控系列或型号", "MCU family or model")}" placeholder="${tr("输入系列或型号，如 ESP32-C6", "Family or model, e.g. ESP32-C6")}">
+      <button type="submit" class="outline">${ic("plus")}${tr("添加", "Add")}</button>
+    </form>
+    <div class="pref-subhead"><b>${tr("优选清单", "Controller list")}</b><small id="mcuCount" aria-live="polite"></small></div>
+    <div id="mcuList"></div>
+    <small>${tr("应用后用于下次选型，不改动已有工程。优选不代表已验证封装、引脚或库存。", "Applies to future selections, not existing projects. Packages, pins and stock still need checking.")}</small>`;
+  const input = $("#mcuName"), list = $("#mcuList"), reset = $("#mcuReset");
+  const count = () => {
+    const on = rows.filter((r) => r.enabled).length;
+    $("#mcuCount").textContent = `${on} / ${rows.length} ${tr("已启用", "enabled")}`;
+  };
+  const render = () => {
+    count();
+    list.innerHTML = rows.map(({ model, enabled }, i) => {
+      const description = defaults[model];
+      const hint = description ? tr(...description) : tr("自定义主控", "Custom MCU");
+      return `<div class="mcu-row"><label class="permission">
+        <input type="checkbox" data-mcu="${i}" aria-label="${tr("启用", "Enable")} ${esc(model)}" ${checked(enabled)}>
+        <span><b>${esc(model)}</b><small>${esc(hint)}</small></span></label>
+        <button type="button" class="link" data-remove-mcu="${i}" aria-label="${tr("移除", "Remove")} ${esc(model)}">${tr("移除", "Remove")}</button></div>`;
+    }).join("") || `<p class="mode-intro">${tr("没有优选主控，将按需求自由选型。", "No preferences. Controllers will be selected by requirements alone.")}</p>`;
+  };
+  list.onchange = ({ target }) => {
+    rows[target.dataset.mcu].enabled = target.checked;
+    count();
+  };
+  list.onclick = (e) => {
+    const b = e.target.closest("[data-remove-mcu]");
+    if (!b) return;
+    const i = Number(b.dataset.removeMcu);
+    rows.splice(i, 1);
+    render();
+    ($(`[data-remove-mcu="${Math.min(i, rows.length - 1)}"]`) || input).focus();
+    prefFeedback("");
+  };
+  $("#mcuAdd").onsubmit = (e) => {
+    e.preventDefault();
+    const raw = input.value.trim(), key = raw.toUpperCase();
+    const fail = (message) => { input.select(); prefFeedback(message, true); };
+    if (!/^[A-Za-z][A-Za-z0-9._+-]{1,46}[A-Za-z0-9]$/.test(raw) || !/\d/.test(raw) || raw.includes("..") || /^C\d+$|^SK-/.test(key))
+      return fail(tr("请填写有效的系列或型号，不要输入立创编号。", "Enter a family or model, not an LCSC code."));
+    if (rows.some((r) => r.model.toUpperCase() === key))
+      return fail(tr("该主控已在清单中，可直接切换启用状态。", "Already listed. Use the switch to enable it."));
+    if (rows.length >= limit) return fail(tr(`最多添加 ${limit} 项。`, `Limit: ${limit} entries.`));
+    const model = Object.keys(defaults).find((m) => m.toUpperCase() === key) || key;
+    rows.push({ model, enabled: true });
+    input.value = "";
+    render();
+    $(`[data-mcu="${rows.length - 1}"]`).focus();
+    prefFeedback(tr(`已添加 ${model}，请应用设置。`, `${model} added. Apply to save.`));
+  };
+  reset.onclick = () => {
+    rows.splice(0, rows.length, ...Object.keys(defaults).map((model) => ({ model, enabled: true })));
+    input.value = "";
+    render();
+    prefFeedback(tr("已恢复默认清单。应用设置后生效，取消可放弃更改。", "Defaults restored. Apply to save or cancel to discard."));
+  };
+  render();
+}
 function generalPane() {
   const controls = [
     [
@@ -785,7 +855,7 @@ async function applyPrefs(quick = null, remove = null) {
   const form = quick || remove ? null : profileForm();
   const options = quick
     ? env.settings.options
-    : { modes: setup.modes, general: setup.general, tools: setup.tools };
+    : { modes: setup.modes, general: setup.general, tools: setup.tools, controllers: setup.controllers };
   const differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
   if (!quick && form && (!form.base_url || !form.model)) {
     switchPage("models");

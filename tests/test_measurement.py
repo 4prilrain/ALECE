@@ -437,6 +437,20 @@ class GuidedTrial(TestCase):
         )
         self.key = self.desk._remember(proposal(BOTH))
 
+    def test_disabled_measurement_host_does_not_break_prior_records(self):
+        trial = self.desk.find_parts(self.key, path="onboard")
+        saved = self.desk.save_brief(trial["save_key"])["id"]
+        options = self.desk.settings.public()["options"]
+        for entry in options["controllers"]:
+            if entry["model"] == measurement.MCU[0]:
+                entry["enabled"] = False
+        self.desk.configure("standard", None, False, options=options)
+        with self.assertRaisesRegex(Notice, "已停用"):
+            self.desk.find_parts(self.key, path="onboard")
+        self.lookup.assert_called_once()
+        self.assertEqual(self.desk.result(saved)["parts"], trial["parts"])
+        self.desk.find_parts(self.key, path="external")
+
     def test_first_answer_drives_lookup_not_unselected_option(self):
         self.llm.side_effect = lambda *a, **kw: (
             kw["parse"](sample(self.llm.call_count == 1)),
