@@ -282,6 +282,13 @@ function prefFeedback(text, failed = false) {
   line.classList.toggle("failed", failed);
   $("#prefNote").hidden = !!text;
 }
+function thinkingLabel(mode) {
+  return {
+    auto: tr("自动", "Auto"),
+    on: tr("开启思考", "Thinking on"),
+    off: tr("关闭思考", "Thinking off"),
+  }[mode];
+}
 function modelPane() {
   const choices = [
     ...env.settings.profiles,
@@ -298,12 +305,12 @@ function modelPane() {
         ? `<label class="field" for="models">${tr("当前模型", "Current model")}</label>
       <select id="models">${option("", tr("点击选择模型", "Choose a model"), selected || "")}${choices.map((item) => option(item.id, item.label, selected)).join("")}</select>
       <div id="connectionInfo"></div>
-      <div class="probe-row">${btn("probe", ic("cable") + tr("测试连接", "Test connection"), "outline")}<small>${tr("发起 1 次测试请求，可能计费。", "One test request. Charges may apply.")}</small></div>`
+      <div class="probe-row">${btn("probe", ic("cable") + tr("测试连接", "Test connection"), "outline")}<small>${tr("用固定需求验证方案结构，1 次请求，可能计费。", "One fixed outline test. Charges may apply.")}</small></div>`
         : `<div class="model-empty"><b>${tr("添加第一个模型", "Connect your first model")}</b><p>${tr("准备好服务商提供的接口地址、模型 ID 和 API Key，即可开始设计。也可以接入正在本机运行的模型。", "Enter the endpoint, model ID and API key from your provider, or connect a local model server.")}</p>${add("primary")}</div>`
     }
     </div><div id="modelEditor" hidden></div>
     <label class="remember"><input type="checkbox" id="remember" ${checked(env.settings.startup)}>${tr("下次启动沿用所选模型", "Remember this model on startup")}</label>
-    <div class="pref-help"><details><summary>${tr("模型、费用与数据", "Models, billing and data")}</summary>${tr("支持 OpenAI 兼容的 Chat Completions 和 Responses。切换不发送内容。设计时按需发送需求、追问、规格、候选接线和板尺寸，不上传整个工程。普通预览最多 4 次请求，超能模式最多 5 次，查找器件另计。连接测试只发固定 JSON。", "Supports Chat Completions and Responses. Switching sends nothing. A design request may include specifications, questions, wiring and dimensions, not the entire project. Up to 4 calls per preview, 5 in Super, plus parts searches. Tests send only fixed JSON.")}</details>
+    <div class="pref-help"><details><summary>${tr("模型、费用与数据", "Models, billing and data")}</summary>${tr("支持 OpenAI 兼容的 Chat Completions 和 Responses。切换不发送内容。设计时按需发送需求、追问、规格、候选接线和板尺寸，不上传整个工程。普通预览最多 4 次请求，超能模式最多 5 次，查找器件另计。测试连接只发送固定的小夜灯需求及方案格式，不发送当前输入或工程。", "Supports Chat Completions and Responses. Switching sends nothing. A design request may include specifications, questions, wiring and dimensions, not the entire project. Up to 4 calls per preview, 5 in Super, plus parts searches. Tests send only a fixed night-light task and outline instructions, not your input or project.")}</details>
     <details><summary>${tr("使用已有环境变量", "Environment variables")}</summary>${tr("要使用 DeepSeek，可设置 ALECE_DEEPSEEK_API_KEY 后重启工作台。其他服务请用「添加模型」。", "For DeepSeek, set ALECE_DEEPSEEK_API_KEY and restart the workbench. For other services, choose Add model.")}</details></div>`;
   const update = () => {
     const item = choices.find((x) => x.id === chosenModel());
@@ -319,7 +326,7 @@ function modelPane() {
       const format = {
         chat: "Chat Completions",
         responses: "Responses",
-        llama: "llama.cpp",
+        llama: `${tr("本地模型 · 结构化输出", "Local model · Structured output")} · ${thinkingLabel(item.thinking || "off")}`,
       }[item.protocol];
       detail.innerHTML = `<div><b>${esc(item.model)}</b><small>${format} · ${esc(item.base_url)}</small></div>${btn("editModel", ic("pen") + tr("编辑连接", "Edit"), "link", item.id)}`;
     }
@@ -346,14 +353,18 @@ function editModel(id) {
   $("#modelList").hidden = true;
   $("#remember").disabled = false;
   editor.innerHTML = `<div class="pref-head"><h3>${row ? tr("编辑模型", "Edit model") : tr("添加模型", "Add model")}</h3>${btn("backModels", tr("返回列表", "Back to models"), "link")}</div>
-  <div class="pref-grid"><label>${tr("接口格式", "API format")}<select id="apiFormat"><option value="chat">Chat Completions</option><option value="responses">Responses</option><option value="llama">llama.cpp · ${tr("关闭思考", "No thinking")}</option></select></label>
+  <div class="pref-grid"><label>${tr("接口格式", "API format")}<select id="apiFormat"><option value="chat">Chat Completions</option><option value="responses">Responses</option><option value="llama">${tr("本地模型 · 结构化输出", "Local model · Structured output")}</option></select></label>
   <label>${tr("连接名称", "Name")} <small>${tr("选填", "Optional")}</small><input id="apiLabel" autocomplete="off" maxlength="100" placeholder="${tr("例如：实验室模型", "e.g. Lab model")}"/></label></div>
-  <small id="llamaHelp" hidden>${tr("仅限本机服务，需支持 JSON Schema。按模板请求关闭思考，不会自动改用其他模型。", "Local server only. Requires JSON Schema. Requests no thinking via template; no model fallback.")}</small>
+  <div id="llamaHelp" hidden>
+    <label>${tr("思考模式", "Reasoning")}<select id="apiThinking">${["auto", "off", "on"].map((value) => option(value, thinkingLabel(value), row?.thinking || "auto")).join("")}</select></label>
+    <small>${tr("适用于支持 JSON Schema 和思考开关的本机服务，如 Strata、llama.cpp。自动模式仅在电路复核时请求思考，生成方案时关闭。开启思考需要服务支持思考预算，耗时可能更长。", "For local servers supporting JSON Schema and thinking controls, such as Strata or llama.cpp. Auto requests thinking only for circuit review, not planning. Thinking requires budget support and may take longer.")}</small>
+  </div>
+  <small id="chatHelp" hidden>${tr("使用本机 Strata 或 llama.cpp？如支持 JSON Schema，建议选择「本地模型 · 结构化输出」以控制思考额度。", "Using local Strata or llama.cpp? Choose Local model · Structured output if your server supports JSON Schema and thinking controls.")}</small>
   <label>Base URL<input type="url" id="apiBase" spellcheck="false" autocomplete="off" maxlength="320"/></label>
   <label>${tr("模型 ID", "Model ID")}<input id="apiModel" spellcheck="false" autocomplete="off" placeholder="${tr("服务商提供的模型名", "Model name from your provider")}" maxlength="160"/></label>
   <label>API Key<input type="password" id="apiKey" autocomplete="new-password" spellcheck="false" maxlength="1024" placeholder="${row ? tr("留空保留原密钥，换地址或协议请重填", "Leave blank to keep the key for the same URL and protocol") : tr("本机回环服务可留空", "Optional for localhost")}"/></label>
   <small>${tr("密钥由 Windows 当前用户加密保存，不写入工程。远程仅支持 HTTPS。", "Windows encrypts this key for your account. It stays out of the project. HTTPS required for remote servers.")}</small>
-  <div class="probe-row">${btn("probe", tr("测试连接", "Test connection"), "outline")}<small>${tr("1 次请求，可能计费", "One request. Charges may apply.")}</small>${row ? btn("removeModel", tr("删除连接", "Delete"), "danger") : ""}</div>`;
+  <div class="probe-row">${btn("probe", tr("测试连接", "Test connection"), "outline")}<small>${tr("用固定需求验证方案结构，1 次请求，可能计费。", "One fixed outline test. Charges may apply.")}</small>${row ? btn("removeModel", tr("删除连接", "Delete"), "danger") : ""}</div>`;
   if (row) {
     $("#apiFormat").value = row.protocol;
     $("#apiBase").value = row.base_url;
@@ -363,11 +374,13 @@ function editModel(id) {
   const format = $("#apiFormat");
   format.onchange = () => {
     $("#llamaHelp").hidden = format.value !== "llama";
+    $("#chatHelp").hidden = format.value !== "chat" || !isLoopback($("#apiBase").value);
     $("#apiBase").placeholder =
       format.value === "llama"
         ? "http://127.0.0.1:8080/v1"
         : "https://api.example.com/v1";
   };
+  $("#apiBase").oninput = format.onchange;
   format.onchange();
   $("[data-act=apply]").textContent = tr("保存并选用", "Save and use");
   prefFeedback("");
@@ -713,6 +726,7 @@ function profileForm() {
     label: $("#apiLabel").value.trim(),
     base_url: $("#apiBase").value.trim(),
     protocol: $("#apiFormat").value,
+    ...($("#apiFormat").value === "llama" ? { thinking: $("#apiThinking").value } : {}),
     key: $("#apiKey").value,
   };
 }
@@ -734,8 +748,8 @@ function probe() {
   return prefRequest(async () => {
     prefFeedback(
       tr(
-        "正在验证 JSON 响应，不发送工程…",
-        "Testing JSON response without project data…",
+        "正在用固定需求验证方案结构，不发送你的输入或工程…",
+        "Checking a fixed outline without your input or project…",
       ),
     );
     const result = await call("probe", {
@@ -743,7 +757,7 @@ function probe() {
       form: profileForm(),
     });
     prefFeedback(
-      `${tr("连接通过", "Connected")} · ${result.model} · ${result.elapsed_ms} ms`,
+      `${tr("连接通过，测试方案结构有效", "Connected · Test outline validated")} · ${result.model} · ${result.elapsed_ms} ms`,
     );
   });
 }

@@ -86,13 +86,17 @@ def saved_outline(name):
 
 
 PROVIDER_NOTICES = {
-    "length": "模型已用完本轮输出额度，没能返回完整方案。请缩短需求，或选用非推理模型。",
+    "length": "模型用完输出额度，方案被截断。本机可在「模型接入」选择「本地模型 · 结构化输出」并关闭思考；也可拆分需求。",
     "schema": "已收到模型回复，但字段或条数未通过校验。你的原话没有改动。",
     "empty": "模型服务没有返回正文，请稍后再试。",
     "timeout": "等待模型超时，请稍后再试。",
     "auth": "渠道未授权，请检查所选模型的密钥和权限。",
     "limited": "渠道请求过于频繁，请稍后再试。",
     "balance": "渠道拒绝计费，请检查账户额度。",
+    "structured": "模型服务未生成完整的结构化回复，请检查模型是否支持所选的 JSON 格式。",
+    "gateway": "模型网关返回 HTTP 502，请检查推理引擎和服务日志。",
+    "unavailable": "模型服务暂不可用（HTTP 503），请检查模型是否已加载或稍后再试。",
+    "gateway_timeout": "模型网关等待上游超时（HTTP 504），请检查服务负载和网关时限。",
     "http": "渠道返回异常状态，请检查服务状态。",
     "network": "无法连接模型服务，请检查网络。",
     "model": "渠道返回的模型与所选型号不符。",
@@ -397,30 +401,21 @@ class Desk:
             raise Notice(str(err)) from None
 
     def probe(self, provider, form=None):
-        def parse(value):
-            if (
-                not isinstance(value, dict)
-                or set(value) != {"ok"}
-                or value["ok"] is not True
-            ):
-                raise ValueError
-            return True
-
+        # One fixed outline, with the real planning schema and parser. Never
+        # include the current draft, mode preferences or project data.
         with self._connection(provider, form) as name:
             try:
+                prompt = architecture.PROMPT
+                if providers.uses_grammar(name):
+                    prompt += architecture.STRUCTURED_HINT
                 _, meta = providers.request(
                     name,
-                    {"test": True},
+                    {"description": "制作一盏桌面小夜灯，用一个按钮开关灯光。"},
                     providers.credential(name),
-                    parse=parse,
+                    parse=architecture.parse_suggestion,
                     name="connection_check",
-                    prompt='只输出 JSON 对象 {"ok":true}。',
-                    schema={
-                        "type": "object",
-                        "properties": {"ok": {"type": "boolean"}},
-                        "required": ["ok"],
-                        "additionalProperties": False,
-                    },
+                    prompt=prompt,
+                    schema=architecture.FORMAT,
                 )
             except providers.ProviderError as err:
                 raise Notice(
@@ -590,12 +585,12 @@ class Desk:
             raise Notice(
                 "这是执行指令，不是新需求。请使用当前方案的预览或确认按钮。未请求模型。"
             )
-        timer = providers.deadline.set(time.monotonic() + 85)
         evidence, corrections, calls = [], [], []
         selection = auto_proposal = design_note = None
         try:
             with (
                 self._connection(provider),
+                providers.time_budget(provider, 85),
                 self._track(task, work_mode),
                 providers.measure() as calls,
             ):
@@ -723,8 +718,6 @@ class Desk:
             ):
                 raise Notice(str(err)) from None
             raise Notice("无法核对原版或答复，请返回原版重新检查。") from None
-        finally:
-            providers.deadline.reset(timer)
         out = {
             k: card[k]
             for k in (
@@ -1207,9 +1200,8 @@ class Desk:
                 or spec["type"] != "placement"
             ):
                 raise Notice("请先确认候选器件并选择模型。")
-            timer = providers.deadline.set(time.monotonic() + 80)
             try:
-                with self._connection(provider):
+                with self._connection(provider), providers.time_budget(provider, 80):
                     spec = design_agent.design(
                         verified["description"], verified["parts"]["results"], provider
                     )
@@ -1222,8 +1214,6 @@ class Desk:
                 raise Notice(
                     "这组零件还没能按你的要求连好。我已保留原需求，可以换一组零件重新设计。"
                 ) from None
-            finally:
-                providers.deadline.reset(timer)
         try:
             proposal = native_design.compose(spec)
         except layout_rules.LayoutError as exc:

@@ -43,7 +43,7 @@ To reuse design preferences, open **Settings → Work modes → Custom mode**. F
 <summary><strong>Models, costs and privacy</strong></summary>
 
 - **Remote providers:** Use a Chat Completions or Responses compatible endpoint. Requests include your description, clarifications and relevant design data such as candidate connections and board dimensions, not the entire project. Connection tests and design requests may incur charges.
-- **Local inference:** Start a llama.cpp server, select **llama.cpp · No thinking**, and enter the loopback URL (e.g. `http://127.0.0.1:8080/v1`) and model ID. Leave the key blank if the server does not require authentication. The package includes neither model weights nor a server.
+- **Local inference:** For local servers supporting JSON Schema and thinking controls (such as Strata or llama.cpp), select **Local model · Structured output** and enter the loopback URL and model ID. Start with **Auto**. The connection test validates a fixed outline, not your project. Legacy llama.cpp profiles keep thinking off. Leave the key blank if the server does not require authentication. The package includes neither model weights nor a server.
 - **Credentials:** The workbench encrypts saved keys for the current Windows user. Keep keys out of prompts, project files and issue reports.
 
 </details>

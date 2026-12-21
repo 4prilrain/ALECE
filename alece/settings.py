@@ -76,7 +76,7 @@ def endpoint(base_url, protocol):
         raise ConfigError("请填写完整的 Base URL，不含密钥、查询参数或片段。") from None
     local = url.hostname in ("localhost", "127.0.0.1", "::1")
     if protocol == "llama" and not local:
-        raise ConfigError("llama.cpp 选项仅用于本机回环服务。")
+        raise ConfigError("本地模型结构化输出仅用于本机回环服务。")
     if url.scheme != "https" and not (local and url.scheme == "http"):
         raise ConfigError("远程接口必须使用 HTTPS；HTTP 仅限本机回环地址。")
     suffix = "/responses" if protocol == "responses" else "/chat/completions"
@@ -92,8 +92,17 @@ def _binding(row):
     return (row["id"] + "|" + row["base_url"] + "|" + row["protocol"]).encode("ascii")
 
 
+def _thinking(row, default="off"):
+    value = row.get("thinking", default)
+    if value not in ("auto", "on", "off") or (
+        row["protocol"] != "llama" and "thinking" in row
+    ):
+        raise ConfigError("请仅为本地结构化接口选择有效的思考模式。")
+    return value
+
+
 def _validate(form, saved):
-    if not isinstance(form, dict) or set(form) != {
+    if not isinstance(form, dict) or set(form) - {"thinking"} != {
         "id",
         "label",
         "base_url",
@@ -117,6 +126,7 @@ def _validate(form, saved):
         raise ConfigError("原配置已变更，请重新打开设置。")
     key = form["key"]
     same = old and old["base_url"] == base and old["protocol"] == form["protocol"]
+    thinking = _thinking(form, old.get("thinking", "off") if same else "off")
     if not isinstance(key, str) or (
         key
         and (
@@ -137,6 +147,7 @@ def _validate(form, saved):
         "model": model,
         "base_url": base,
         "protocol": form["protocol"],
+        **({"thinking": thinking} if form["protocol"] == "llama" else {}),
     }, key
 
 
@@ -161,7 +172,14 @@ def _target(row, key):
     return (
         row["id"],
         providers.Target(
-            url.netloc, path, row["model"], "", row["protocol"], url.scheme
+            url.netloc,
+            path,
+            row["model"],
+            "",
+            row["protocol"],
+            url.scheme,
+            thinking=_thinking(row),
+            local=local,
         ),
         key,
     )
@@ -292,7 +310,7 @@ class Settings:
             rows = {}
             for row in obj["profiles"]:
                 if (
-                    set(row)
+                    set(row) - {"thinking"}
                     != {"id", "label", "model", "base_url", "protocol", "sealed"}
                     or not providers.is_profile(row["id"], row["model"])
                     or endpoint(row["base_url"], row["protocol"])[0] != row["base_url"]
@@ -302,6 +320,10 @@ class Settings:
                     or not clean(row["model"])
                 ):
                     raise ValueError
+                thinking = _thinking(row)
+                if row["protocol"] == "llama":
+                    # Legacy llama profiles requested no thinking on every call.
+                    row["thinking"] = thinking
                 rows[row["id"]] = row
             # A retired or unavailable preset must not lock out saved profiles
             # or cause a different connection to be selected automatically.
@@ -332,7 +354,15 @@ class Settings:
                 "profiles": [
                     {
                         k: row[k]
-                        for k in ("id", "label", "model", "protocol", "base_url")
+                        for k in (
+                            "id",
+                            "label",
+                            "model",
+                            "protocol",
+                            "base_url",
+                            "thinking",
+                        )
+                        if k in row
                     }
                     for row in rows.values()
                 ],

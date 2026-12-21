@@ -38,12 +38,21 @@ function notice(text) {
   error.hidden = false;
   alertTimer = setTimeout(() => (error.hidden = true), 7500);
 }
+function isLoopback(base) {
+  try {
+    return ["127.0.0.1", "localhost", "[::1]"].includes(new URL(base).hostname);
+  } catch {
+    return false;
+  }
+}
 async function call(op, params = {}) {
   let data;
   const catalog = op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
+  const profile = op === "preview" && env.settings.profiles.find((p) => p.id === params.provider);
+  const previewSeconds = profile && isLoopback(profile.base_url) ? 235 : 90;
   const controller = catalog || op === "preview" ? new AbortController() : null;
   const timeout = controller
-    ? setTimeout(() => controller.abort(), catalog ? 360000 : 90000)
+    ? setTimeout(() => controller.abort(), catalog ? 360000 : previewSeconds * 1000)
     : null;
   try {
     const r = await fetch("/api/" + op, {
@@ -58,7 +67,7 @@ async function call(op, params = {}) {
       throw Error(
         catalog
           ? "等待器件库超时。请先核对 EDA 会话，未自动重试。"
-          : "等待预览超过 90 秒，已停止等待。未自动重发，未发起绘图。请稍后手动重试。",
+          : `等待预览超过 ${previewSeconds} 秒，已停止等待。未自动重发，未发起绘图。请稍后手动重试。`,
       );
     throw Error("工作台连接已断开。请重新打开，在“本地版本”检查保存状态。");
   } finally {

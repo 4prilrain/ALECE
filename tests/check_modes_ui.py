@@ -26,8 +26,8 @@ def run():
             key == "fake-local-model-value" and target.host == "models.example.invalid"
         )
         if len(sent) == 1:
-            assert "description" not in str(body)
-            return response(target.model, {"ok": True})
+            assert "小夜灯" in str(body) and GOAL not in str(body)
+            return response(target.model, plan())
         if len(sent) == 3:
             time.sleep(1.6)
         return response(target.model, plan())

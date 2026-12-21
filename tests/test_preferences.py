@@ -59,7 +59,7 @@ class Preferences(unittest.TestCase):
                 )["selected"]
                 answers = [
                     response(FORM["model"], plan(), protocol),
-                    response(FORM["model"], {"ok": True}, protocol),
+                    response(FORM["model"], plan(), protocol),
                 ]
                 with patch("alece.providers.post", side_effect=answers) as post:
                     card = self.desk.preview(GOAL, provider=alias, work_mode=CUSTOM)

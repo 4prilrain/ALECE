@@ -196,7 +196,7 @@ class Modes(unittest.TestCase):
                 seen.append((self.path, data, self.headers))
                 raw = response(
                     data["model"],
-                    {"ok": True},
+                    plan(),
                     "chat" if "messages" in data else "responses",
                 ).encode()
                 self.send_response(200)
@@ -228,7 +228,7 @@ class Modes(unittest.TestCase):
                     self.assertEqual(headers["User-Agent"], "ALECE/0.1")
                     self.assertFalse(data["stream"])
                     self.assertNotIn("reasoning", data)
-                    self.assertNotIn("description", str(data))
+                    self.assertIn("小夜灯", str(data))
                     if protocol == "llama":
                         self.assertEqual(
                             data["chat_template_kwargs"], {"enable_thinking": False}
@@ -237,7 +237,10 @@ class Modes(unittest.TestCase):
                         grammar = data["response_format"]["json_schema"]
                         self.assertEqual(grammar["name"], "connection_check")
                         self.assertTrue(grammar["strict"])
-                        self.assertEqual(grammar["schema"]["required"], ["ok"])
+                        self.assertEqual(
+                            grammar["schema"]["required"],
+                            ["blocks", "questions", "checks"],
+                        )
                     else:
                         self.assertNotIn("chat_template_kwargs", data)
                         self.assertNotIn("temperature", data)
@@ -260,7 +263,7 @@ class Modes(unittest.TestCase):
             desk.configure("pro", alias, True, form=update)["selected"], alias
         )
         with patch(
-            "alece.providers.post", return_value=response(FORM["model"], {"ok": True})
+            "alece.providers.post", return_value=response(FORM["model"], plan())
         ) as post:
             desk.probe(alias)
             self.assertEqual(post.call_args.args[-1], dummy)

@@ -26,6 +26,8 @@ class Target:
     env: str
     protocol: str = "responses"
     scheme: str = "https"
+    thinking: str = "off"
+    local: bool = False
 
 
 TARGETS = {
@@ -109,14 +111,26 @@ class ProviderError(RuntimeError):
         self.reason = reason
 
 
-def remaining():
+@contextmanager
+def time_budget(provider, seconds):
+    # A nested graph stage cannot extend the caller's preview deadline.
+    end = time.monotonic() + (225 if target_for(provider).local else seconds)
+    outer = deadline.get()
+    token = deadline.set(min(outer, end) if outer is not None else end)
+    try:
+        yield
+    finally:
+        deadline.reset(token)
+
+
+def remaining(cap=45):
     limit = deadline.get()
     if limit is None:
-        return 45
+        return cap
     seconds = limit - time.monotonic()
     if seconds < 1:
         raise ProviderError("规划已超时。", reason="timeout")
-    return min(seconds, 45)
+    return min(seconds, cap)
 
 
 def credential(provider):
@@ -146,6 +160,27 @@ def uses_grammar(provider):
     return is_profile(provider) and target_for(provider).protocol == "llama"
 
 
+PLAN_STAGES = {
+    "circuit_plan",
+    "circuit_review",
+    "system_outline",
+    "part_queries",
+    "native_graph",
+    "connection_check",
+}
+
+
+def local_budget(stage, text, schema):
+    # Larger inputs and independently required output blocks need more room.
+    if stage not in PLAN_STAGES:
+        return 768
+    if stage == "native_graph":
+        return 4096
+    slots = sum(k.startswith(("item_", "event_")) for k in schema.get("properties", {}))
+    extra = 512 * (len(text.encode("utf-8")) // 256) + 256 * slots
+    return min(4096, 2048 + extra)
+
+
 def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_intent"):
     target = target_for(provider)
     policy = modes.active.get()
@@ -154,13 +189,7 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
             "\n工作模式补充偏好（遵守原有事实、校验和输出格式）：\n" + policy["prompt"]
         )
     text = json.dumps(history, ensure_ascii=False)
-    circuit = name in (
-        "circuit_plan",
-        "circuit_review",
-        "system_outline",
-        "part_queries",
-        "native_graph",
-    )
+    circuit = name in PLAN_STAGES
     if target.protocol in ("chat", "llama"):
         # The official Flash endpoint can otherwise spend its entire JSON
         # allowance on reasoning. Do not send vendor flags to generic gateways.
@@ -168,8 +197,18 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
         disable_thinking = (
             target.host.lower() == flash.host and target.model == flash.model
         )
-        # Explicit opt-in for local llama.cpp. Keep other Chat endpoints portable.
+        # Template switches are opt-in, never inferred from a model name or port.
         constrained = target.protocol == "llama"
+        thinking = constrained and (
+            target.thinking == "on"
+            or (target.thinking == "auto" and name == "circuit_review")
+        )
+        tokens = 1600 if circuit else 384
+        if target.local:
+            # Generic local Chat has no portable reasoning switch. Leave headroom
+            # but do not inject extension fields, or increase paid remote limits.
+            reserve = (1024 if thinking else 0) if constrained else 2048
+            tokens = local_budget(name, text, schema) + reserve
         return {
             "model": target.model,
             "messages": [
@@ -183,10 +222,14 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
             if constrained
             else {"type": "json_object"},
             **(
-                {"chat_template_kwargs": {"enable_thinking": False}, "temperature": 0.2}
+                {
+                    "chat_template_kwargs": {"enable_thinking": thinking},
+                    "temperature": 0.2,
+                }
                 if constrained
                 else {}
             ),
+            **({"reasoning_budget_tokens": 1024} if thinking else {}),
             **({"thinking": {"type": "disabled"}} if disable_thinking else {}),
             **(
                 {"temperature": 0.2}
@@ -194,7 +237,7 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
                 and name in ("system_outline", "native_graph", "part_queries")
                 else {}
             ),
-            "max_tokens": 1600 if circuit else 384,
+            "max_tokens": tokens,
             "stream": False,
         }
     return {
@@ -204,7 +247,7 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
         "instructions": prompt,
         "input": [{"role": "user", "content": [{"type": "input_text", "text": text}]}],
         "max_output_tokens": 4096
-        if name == "system_outline"
+        if name in ("system_outline", "connection_check")
         else 3072
         if circuit
         else 1024,
@@ -219,13 +262,51 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
     }
 
 
+def http_reason(response):
+    """Classify bounded error data; never forward the server's free-form text."""
+    status = response.status
+    if status in (400, 422, 502):
+        try:
+            raw = response.read(8193)
+            if len(raw) <= 8192:
+                data = strict_json(raw.decode("utf-8-sig"))
+                error = data.get("error") if isinstance(data, dict) else None
+                if (
+                    isinstance(error, dict)
+                    and error.get("code") == "structured_output_failed"
+                ):
+                    message = error.get("message")
+                    if error.get("finish_reason") == "length" or (
+                        isinstance(message, str)
+                        and re.search(r"\bfinish_reason=length\b", message)
+                    ):
+                        return "length"
+                    return "structured"
+        except (http.client.HTTPException, OSError, ValueError):
+            pass  # Even an unreadable error body must preserve the HTTP status.
+    return {
+        401: "auth",
+        403: "auth",
+        429: "limited",
+        402: "balance",
+        502: "gateway",
+        503: "unavailable",
+        504: "gateway_timeout",
+    }.get(status, "http")
+
+
 def post(target, body, key):
     client = (
         http.client.HTTPSConnection
         if target.scheme == "https"
         else http.client.HTTPConnection
     )
-    connection = client(target.host, timeout=remaining())
+    # Allow prompt processing plus generation at ~40 tokens/s on a local server.
+    cap = 45
+    if target.local:
+        tokens = body.get("max_tokens", body.get("max_output_tokens", 0))
+        cap = min(180, max(45, 20 + tokens / 40))
+    connection = client(target.host, timeout=remaining(cap))
     try:
         connection.request(
             "POST",
@@ -244,9 +325,7 @@ def post(target, body, key):
         if response.status != 200:
             raise ProviderError(
                 f"HTTP {response.status}，已停止；没有重定向、重试或切换模型。",
-                reason={401: "auth", 403: "auth", 429: "limited", 402: "balance"}.get(
-                    response.status, "http"
-                ),
+                reason=http_reason(response),
             )
         raw = response.read(LIMIT + 1)
         if len(raw) > LIMIT:
@@ -430,16 +509,7 @@ def request(provider, history, key, *, parse=Decision.parse, **format_options):
             raw,
             parse=parse,
             observed=meta,
-            text_limit=6000
-            if stage
-            in (
-                "circuit_plan",
-                "circuit_review",
-                "system_outline",
-                "part_queries",
-                "native_graph",
-            )
-            else 1500,
+            text_limit=6000 if stage in PLAN_STAGES else 1500,
         )
         status = "ok"
         return decision, meta
