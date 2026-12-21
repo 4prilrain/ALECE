@@ -160,7 +160,10 @@ const path = require("node:path");
     await p.click("#diagnose");
     await p.waitForSelector("#healthResult .health-line");
     assert.match(await p.innerText("#healthResult"), /Help responded/);
-    assert.equal(await p.locator("#healthResult .health-line").count(), 6);
+    assert.deepEqual(await p.locator("#healthResult .health-line b").allTextContents(), [
+      "Workspace", "Settings", "Model", "LCEDA Pro", "EDA CLI", "Gerbonara",
+      "Blender", "pySerial", "ngspice", "CircuitPython · Pico", "FreeCAD",
+    ]);
     assert.ok(!(await p.innerText("#healthResult")).includes(process.env.TOOL_TEST));
     await shot("diagnostics");
     await pane("modes");
