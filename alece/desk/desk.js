@@ -70,7 +70,7 @@ async function call(op, params = {}) {
       throw Error(
         catalog
           ? "等待器件库超时。请先核对 EDA 会话，未自动重试。"
-          : `等待预览超过 ${previewSeconds} 秒，已停止等待。未自动重发，未发起绘图。请稍后手动重试。`,
+          : `等待预览超过 ${previewSeconds} 秒，已停止等待。输入已保留，未发起绘图。`,
       );
     throw Error("工作台连接已断开。请重新打开，在“本地版本”检查保存状态。");
   } finally {
@@ -279,10 +279,7 @@ function presets() {
   if (viewed?.can_resume) return btn("resumeIdea", ic("pen") + "回到整机方案");
   if (moduleType(viewed))
     return btn("fill", ic("pen") + "改写当前规格", "", viewed.description);
-  if (!base)
-    return draft
-      ? ""
-      : btn("fill", ic("pen") + tr("给我一个开头", "Give me a starter"), "", tr("我想在……的时候，让它……", "When …, I want it to …"));
+  if (!base) return "";
   const options = [
     [
       viewed.proposal.features.light ? "去掉光照" : "加光照",
@@ -359,7 +356,7 @@ function renderChat() {
       : moduleType(viewed)
         ? "输入完整的新配置，或改写当前规格"
         : "描述想改的地方，如「再加光照和串口」"
-    : "比如：我想在出门前知道窗户有没有关好…";
+    : "说说你想做什么，细节可以之后补充…";
   if (draft?.state === "confirm" && words.value.trim()) {
     $("#next").textContent = "发送新需求会重新预览。清空输入框可返回待确认方案。";
   } else if (

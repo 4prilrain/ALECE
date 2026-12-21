@@ -15,11 +15,6 @@ const projectNames = {
   station: "环境站主板",
   idea: "设计草案",
 };
-const prompts = [
-  ["提醒我", "洗衣机停下来后，提醒我去晾衣服。"],
-  ["帮我记录", "每天开关几次储物柜，晚上能看到总数。"],
-  ["方便操作", "画画时想用脚翻参考图，不用把笔放下。"],
-];
 const moduleType = (obj) =>
   ["keys", "chain", "bus", "circuit", "interface"].includes(obj?.kind);
 const serialList = (list) =>
@@ -484,16 +479,9 @@ function projectCanvas(d) {
     <p>${["standard", "pro"].includes(workMode) && !allowed("step") ? policyDetail(policy()) : styleFor(workMode).lead}</p>
     <div class="synthesis">${!selected ? btn("settings", ic("settings") + tr("设置模型连接", "Connect model"), "primary") : ""}
     ${btn("compose", ic("pen") + tr("写下我的想法", "Write my idea"), selected ? "primary" : "outline")}</div>
-    <div class="folio">${tr("从一句话开始 · 点一下可以改写", "Start with an example · Click to edit")}</div><div class="routes">${tr(prompts, [["Remind me", "Tell me when the washing machine stops."], ["Keep count", "Count how often I open my cupboard each day."], ["Hands-free", "Use a foot switch to flip reference pictures while drawing."]])
-      .map(([kind, text], i) =>
-        btn(
-          "fill",
-          `<small>0${i + 1}</small><span><b>${kind}</b><em>${text}</em></span>${ic("arrow")}`,
-          "route",
-          text,
-        ),
-      )
-      .join("")}</div>
+    <div class="folio">${tr("按自己的方式描述，不必先选器件", "Use your own words. No parts list needed.")}</div>
+    <div class="routes">${tr([["用途", "你想实现什么效果？"], ["场景", "在哪里、由谁使用？"], ["限制", "有哪些一定要保留或避免的事？"]], [["Purpose", "What should it do?"], ["Context", "Who will use it and where?"], ["Constraints", "What must it include or avoid?"]])
+      .map(([kind,hint], i) => btn("compose", `<small>0${i+1}</small><span><b>${kind}</b><em>${hint}</em></span>${ic("pen")}`, "route")).join("")}</div>
     <p class="sheet-note">${document.documentElement.lang === "en" ? (selected ? "Send to preview a design. Drawing requires confirmation." : "Describe what you want to make. Only Send contacts a model.") : !selected ? "可以先写下需求。选好模型后，只有点发送才会开始设计。" : allowed("auto") ? "只向所选模型发送需求。自动绘制需要本次授权，关键条件缺失时暂停。" : "先看使用方案，再判断哪些部分能画。点发送才会请求模型，绘图前会另外确认。"}</p></section>`;
 }
 function projectNext(d) {

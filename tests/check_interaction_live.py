@@ -33,16 +33,28 @@ def conversation(desk, root, args, provider):
             f"turn-{i}.json",
             {k: v for k, v in preview.items() if k not in ("ticket", "save_key")},
         )
-        if not calls or not all(
-            c["provider"] == provider
-            and c["status"] == "ok"
-            and c["requested"] == c["returned"] == args.model
-            for c in calls
-        ):
-            raise SystemExit("Missing calls or model identity mismatch")
+        for n, call in enumerate(calls):
+            if call["provider"] != provider or call["requested"] != args.model:
+                raise SystemExit("Provider or requested model changed")
+            if call["returned"] != args.model:
+                raise SystemExit("Missing or mismatched returned model")
+            if call["status"] != "ok" and not (
+                call["status"] in {"schema", "length", "format"}
+                and any(
+                    c["stage"] == call["stage"] and c["status"] == "ok"
+                    for c in calls[n + 1 :]
+                )
+            ):
+                raise SystemExit("Model stage did not recover")
+        if not calls:
+            raise SystemExit("Missing real inference")
+        key = preview.get("ticket") or preview.get("save_key")
+        saved = desk.drafts[key][0] if key in desk.drafts else desk.concepts.get(key)
+        if not saved or saved["description"] != text:
+            raise SystemExit("User input changed or was not preserved")
         print(
             i,
-            [(c["stage"], c["elapsed_ms"]) for c in calls],
+            [(c["stage"], c["status"], c["elapsed_ms"]) for c in calls],
             preview.get("product") or preview["message"],
             flush=True,
         )

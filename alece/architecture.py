@@ -569,15 +569,31 @@ def design(
     # One targeted retry from user facts, never from the rejected model answer.
     # Explicitly deferred choices and ambiguous quantities still require a human.
     for attempt in range(2):
-        plan, _ = providers.request(
-            provider,
-            body,
-            providers.credential(provider),
-            parse=parser,
-            prompt=modes.planner(prompt, work_mode),
-            schema=schema,
-            name="system_outline",
-        )
+        try:
+            plan, _ = providers.request(
+                provider,
+                body,
+                providers.credential(provider),
+                parse=parser,
+                prompt=modes.planner(prompt, work_mode),
+                schema=schema,
+                name="system_outline",
+            )
+        except providers.ProviderError as err:
+            # Only regenerate unusable structured data, never replay a transport
+            # failure or a refusal. No failed response becomes user context.
+            if (
+                attempt
+                or deferred
+                or revise
+                or not providers.target_for(provider).local
+                or not providers.recoverable_output(err)
+            ):
+                raise
+            if corrections is not None:
+                corrections.append("已丢弃格式不完整的计划并按原话重新规划")
+            prompt += "\n上一份结构未通过校验。请精简为最少必要模块，每个字段简短且不重复。无需确认的可逆细节不提问。"
+            continue
         if deferred:
             plan = {**plan, "questions": deferred}
         if (

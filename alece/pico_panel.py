@@ -49,7 +49,7 @@ def capability(text):
         "power": POWER,
         "firmware": RUNTIME,
         "audio": OUTPUT,
-        "interfaces": "1–12 独立按键 GPIO，可选 EC11 和 SSD1306 I2C。USB 供电，支持 USB 键盘、计数、合成音符和打击音色。可选单声道无源限流滤波到有线耳机，音量待实测，无扬声器。不支持力度、录音、音序、无线、电池。",
+        "interfaces": "1–12 个独立 GPIO 按键，键面 16–20 mm，可双排，可选 EC11 和 SSD1306。USB 供电，支持 USB 键盘、计数、合成音符和多种打击音色。可选单声道 PWM 经无源限流滤波到 3.5 mm 有线耳机，音量待实测，无扬声器。不支持力度、录音、音序、无线、电池。",
     }
 
 

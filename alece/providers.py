@@ -111,6 +111,12 @@ class ProviderError(RuntimeError):
         self.reason = reason
 
 
+def recoverable_output(error):
+    return error.reason in ("schema", "structured", "length") or getattr(
+        error, "invalid_json", False
+    )
+
+
 @contextmanager
 def time_budget(provider, seconds):
     # A nested graph stage cannot extend the caller's preview deadline.
