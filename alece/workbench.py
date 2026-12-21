@@ -3002,7 +3002,6 @@ def _desktop(app, webview):
     from ctypes import c_void_p, windll
 
     webview.settings["ALLOW_DOWNLOADS"] = True
-    webview.settings["DRAG_REGION_SELECTOR"] = ".topbar .spacer, .topbar .brand, #crumb"
     window = webview.create_window(
         "ALECE",
         app.url,
@@ -3018,7 +3017,17 @@ def _desktop(app, webview):
         hwnd = c_void_p(window.native.Handle.ToInt64())
         user = windll.user32
         maximized = bool(user.IsZoomed(hwnd))
-        if command == "toggle":
+        if command == "drag":
+            from System import Action
+
+            def start_drag():
+                if user.GetAsyncKeyState(1) & 0x8000:
+                    user.ReleaseCapture()
+                    # WM_NCLBUTTONDOWN / HTCAPTION starts Windows' move loop.
+                    user.PostMessageW(hwnd, 0x00A1, 2, user.GetMessagePos())
+
+            window.native.Invoke(Action(start_drag))
+        elif command == "toggle":
             if maximized:
                 window.restore()
             else:

@@ -1214,6 +1214,24 @@ window.addEventListener("pywebviewready", () => {
     const button = event.target.closest("button");
     if (button) frame(button.dataset.window);
   };
+  $(".topbar").onmousedown = (event) => {
+    if (event.button !== 0 || event.target.closest("button")) return;
+    event.preventDefault();
+    const move = (next) => {
+      if (!(next.buttons & 1)) return stop();
+      if (Math.hypot(next.screenX - event.screenX, next.screenY - event.screenY) < 4) return;
+      stop();
+      frame("drag");
+    };
+    const stop = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", stop);
+      window.removeEventListener("blur", stop);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", stop);
+    window.addEventListener("blur", stop);
+  };
   $(".topbar").ondblclick = (event) => {
     if (!event.target.closest("button")) frame("toggle");
   };

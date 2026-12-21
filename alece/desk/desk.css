@@ -3188,6 +3188,7 @@ dialog.measure-dialog {
 .native-preview img.enlarged { width:200%; max-width:none; cursor:zoom-out; }
 @media(max-width:680px){.report.idea.native-view {width:100%;padding:12px;}}
 
+.topbar { user-select: none; }
 #window-controls {
   display: flex;
   flex: none;
