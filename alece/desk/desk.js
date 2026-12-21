@@ -50,7 +50,7 @@ function localModel() {
 }
 async function call(op, params = {}) {
   let data;
-  const catalog = (op === "prepare_study" && params.controls) || op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
+  const catalog = (op === "prepare_study" && params.controls) || op === "plan_design" || op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
   const profile = op === "preview" && env.settings.profiles.find((p) => p.id === params.provider);
   const previewSeconds = profile && isLoopback(profile.base_url) ? 235 : 90;
   const controller = catalog || op === "preview" ? new AbortController() : null;
@@ -279,22 +279,7 @@ function presets() {
   if (viewed?.can_resume) return btn("resumeIdea", ic("pen") + "回到整机方案");
   if (moduleType(viewed))
     return btn("fill", ic("pen") + "改写当前规格", "", viewed.description);
-  if (!base) return "";
-  const options = [
-    [
-      viewed.proposal.features.light ? "去掉光照" : "加光照",
-      viewed.proposal.features.light ? "去掉光照" : "再加光照",
-      "sun",
-    ],
-    [
-      viewed.proposal.features.serial ? "去掉串口" : "加串口",
-      viewed.proposal.features.serial ? "去掉串口" : "再加串口",
-      "cable",
-    ],
-  ];
-  return options
-    .map(([name, text, i]) => btn("fill", ic(i) + name, "", text))
-    .join("");
+  return "";
 }
 const agentLabel = () =>
   `<div class="speaker"><img src="/logo.svg" alt=""/>ALECE</div>`;
@@ -355,7 +340,7 @@ function renderChat() {
       ? "描述要修改的接线或功能"
       : moduleType(viewed)
         ? "输入完整的新配置，或改写当前规格"
-        : "描述想改的地方，如「再加光照和串口」"
+        : "描述想改的地方…"
     : "说说你想做什么，细节可以之后补充…";
   if (draft?.state === "confirm" && words.value.trim()) {
     $("#next").textContent = "发送新需求会重新预览。清空输入框可返回待确认方案。";
@@ -428,6 +413,20 @@ function plan() {
  <div class="actions"><button class="primary" id="start"></button>${btn("edit", "修改需求")}</div></section>`;
   for (const e of $all(".options input")) e.onchange = updateOptions;
   updateOptions();
+}
+async function reviseStation() {
+  if (busy || !draft?.ticket || words.value.trim()) return;
+  const ticket = draft.ticket;
+  const options = { light: $("#light").checked, serial: $("#serial").checked };
+  lock(true);
+  try {
+    const revised = await call("revise_station", {ticket, options});
+    if (draft?.ticket !== ticket) return;
+    draft = {...revised, text: draft.text};
+    turns.push({reply: "<p>已按勾选项更新预览，保留原始需求。</p>"});
+    renderChat();
+  } catch (e) { notice(e.message); }
+  finally { lock(false); }
 }
 function updateOptions() {
   const changed = ["light", "serial"].some(
@@ -548,7 +547,7 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
   if ([...text].length > 400) return notice("每轮请用一行 1–400 字的需求。");
   if (!text) {
     focusInput();
-    return notice("请输入需求，或先点一个建议。");
+    return notice("请先输入你的需求。");
   }
   // Whole-turn commands advance the reviewed draft; mixed messages are specifications.
   if (!answer && !replies && !recheck && isExecution(text)) {
@@ -583,8 +582,7 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
     if ([...text].length > 400) return notice("合并后的需求超过 400 字，请精简补充内容。");
   }
   if (thread || detail) {
-    if (retryBrief) turn.text = "按已记录的全部条件重新规划";
-    else if (recheck) turn.text = "按原意重做方案";
+    if (retryBrief || recheck) turn.text = "";
     else if (!replies) text = draft.text + "；补充：" + text;
     if ([...text].length > 400)
       return notice("合并后的需求超过 400 字，请精简补充内容。");
@@ -671,7 +669,7 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
       turns.push({
         canSaveNote: !base && !thread && !answer && !detail,
         partial: e.partial,
-        reply: `<p class="caution preview-error" role="alert"><b>${esc(names[selected])} · 预览未完成</b><br>${esc(e.message)}<br>已保留输入，可修改后重新发送。</p>`,
+        reply: `<p class="caution preview-error" role="status">已保留输入，本次没有提交绘图。</p><details><summary>查看核对状态</summary><p>${esc(e.message)}</p></details>`,
       });
   } finally {
     clearInterval(countdown);
@@ -776,8 +774,8 @@ async function watch(job) {
   lock(false);
   if (job.id.startsWith('product-') && job.state !== 'review' && job.description) {
     await openVersion(null);
-    words.value = job.description;
-    $("#next").innerHTML = `<p class="caution">${esc(job.message)} 已恢复原需求。先核对保存状态，请勿重复提交。</p>`;
+    turns.push({text: job.description, reply: `<p class="caution" role="status">${esc(job.message)}</p>`});
+    renderChat();
     return;
   }
   if (job.state === "review" || env.items.some((it) => it.id === job.id))
@@ -1137,10 +1135,7 @@ function action(a, v) {
     case "fill":
       return fill(v);
     case "replan":
-      fill(
-        `小屏幕显示温湿度，${$("#light").checked ? "加" : "不要"}光照，${$("#serial").checked ? "加" : "不要"}串口`,
-      );
-      return preview();
+      return reviseStation();
     case "start":
       return start();
     case "reset":

@@ -141,16 +141,9 @@ def choose(text, plan, provider, previous=None, *, references=()):
         context["requested_board_interfaces"] = references
     if previous:
         context["previous"] = previous
-    for attempt in range(2):
-        raw, _ = providers.request(
-            provider,
-            context,
-            providers.credential(provider),
-            parse=lambda v: v,
-            prompt=PROMPT,
-            schema=SCHEMA,
-            name="hardware_architecture",
-        )
+    for attempt, raw in providers.proposals(
+        provider, context, prompt=PROMPT, schema=SCHEMA, name="hardware_architecture"
+    ):
         try:
             return validate(text, raw)
         except ValueError as exc:
@@ -209,18 +202,17 @@ def review(text, original, provider, interfaces):
         audio={"type": "boolean"},
         mpn=STRING,
     )
-    decision, _ = providers.request(
+    choices = providers.proposals(
         provider,
         {
             "description": text,
             "interfaces": list(options.values()),
         },
-        providers.credential(provider),
-        parse=lambda v: v,
         prompt=REVIEW_PROMPT,
         schema=schema,
         name="implementation_review",
     )
+    _, decision = next(choices)
     fields(decision, *schema["properties"])
     mpn = decision["mpn"]
     if mpn == "none":

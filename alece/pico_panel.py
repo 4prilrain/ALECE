@@ -343,16 +343,9 @@ def propose(text, plan, provider, preference, hardware, prior=None):
         context["previous_controls"] = {
             k: prior[k] for k in ("actions", "dial", "display", "pitch_mm", "tempo")
         }
-    for attempt in range(2):
-        value, _ = providers.request(
-            provider,
-            context,
-            providers.credential(provider),
-            parse=lambda v: v,
-            prompt=PROMPT,
-            schema=SCHEMA,
-            name="interaction_graph",
-        )
+    for attempt, value in providers.proposals(
+        provider, context, prompt=PROMPT, schema=SCHEMA, name="interaction_graph"
+    ):
         if isinstance(value, dict):
             value = value.copy()
             for key, default in [("pitch_mm", defaults["pitch_mm"]), ("tempo", 120)]:

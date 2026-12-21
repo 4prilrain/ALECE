@@ -2,7 +2,6 @@
 
 import json
 import unittest
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -187,13 +186,16 @@ class ModelPolicy(unittest.TestCase):
             ):
                 r = client.return_value.getresponse.return_value
                 r.status = status
-                r.read.side_effect = BytesIO(raw).read
+                r.read.side_effect = lambda size, payload=raw: payload[:size]
                 self.desk.preview(IDEA, provider=alias)
-            client.return_value.request.assert_called_once()
+            expected = 2 if reason in ("length", "structured") else 1
+            self.assertEqual(client.return_value.request.call_count, expected)
             if status == 502:
-                r.read.assert_called_once_with(8193)
+                self.assertEqual(
+                    [c.args for c in r.read.call_args_list], [(8193,)] * expected
+                )
             else:
                 r.read.assert_not_called()
             self.assertNotIn("private info", str(caught.exception) + str(calls))
-            self.assertEqual([c["status"] for c in calls], [reason])
+            self.assertEqual([c["status"] for c in calls], [reason] * expected)
             self.assertFalse(self.desk.drafts or self.desk.projects.exists())

@@ -50,7 +50,6 @@ def run():
             BRIEF,
             OUTLINE,
             station(light="add"),
-            station("add", "add"),
             OUTLINE,
             BRIEF,
             station(serial="add"),
@@ -65,6 +64,7 @@ def run():
                 "/api/folder",
                 "/api/save_brief",
                 "/api/find_parts",
+                "/api/plan_design",
                 "/api/plan_wiring",
                 "/api/prepare_sheet",
             )

@@ -66,6 +66,36 @@ class Workbench(TestCase):
             with self.assertRaises(ui.Notice):
                 self.desk.resolve(name)
 
+    def test_toggles_replay_the_receipt_without_inventing_a_prompt(self):
+        text = "想看温湿度"
+        initial = self.desk.preview(text, provider="deepseek")
+        ticket = initial["ticket"]
+        for invalid in (None, {"light": 1, "serial": False}, {"light": True}):
+            with self.assertRaises(ui.Notice):
+                self.desk.revise_station(ticket, invalid)
+        flags = {"light": True, "serial": False}
+        updated = self.desk.revise_station(ticket, flags)
+        self.assertNotIn(ticket, self.desk.drafts)
+        card, _, _ = self.desk.drafts[updated["ticket"]]
+        self.assertEqual(card["description"], text)
+        self.assertEqual(card["proposal"]["features"], flags)
+        self.assertEqual(ui.station._validate(card, card["approval"], None), card)
+        self.post.assert_called_once()
+
+    def test_interrupted_product_does_not_replay_or_show_internal_output(self):
+        def interrupted(dest, card, update, allow_step):
+            update({"state": "building", "stage": "verify", "message": "核对中"})
+            raise ValueError("private generated output")
+
+        card = {"kind": "product", "description": "按键计数"}
+        with patch("alece.product.build", side_effect=interrupted) as build:
+            self.desk._generate("product-test", card, None)
+        build.assert_called_once()
+        self.assertEqual(self.desk.job["state"], "interrupted")
+        self.assertEqual(self.desk.job["description"], card["description"])
+        self.assertIn("独立重开", self.desk.job["message"])
+        self.assertNotIn("private", str(self.desk.job))
+
     def test_directory_selection_is_fixed_and_incomplete_is_not_success(self):
         for name in ("..", str(self.root), "sample3", "v2", None):
             with self.assertRaises(ui.Notice):

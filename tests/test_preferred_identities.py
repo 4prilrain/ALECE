@@ -6,8 +6,10 @@ from alece import component_preferences as prefs
 from alece import (
     controllers,
     hardware_design,
+    interaction,
     knowledge,
     parts,
+    pico_panel,
     primary_sources,
     product,
     settings,
@@ -15,6 +17,34 @@ from alece import (
 
 
 class PreferredIdentities(TestCase):
+    def test_optional_implementation_respects_explicit_limits(self):
+        ref = pico_panel.capability("按键计数")
+        self.assertEqual(
+            hardware_design.candidates("按键计数", [ref]), {ref["mpn"]: ref}
+        )
+        for text in ("主控用 ESP32-S3", "不要 RP2040", "排除 SC0917", "不用 Pico H"):
+            with self.subTest(text=text):
+                self.assertFalse(hardware_design.candidates(text, [ref]))
+        for text in ("必须电池供电", "无线连接", "需要外放", "需要录音"):
+            with self.subTest(text=text):
+                self.assertIsNone(pico_panel.capability(text))
+        with controllers.use([{"model": "RP2040", "enabled": False}]):
+            self.assertIsNone(pico_panel.capability("按键计数"))
+            self.assertFalse(hardware_design.candidates("按键计数", [ref]))
+
+    def test_only_delegate_reversible_interaction_details(self):
+        details = [
+            {"topic": "输入区域数量", "ask": "希望有几个区域？"},
+            {"topic": "收听方式", "ask": "想怎么听声音？"},
+        ]
+        self.assertTrue(interaction.can_delegate("按下按钮演奏音符", details))
+        self.assertFalse(interaction.can_delegate("按下按钮演奏音符，先问我", details))
+        self.assertFalse(
+            interaction.can_delegate(
+                "按下按钮演奏音符", [{"topic": "收听方式", "ask": "已有功率限制吗？"}]
+            )
+        )
+
     def test_unique_catalog_independent_of_supplement(self):
         self.assertEqual(len(prefs.CODES), 45)
         self.assertEqual(len(prefs.BY_CODE), 45)

@@ -583,11 +583,9 @@ def design(
             # Only regenerate unusable structured data, never replay a transport
             # failure or a refusal. No failed response becomes user context.
             if (
-                attempt
-                or deferred
+                deferred
                 or revise
-                or not providers.target_for(provider).local
-                or not providers.recoverable_output(err)
+                or not providers.local_correction(provider, err, attempt)
             ):
                 raise
             if corrections is not None:

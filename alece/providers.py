@@ -117,6 +117,34 @@ def recoverable_output(error):
     )
 
 
+def local_correction(provider, error, attempt):
+    """Only repair an unusable output, never replay an uncertain request."""
+    return not attempt and target_for(provider).local and recoverable_output(error)
+
+
+def proposals(provider, context, *, name, prompt, schema):
+    """At most two attempts total, shared by format and design corrections."""
+    for attempt in range(2):
+        try:
+            value, _ = request(
+                provider,
+                context,
+                credential(provider),
+                parse=lambda v: v,
+                name=name,
+                prompt=prompt,
+                schema=schema,
+            )
+        except ProviderError as exc:
+            if not local_correction(provider, exc, attempt):
+                raise
+            prompt += (
+                "\n上一份输出不完整，严格按字段类型填写，精简说明，不附加其他文字。"
+            )
+            continue
+        yield attempt, value
+
+
 @contextmanager
 def time_budget(provider, seconds):
     # A nested graph stage cannot extend the caller's preview deadline.

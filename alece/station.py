@@ -86,7 +86,7 @@ def _previous(source):
     return flags
 
 
-def _draft(text, source, answer, provider, receipt=None):
+def _draft(text, source, answer, provider, receipt=None, *, options=None):
     text = clean(text)
     previous = _previous(source)
     parsed = interpret(text, previous, answer, provider, receipt=receipt)
@@ -106,6 +106,14 @@ def _draft(text, source, answer, provider, receipt=None):
         k: (previous or {}).get(k, False) if delta[k] == "keep" else delta[k] == "add"
         for k in _OPTIONS
     }
+    if options is not None:
+        check(
+            type(options) is dict
+            and set(options) == set(_OPTIONS)
+            and all(type(v) is bool for v in options.values()),
+            "请核对勾选的功能。",
+        )
+        flags = card["user_options"] = options.copy()
     if previous == flags:
         return {
             **card,
@@ -174,14 +182,24 @@ def _validate(card, approval, source):
         bool(card["provider"]) == (card["model"] is not None),
         "缺少模型回执，不能重新请求。",
     )
-    expected = _draft(
-        card["description"], source, card["answer"], card["provider"], card["model"]
-    )
+    expected = revise(card, source, card.get("user_options"))
     check(
         fingerprint(card) == fingerprint(expected),
         "方案、需求或旧工程发生变化，请重新预览。",
     )
     return expected
+
+
+def revise(card, source, options):
+    """Replay the existing receipt; checkbox choices never become model input."""
+    return _draft(
+        card["description"],
+        source,
+        card["answer"],
+        card["provider"],
+        card["model"],
+        options=options,
+    )
 
 
 def _state(state, message, **data):

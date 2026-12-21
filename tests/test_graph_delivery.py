@@ -74,6 +74,87 @@ class GraphDelivery(unittest.TestCase):
         )
         self.enterContext(patch("alece.workbench.has_eda", return_value=True))
 
+    def test_one_design_recovers_after_confirmed_miss(self):
+        source = self.desk.outline_from_words("做一块去耦板")["save_key"]
+        missing = snapshot()
+        missing["rows"] = [{"query": "TEST300", "status": "not_found", "options": []}]
+        items = [
+            {"block": 1, "mpn": m, "reason": "核对"}
+            for m in ("TEST100", "TEST200", "TEST300")
+        ]
+        spec = design_agent.compile_graph(proposal(), design_agent.inventory(catalog()))
+        with (
+            patch(
+                "alece.parts.propose", side_effect=[(items[2:], 1), (items[:2], 2)]
+            ) as select,
+            patch("alece.parts.lookup", side_effect=[missing, observed()]) as lookup,
+            patch("alece.design_agent.design", return_value=spec) as wire,
+        ):
+            result = self.desk.plan_design(source, "deepseek")
+        self.assertEqual(lookup.call_count, 2)
+        self.assertEqual(
+            select.call_args.kwargs["attempts"][0]["unavailable"], ["TEST300"]
+        )
+        wire.assert_called_once()
+        self.assertEqual(result["proposal"]["type"], "graph")
+        self.assertEqual(list(self.desk.drafts), [result["proposal"]["ticket"]])
+        self.assertIsNone(self.desk.job)
+
+    def test_repeated_parts_and_uncertain_calls_do_not_replay(self):
+        from alece import providers
+
+        items = [
+            {"block": 1, "mpn": m, "reason": "核对"} for m in ("TEST100", "TEST200")
+        ]
+        for error, expected in (
+            (ValueError("单点网络"), 2),
+            (providers.ProviderError("private", reason="network"), 1),
+        ):
+            source = self.desk.outline_from_words("做一块去耦板")["save_key"]
+            with (
+                self.subTest(error=error),
+                patch(
+                    "alece.parts.propose", side_effect=[(items, 2), (items[::-1], 2)]
+                ) as select,
+                patch("alece.parts.lookup", return_value=observed()) as lookup,
+                patch("alece.design_agent.design", side_effect=error) as wire,
+            ):
+                result = self.desk.plan_design(source, "deepseek")
+                self.assertEqual(select.call_count, expected)
+                lookup.assert_called_once()
+                wire.assert_called_once()
+                self.assertNotIn("proposal", result)
+                self.assertNotIn("private", result["design_note"])
+                self.assertFalse(self.desk.drafts or self.desk.job)
+        with (
+            patch("alece.parts.propose", return_value=(items, 2)) as select,
+            patch("alece.parts.lookup", side_effect=OSError) as lookup,
+            self.assertRaises(Notice),
+        ):
+            self.desk.plan_design(source, "deepseek")
+        lookup.assert_called_once()
+        select.assert_called_once()
+
+    def test_off_target_ticket_is_retired_before_reselection(self):
+        source = self.desk.outline_from_words("做一块去耦板")["save_key"]
+        items = [
+            {"block": 1, "mpn": m, "reason": "核对"} for m in ("TEST100", "TEST200")
+        ]
+        spec = design_agent.compile_graph(proposal(), design_agent.inventory(catalog()))
+        spec["calculations"] = [
+            {"pair": "R1/C1", "hz": 320, "target_hz": 160, "deviation": 1}
+        ]
+        with (
+            patch("alece.parts.propose", return_value=(items, 2)) as select,
+            patch("alece.parts.lookup", return_value=observed()) as lookup,
+            patch("alece.design_agent.design", return_value=spec),
+        ):
+            result = self.desk.plan_design(source, "deepseek")
+        self.assertEqual(select.call_count, 2)
+        lookup.assert_called_once()
+        self.assertNotIn("proposal", result)
+        self.assertFalse(self.desk.drafts or self.desk.job)
+
     def test_values_come_from_inspected_rows(self):
         r = observed()["rows"][0]
         self.assertEqual(

@@ -118,6 +118,14 @@ class Notice(Exception):
     intake = None
 
 
+class InvalidDesign(Notice):
+    """A completed, unusable proposal. Not an EDA, permission or transport fault."""
+
+
+class DuplicateSelection(Notice):
+    """Do not repeat an identical catalogue query, even in a different order."""
+
+
 class RequestLimit(Notice):
     """An internal correction may use only the remaining request allowance."""
 
@@ -846,31 +854,31 @@ class Desk:
                     and has_eda()
                 ):
                     try:
-                        selection = self.find_parts(
-                            self._remember(card), provider=provider, for_design=True
+                        selection = self._plan_design(
+                            self._remember(card),
+                            provider,
+                            reselect=not any(c["status"] != "ok" for c in calls),
                         )
-                        if selection["delivery"]["study"]:
-                            candidate = self.prepare_study(
-                                selection["save_key"], provider=provider
-                            )
-                            if (
-                                candidate["type"] == "graph"
-                                and not candidate["off_target"]
-                            ):
-                                auto_proposal = candidate
-                            else:
-                                design_note = "电路已接好，标称计算与目标有偏差。请查看计算或重新选型。"
-                        else:
-                            design_note = (
-                                "已保存器件检索结果。可以让模型重新选一组器件。"
-                            )
-                    except Notice as exc:
-                        design_note = str(exc)
+                        auto_proposal = selection.pop("proposal", None)
+                        design_note = selection.pop("design_note", None)
+                    except Notice:
+                        design_note = "已保留需求。自动核对已暂停，未提交绘图。"
         except providers.ProviderError as err:
             message = PROVIDER_NOTICES.get(
                 err.reason, "模型未返回可用方案，请检查渠道配置。"
             )
-            failure = Notice(message + " 未创建工程，未自动重发。")
+            outline_only = bool(calls) and all(
+                c["stage"] == "system_outline" for c in calls
+            )
+            repaired = outline_only and len(calls) > 1
+            failure = Notice(
+                message
+                + (
+                    " 自动核对已停止，未创建工程。"
+                    if repaired
+                    else " 未创建工程，未自动重发。"
+                )
+            )
             # Keep the last valid plan separate from the new user text. No stale CAD rights.
             if (
                 continuation is not None
@@ -879,10 +887,9 @@ class Desk:
                 and not recheck
                 and not auto_draw
                 and not revise
-                and err.reason in ("format", "schema", "empty", "length")
-                and len(calls) == 1
-                and calls[0]["stage"] == "system_outline"
-                and calls[0]["status"] == err.reason
+                and err.reason in ("format", "schema", "empty", "length", "structured")
+                and outline_only
+                and calls[-1]["status"] == err.reason
                 and text.startswith(earlier["description"] + "；补充：")
             ):
                 failure.intake = {
@@ -892,7 +899,7 @@ class Desk:
                 }
             if (
                 auto_draw
-                and err.reason in ("format", "schema", "empty", "length")
+                and err.reason in ("format", "schema", "empty", "length", "structured")
                 and calls
                 and calls[-1]["stage"] in ("system_outline", "circuit_plan")
             ):
@@ -904,10 +911,17 @@ class Desk:
             # Never reuse a rejected response, supersede a draft or retry a call.
             if (
                 err.reason
-                in ("format", "schema", "empty", "length", "network", "timeout")
-                and len(calls) == 1
-                and calls[0]["stage"] == "system_outline"
-                and calls[0]["status"] == err.reason
+                in (
+                    "format",
+                    "schema",
+                    "empty",
+                    "length",
+                    "structured",
+                    "network",
+                    "timeout",
+                )
+                and outline_only
+                and calls[-1]["status"] == err.reason
                 and not auto_draw
                 and base is continuation is answer is None
             ):
@@ -1065,6 +1079,40 @@ class Desk:
             out["ticket"] = ticket
         return out
 
+    @design_action
+    def revise_station(self, ticket, options):
+        """Change only explicit toggles on an existing manual preview."""
+        with self.lock:
+            old = self.drafts.get(ticket) if isinstance(ticket, str) else None
+        if (
+            not old
+            or ticket.startswith("auto.")
+            or time.monotonic() - old[2] > 1800
+            or old[0].get("schema") != "station.draft/1"
+            or options is None
+        ):
+            raise Notice("未找到可调整的预览。")
+        card, src, _ = old
+        try:
+            updated = station.revise(card, card["source"], options)
+        except (ValueError, TypeError):
+            raise Notice("未能核对勾选的功能，已保留原方案。") from None
+        if updated["state"] != "confirm":
+            raise Notice("所选功能与原版相同，无需创建新工程。")
+        out = {
+            k: updated[k]
+            for k in ("state", "message", "proposal", "changes", "provider")
+        }
+        if src is not None:
+            out["impact"] = station_diff.preview(updated)
+        out["ticket"] = secrets.token_urlsafe(24)
+        with self.lock:
+            if self.drafts.get(ticket) is not old:
+                raise Notice("此预览已失效。")
+            self.drafts.pop(ticket)
+            self.drafts[out["ticket"]] = (updated, src, time.monotonic())
+        return out
+
     def outline_from_words(self, text):
         card = self._word_card(text)
         info = delivery(card)
@@ -1198,8 +1246,89 @@ class Desk:
         }
 
     @design_action
+    def plan_design(self, source, provider):
+        """One user grant: select, check, correct and return a manual preview only."""
+        if (
+            not isinstance(provider, str)
+            or not provider
+            or not modes.permitted("parts")
+            or not modes.permitted("draw")
+        ):
+            raise Notice("请检查所选模型以及查库和绘图权限。")
+        with (
+            self._connection(provider),
+            providers.time_budget(provider, 85),
+            self._track(
+                None,
+                modes.active.get()["base"],
+                local=providers.target_for(provider).local,
+            ),
+        ):
+            return self._plan_design(source, provider)
+
+    def _plan_design(self, source, provider, *, reselect=True):
+        # Share the caller's deadline, cancellation callback and request budget.
+        # A completed read is safe to use as evidence; an uncertain native call is not.
+        best = {}
+        score = -1
+        feedback = None
+        for _ in range(2 if reselect else 1):
+            try:
+                selection = self._find_parts(
+                    source, provider=provider, for_design=True, feedback=feedback
+                )
+                source = selection["save_key"]
+                rows = selection["parts"]["results"]
+                count = len(design_agent.inventory(rows))
+                if count > score:
+                    best, score = selection, count
+                if not selection["delivery"]["study"] or count != len(rows):
+                    feedback = (
+                        "查库未确认全部型号或脚号，只替换未确认项，不要省略功能。"
+                    )
+                    continue
+                proposal = self.prepare_study(source, provider=provider)
+                if proposal["type"] == "graph" and not proposal["off_target"]:
+                    return {**selection, "proposal": proposal}
+                # A candidate outside the nominal tolerance must not carry a
+                # live ticket into a correction, the UI or automatic dispatch.
+                with self.lock:
+                    self.drafts.pop(proposal["ticket"], None)
+                feedback = "标称计算未达到需求，按原目标重新选择组合。"
+            except InvalidDesign as exc:
+                feedback = str(exc)
+            except (DuplicateSelection, RequestLimit):
+                break
+            except Notice:
+                # Busy/uncertain session, changed draft, cancellation, missing
+                # permissions, model mismatch and network errors are not retries.
+                if not best:
+                    raise
+                return {
+                    **best,
+                    "design_note": "已保留查库记录。后续核对已暂停，未提交绘图。",
+                }
+        return {
+            **best,
+            "design_note": "已保留需求和可用资料。暂时没有通过全部检查的接线方案，未提交绘图。",
+        }
+
+    @design_action
     def find_parts(
         self, source, query="", focus=0, provider=None, path=None, for_design=False
+    ):
+        return self._find_parts(source, query, focus, provider, path, for_design)
+
+    def _find_parts(
+        self,
+        source,
+        query="",
+        focus=0,
+        provider=None,
+        path=None,
+        for_design=False,
+        *,
+        feedback=None,
     ):
         if not modes.permitted("parts"):
             raise Notice("当前模式未启用器件库查询，可在设置的工作模式中开启。")
@@ -1277,11 +1406,21 @@ class Desk:
                         attempts=[
                             {k: v for k, v in item.items() if k != "provider"}
                             for item in attempts
-                        ],
+                        ]
+                        + (
+                            [{"failure": feedback}]
+                            if feedback
+                            and (not attempts or not attempts[-1].get("failure"))
+                            else []
+                        ),
                     )
         except parts.DisabledPart as exc:
-            raise Notice(str(exc)) from None
+            raise InvalidDesign(str(exc)) from None
         except providers.ProviderError as exc:
+            if for_design and providers.recoverable_output(exc):
+                raise InvalidDesign(
+                    "请按指定格式给出完整订货型号和模块编号。"
+                ) from None
             raise Notice(
                 PROVIDER_NOTICES.get(exc.reason, "未取得有效的型号建议。")
                 + " 尚未查库，未自动重发。"
@@ -1290,20 +1429,18 @@ class Desk:
             if path is not None:
                 raise Notice("测量条件不符，请重新确认方案。") from None
             if for_design:
-                raise Notice(
-                    "零件清单没有整理完整。已保留需求，可以换个方案。"
-                ) from None
+                raise InvalidDesign("零件清单缺少完整型号或模块编号。") from None
             raise Notice(
                 "请检查模块，输入 1–4 个不同的型号或立创编号，用空格隔开。"
             ) from None
         if not items:
             if for_design:
-                raise Notice("我还没找到合适的零件。已保留需求，可以换个方案。")
+                raise InvalidDesign("选型清单为空，需要互补的实际器件。")
             raise Notice("暂时没有可信候选。请补充条件，或输入具体型号再查。")
         if for_design:
             selection = sorted(p["mpn"] for p in items)
             if any(row["models"] == selection for row in attempts):
-                raise Notice(
+                raise DuplicateSelection(
                     "模型重复推荐了相同型号，已跳过重复查库和接线。请查看零件，或补充供电方式、器件型号等条件。"
                 )
         try:
@@ -1470,7 +1607,7 @@ class Desk:
                     *history[:-1],
                     {**history[-1], "failure": reason},
                 )
-        return Notice(reason + "已保留需求，未创建工程。")
+        return InvalidDesign(reason + "已保留需求，未创建工程。")
 
     @design_action
     def prepare_study(self, source, provider=None, controls=False):
@@ -1547,6 +1684,10 @@ class Desk:
                         ),
                     )
             except providers.ProviderError as exc:
+                if providers.recoverable_output(exc):
+                    raise self._connection_issue(
+                        source, provider, "接线结构不完整，简化接口描述并保留真实脚号。"
+                    ) from None
                 raise Notice(
                     PROVIDER_NOTICES.get(exc.reason, "未取得接线建议。")
                     + " 已保留原方案和器件。"
@@ -2374,12 +2515,16 @@ class Desk:
             return result
 
     def _generate(self, name, card, src):
+        stage = None
+
         def update(data):
+            nonlocal stage
+            stage = data.get("stage", stage)
             with self.lock:
                 self.job = {
                     "id": name,
                     "state": data["state"],
-                    "stage": data.get("stage"),
+                    "stage": stage,
                     "description": card["description"],
                     "message": data["message"],
                 }
@@ -2391,8 +2536,21 @@ class Desk:
                         data = product.build(
                             self.projects / name, card, update, modes.permitted("step")
                         )
-                    except ValueError as exc:
-                        raise Notice(str(exc)) from None
+                    except ValueError:
+                        # Neither raw model/CAD errors nor an uncertain write are
+                        # actionable prompts. Retain the original request instead.
+                        label = {
+                            "lookup": "器件核对",
+                            "design": "原生绘图",
+                            "route": "布线",
+                            "verify": "独立重开",
+                            "audit": "整机装配核对",
+                            "export": "制造文件核对",
+                        }.get(stage, "整机方案核对")
+                        data = {
+                            "state": "interrupted" if stage else "failed",
+                            "message": f"{label}未完成，已保留需求。本次未签发交付结果，也未重复提交。",
+                        }
                 elif card.get("kind") == "study":
                     data = native_design.build(self.projects / name, card, update)
                 elif card.get("kind") == "fab":
@@ -2701,10 +2859,12 @@ ROUTES = {
         "cancel_draw",
         "home",
         "preview",
+        "revise_station",
         "save_note",
         "outline_from_words",
         "save_brief",
         "find_parts",
+        "plan_design",
         "check_io",
         "plan_wiring",
         "prepare_interface",

@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from alece import architecture
 from alece.workbench import ROUTES, LocalApp
 from tests.test_architecture import system
 from tests.test_fragment import MON, SPI, observation
@@ -18,7 +19,7 @@ from tests.test_parts import ADC, candidate, snapshot
 def run():
     def respond(provider, body, key, *, parse, name, **_):
         if name == "system_outline":
-            return parse(PLAN if body["description"] == TEXT else system()), {}
+            return parse(system()), {}
         if name == "part_queries" and body["description"] == TEXT:
             return parse(choices()), {}
         assert name == "part_queries" and body["focus"] == 2
@@ -56,7 +57,10 @@ def run():
             k: v for k, v in os.environ.items() if not k.upper().endswith("_API_KEY")
         }
         env["DESK_PAGE"] = app.url
-        env["INPUT_TEXT"] = TEXT
+        # Start from the same verified input-board outline as the unit test.
+        # This is a parts UI regression, not a simulated controller decision.
+        key = app.desk._remember(architecture.outline(TEXT, "deepseek", PLAN))
+        env["INPUT_DRAFT"] = app.desk.save_brief(key)["id"]
         worker = threading.Thread(target=app.serve_forever, daemon=True)
         worker.start()
         try:
@@ -69,10 +73,11 @@ def run():
         finally:
             app.shutdown()
             worker.join(2)
-        assert llm.call_count == 6 and library.call_count == 5
+        assert llm.call_count == 5 and library.call_count == 5
+        assert "排针不能替代" in llm.call_args.args[1]["prior_attempts"][0]["failure"]
         assert not app.desk.job and len(app.desk.drafts) == 3
         assert not list(Path(tmp).rglob("*.eprj3"))
-        assert len(app.desk.home()["items"]) == 3
+        assert len(app.desk.home()["items"]) == 4
 
 
 if __name__ == "__main__":

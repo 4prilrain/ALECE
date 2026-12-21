@@ -79,10 +79,13 @@ class LocalModel(unittest.TestCase):
             self.assertRaisesRegex(Notice, "输出额度"),
         ):
             self.desk.preview(floor.OPEN, provider=self.provider)
-        post.assert_called_once()
+        self.assertEqual(post.call_count, 2)
+        first, correction = [item.args[1]["messages"] for item in post.call_args_list]
+        self.assertEqual(first[-1], correction[-1])
+        self.assertNotEqual(first[0], correction[0])
         self.assertEqual(
             [(c["status"], c["returned"], c["output_tokens"]) for c in calls],
-            [("length", FORM["model"], 7)],
+            [("length", FORM["model"], 7)] * 2,
         )
         self.assertFalse(self.desk.drafts or self.desk.projects.exists())
 
@@ -97,8 +100,8 @@ class LocalModel(unittest.TestCase):
                 result = floor.trial("onboard", 18080, floor.MODEL, "llama")
             self.assertFalse(result["passed"])
             self.assertEqual(result["calls"][0]["status"], reason)
-            post.assert_called_once()
-            self.assertEqual(post.call_args.args[2], "")
+            self.assertEqual(post.call_count, 1 if reason == "model" else 2)
+            self.assertTrue(all(call.args[2] == "" for call in post.call_args_list))
 
     def test_incomplete_question_does_not_pass(self):
         bad = sample(True)
@@ -110,7 +113,8 @@ class LocalModel(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertEqual(result["calls"][0]["status"], "schema")
         self.assertEqual(architecture.parse(bad), bad)
-        post.assert_called_once()
+        self.assertEqual(post.call_count, 2)
+        self.assertNotIn("你说的", post.call_args.args[1]["messages"][-1]["content"])
 
     def test_separate_event_fields_do_not_infer_missing_answers(self):
         schema, parse = architecture.event_contract({"event_1": "a", "event_2": "b"})
