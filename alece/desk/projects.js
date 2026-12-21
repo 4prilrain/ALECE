@@ -367,6 +367,21 @@ function casePreview() {
     ? hint + tr("本次仅生成 OpenSCAD 外壳源文件，不进行基本装配检查。", " Only OpenSCAD sources will be generated. Assembly checks will not run.")
     : tr("生成时自动调用 FreeCAD 检查上下壳及键帽静止和按下时的干涉，输出并回读 STEP、STL。", "FreeCAD will check the case and keycaps at rest and pressed, then verify STEP and STL files.");
 }
+function deliveryChecks(d) {
+  const a=d.audit, fit=a?.assembly, cam=a?.cam;
+  if (!fit || !cam) return '';
+  const states={skipped:'未运行',external_mx:'需匹配自购轴体和键帽',disabled:'已关闭',unavailable:'未找到工具',review:'有警告，需复核',screened:'初筛完成',incomplete:'模型信息不足',collision:'检测到干涉',failed:'检查失败',export_failed:'缺少原生 STEP',rendered:'已渲染',bundled:'已附校验过的 UF2',invalid_cache:'缓存校验失败，未附 UF2',not_cached:'需另取 UF2'};
+  const status=k=>esc(states[k] || '未确认');
+  const names={GTL:'顶层铜',GBL:'底层铜',GTS:'顶层阻焊',GBS:'底层阻焊',GKO:'板框',GTO:'顶层丝印',GBO:'底层丝印',GTP:'顶层锡膏',GBP:'底层锡膏'};
+  const image=(name,url)=>`<figure><img width="100%" loading="lazy" alt="${esc(name)}" src="${esc(url)}"><figcaption>${esc(name)}</figcaption></figure>`;
+  const details=[...(fit.missing||[]).map(k=>'缺少模型：'+k),...(fit.invalid||[]).map(k=>'无效实体：'+k),...(fit.model_conflicts||[]),...(fit.intersections_mm3||[]).map(([x,y,v])=>`${x} 与 ${y} 干涉 ${v} mm³`), ...(cam.warnings||[])];
+  return `<section><h3>装配与制造复核</h3><p>PCBA：${status(fit.status)} ${fit.expected ? `· 位号匹配 ${Number(fit.matched)}/${Number(fit.expected)}`:''} · Blender：${status(fit.render)}</p>
+  <p>Gerbonara：${status(cam.status)} · 程序：${status(a.runtime)}，未烧录</p>
+  ${d.panel.audio?'<p class="caution">无源输出接低阻耳机时音量可能不足。先用假负载测试，不要直接佩戴试听。</p>':''}
+  ${details.length?`<details><summary>查看 ${details.length} 项复核记录</summary><ul>${details.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
+  ${d.views?.assembled?image('整机示意 · 缺失或无效的模型未补齐',d.views.assembled)+image('爆炸装配图',d.views.exploded):''}
+  ${Object.entries(d.layers||{}).map(([k,url])=>`<details><summary>${esc(names[k]||k)} · ${esc(k)}</summary>${image(k,url)}</details>`).join('')}</section>`;
+}
 function productCanvas(d) {
   const spec=d.product, p=d.panel;
   if (!spec) return `<div class="report idea"><h2>整机需求还没有全部覆盖</h2><p>${esc(d.text)}</p>${externalView(d)}<p class="caution">${esc(d.message)}</p></div>`;
@@ -380,6 +395,7 @@ function productCanvas(d) {
   <p>Pico H · Micro USB 供电${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
   <p>嘉立创 EDA 专业版原生工程 · 独立重开核对引脚与布局后生成 CircuitPython 程序、外壳和装配说明。</p>
   <p>${d.audit ? `原生回读：${Number(d.audit.nets)} 个网络、${Number(d.audit.ratlines)} 条飞线、ERC ${Number(d.audit.erc)}、DRC ${Number(d.audit.drc)}。${esc(d.message)}` : p.mx && !freecadHint() ? "生成时先检查定位板和键帽行程包络；实际自购模型请在生成后匹配。" : casePreview()}</p>
+  ${deliveryChecks(d)}
   ${d.pages ? `<div class="actions">${btn('studyPage','PCB','outline',0)}${d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('')}</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="${d.layout}"></div>`:''}
   <p class="caution">${!env.eda&&!d.id?'未找到嘉立创 EDA 专业版，请在设置 → 本机工具中配置。':'未完成 CAM、代焊、烧录与试装验收，不可直接下单。'}</p></div>`;
 }

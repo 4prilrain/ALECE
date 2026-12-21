@@ -81,5 +81,7 @@ jobs:
             Write-Host '::endgroup::'
           }
       - run: python -m pip install pyinstaller==6.22.3
+      # Only the Gerber/Excellon readers, not the CLI or web server.
+      - run: python -m pip install --no-deps gerbonara==1.6.3
       - name: Build, extract and self-test the Windows executable
         run: python tools/build_windows.py

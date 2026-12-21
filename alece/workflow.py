@@ -4,6 +4,7 @@ import json
 import os
 import re
 import tempfile
+import time
 import uuid
 from contextlib import contextmanager
 from hashlib import sha256
@@ -185,25 +186,32 @@ def approved(root, token):
 
 
 class WriterBusy(RuntimeError):
-    """Could not acquire the native writer; no command was issued."""
+    """No EDA operation has started in the requested critical section."""
 
 
 @contextmanager
-def single_writer():
+def single_writer(*, wait=0):
     # The OS releases this advisory lock even if the Python process terminates.
     with (Path(tempfile.gettempdir()) / "alece-lceda-writer.lock").open("a+b") as lock:
         lock.seek(0)
-        try:
-            if os.name == "nt":
-                import msvcrt
+        deadline = time.monotonic() + wait
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
 
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
 
-                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            raise WriterBusy("已有 ALECE 任务在操作 EDA，稍后再试。") from exc
+                    fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as exc:
+                if time.monotonic() >= deadline:
+                    raise WriterBusy(
+                        "EDA 写入锁被占用，本阶段尚未启动。请等待其他任务结束。"
+                    ) from exc
+                time.sleep(0.5)
         yield
 
 

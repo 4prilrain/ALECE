@@ -22,6 +22,10 @@ def build():
     if target.exists():
         raise SystemExit(f"Not overwriting {target}")
     pyinstaller = distribution("pyinstaller")
+    cam = distribution("gerbonara")
+    apache = next(
+        f for f in distribution("packaging").files if f.name == "LICENSE.APACHE"
+    )
     notice = next(f for f in pyinstaller.files if f.name == "COPYING.txt")
     # Never enumerate a developer's runs, settings, browser profile or build output.
     with TemporaryDirectory(prefix="alece-build-") as tmp:
@@ -37,12 +41,15 @@ def build():
             ),
             (Path(sys.base_prefix) / "LICENSE.txt", "LICENSE-Python.txt"),
             (notice.locate(), "LICENSE-PyInstaller.txt"),
+            (apache.locate(), "LICENSE-Gerbonara.txt"),
         ]:
             shutil.copyfile(src, stage / dest)
         (stage / "BUILD.txt").write_text(
             f"{NAME}\nLocal build from source · https://github.com/4prilrain/ALECE\n"
             f"CPython {sys.version}\n{ssl.OPENSSL_VERSION}\nPyInstaller {pyinstaller.version}\n"
             "Includes adapted easyeda-agent Skill data (MIT); see LICENSE-easyeda-agent.txt.\n"
+            f"Gerbonara {cam.version} (Apache-2.0), see LICENSE-Gerbonara.txt.\n"
+            "Copyright 2014 Hamilton Kibbe, 2019 Hiroshi Murayama, 2022-2023 Jan Sebastian Götte. Adapted upstream from parser.py by Paulo Henrique Silva.\n"
             "The Windows executable bundles the Python runtime, not LCEDA or model weights.\n",
             encoding="utf-8",
         )
@@ -55,6 +62,8 @@ def build():
             "--onefile",
             "--windowed",
             "--noupx",
+            "--exclude-module",
+            "serial",
             "--name",
             "ALECE",
             "--distpath",
@@ -80,6 +89,8 @@ def build():
             "eda/*.js",
             "skills/board_step.py",
             "skills/case_step.py",
+            "skills/pcba_step.py",
+            "skills/explode.py",
             "skills/fit_step.py",
             "skills/external_step.py",
             "skills/easyeda-index.json",

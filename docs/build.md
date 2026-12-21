@@ -31,10 +31,11 @@ foreach ($suite in 'workbench','modes','preferences','guidance','parts','interfa
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
+.\.venv\Scripts\python.exe -m pip install --no-deps gerbonara==1.6.3
 .\.venv\Scripts\python.exe -X utf8 tools/build_windows.py
 ```
 
-产物 `dist/ALECE-dev17.5-windows-x64.zip` 在写出前会解压到新目录运行 `ALECE.exe --check`。打包环境和时间会影响二进制摘要；发布页的 `SHA256SUMS.txt` 只对应本次上传的附件。项目源代码许可见 [LICENSE](../LICENSE)，Windows 包另附 easyeda-agent、Python 运行时和 PyInstaller 许可声明。
+产物 `dist/ALECE-dev17.5-windows-x64.zip` 在写出前会解压到新目录运行 `ALECE.exe --check`。打包环境和时间会影响二进制摘要；发布页的 `SHA256SUMS.txt` 只对应本次上传的附件。项目源代码许可见 [LICENSE](../LICENSE)，Windows 包另附 easyeda-agent、Gerbonara、Python 运行时和 PyInstaller 许可声明。打包只使用 Gerbonara 的文件解析模块，不包含其命令行和 Web 服务。串口诊断、固件缓存和高级分析请使用源码版 CLI。
 
 ## CI
 

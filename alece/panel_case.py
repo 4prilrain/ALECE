@@ -60,9 +60,9 @@ def shapes(panel):
         "cap": [
             (
                 [
-                    [0, 0, 0, 2, 10.3],
-                    [-flange / 2, -flange / 2, 10.2, flange, flange, 1.4],
-                    [-width / 2, -width / 2, 11.5, width, width, 4],
+                    [0, 0, 0, 2, 10.0],
+                    [-flange / 2, -flange / 2, 9.9, flange, flange, 1.4],
+                    [-width / 2, -width / 2, 11.2, width, width, 4.3],
                 ],
                 [],
             )

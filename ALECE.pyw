@@ -19,6 +19,11 @@ try:
         from alece import knowledge, mechanical
         from alece.eda import client
 
+        if getattr(sys, "frozen", False):
+            from gerbonara import GerberFile, ExcellonFile
+
+            if not GerberFile or not ExcellonFile:
+                sys.exit(11)
         with knowledge.sources(False):
             if not knowledge.search("C701341")["primary"]:
                 sys.exit(10)
@@ -30,6 +35,9 @@ try:
             for f in (
                 mechanical.SCRIPT,
                 mechanical.SCRIPT.with_name("fit_step.py"),
+                mechanical.SCRIPT.with_name("case_step.py"),
+                mechanical.SCRIPT.with_name("pcba_step.py"),
+                mechanical.SCRIPT.with_name("explode.py"),
                 ASSETS.parent / "assembly_page.html",
                 ASSETS.parent / "station_profiles.json",
             )

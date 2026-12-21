@@ -4,10 +4,18 @@ import json
 import os
 import re
 import subprocess
+from importlib.util import find_spec
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from . import local_tools, mechanical, providers
+from . import (
+    assembly_review,
+    audio_ac,
+    local_tools,
+    mechanical,
+    pico_runtime,
+    providers,
+)
 from .settings import ConfigError, Settings
 
 
@@ -159,6 +167,59 @@ def diagnose(projects, settings, *, provider=None, english=False, startup=False)
                     "Required commands unavailable. Check the Pro version and path.",
                 ),
             )
+        for key, label, found, hint, english_hint in (
+            (
+                "cam",
+                "Gerbonara",
+                find_spec("gerbonara") is not None,
+                "安装 delivery 依赖后可独立读取制造层。",
+                "Install the delivery extra to inspect CAM layers.",
+            ),
+            (
+                "render",
+                "Blender",
+                bool(assembly_review.blender()),
+                "配置 ALECE_BLENDER 后可生成装配图。",
+                "Set ALECE_BLENDER to render assembly views.",
+            ),
+            (
+                "serial",
+                "pySerial",
+                find_spec("serial") is not None,
+                "串口诊断为可选命令行工具。",
+                "Serial diagnostics are optional CLI tools.",
+            ),
+            (
+                "spice",
+                "ngspice",
+                bool(audio_ac.executable()),
+                "仅高级分析需要。不会自动启动。",
+                "Advanced analysis only. Never started automatically.",
+            ),
+        ):
+            add(
+                key,
+                label,
+                found,
+                tr("已找到，未启动。", "Detected, not started."),
+                tr(hint, english_hint),
+                optional=True,
+            )
+        try:
+            cached = bool(pico_runtime.load(pico_runtime.cache()))
+        except (ValueError, OSError):
+            cached = False
+        add(
+            "runtime",
+            "CircuitPython · Pico",
+            cached,
+            tr("UF2 已校验，未烧录。", "UF2 validated, not flashed."),
+            tr(
+                "未找到有效缓存，可使用 pico-runtime 获取。",
+                "No valid cache. Use pico-runtime to prepare it.",
+            ),
+            optional=True,
+        )
         enabled = prefs["options"]["modes"][prefs["mode"]]["permissions"]["step"]
         add(
             "freecad",
@@ -166,7 +227,8 @@ def diagnose(projects, settings, *, provider=None, english=False, startup=False)
             enabled
             and bool(tools["freecad"])
             and mechanical.SCRIPT.is_file()
-            and mechanical.SCRIPT.with_name("case_step.py").is_file(),
+            and mechanical.SCRIPT.with_name("case_step.py").is_file()
+            and mechanical.SCRIPT.with_name("pcba_step.py").is_file(),
             tr(
                 "已找到 FreeCAD。生成交互整机时自动检查壳体和键帽，本次诊断未运行检查。",
                 "FreeCAD found. Case and keycap checks run during interactive builds, not diagnostics.",

@@ -66,7 +66,7 @@ def lookup(root, panel):
     for q in names:
         require(not component_preferences.disabled(q), f"器件已停用：{q}")
     batches = []
-    with single_writer():
+    with single_writer(wait=90):
         for i in range(0, len(names), 8):
             batches.append(parts.lookup(root, [{"mpn": q} for q in names[i : i + 8]]))
     return batches

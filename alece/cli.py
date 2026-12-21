@@ -193,6 +193,28 @@ def main(argv=None):
     commands.add_parser(
         "station-status", help="离线核对环境站版本，绝不重放"
     ).add_argument("root", type=Path)
+    runtime = commands.add_parser(
+        "pico-runtime", help="校验并缓存 Pico 官方运行时，不烧录"
+    )
+    options = runtime.add_mutually_exclusive_group(required=True)
+    options.add_argument("--download", action="store_true")
+    options.add_argument("--file", type=Path)
+    ports = commands.add_parser(
+        "devices", help="枚举串口；仅显式指定时监听 2 秒，打开串口可能引起复位"
+    )
+    ports.add_argument("--listen", metavar="USB_PORT")
+    ac = commands.add_parser(
+        "audio-ac", help="高级：对已回读的无源耳机电路运行 ngspice 小信号分析"
+    )
+    ac.add_argument("project", type=Path)
+    ac.add_argument("--out", dest="root", type=Path, required=True)
+    ac.add_argument("--approve", action="store_true", required=True)
+    esp = commands.add_parser(
+        "esp-inputs",
+        help="从已独立复开的 WROOM-32E 板生成 ESP-IDF 输入诊断源码，不烧录",
+    )
+    esp.add_argument("project", type=Path)
+    esp.add_argument("--out", dest="root", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.command == "health":
         return health.run(Path.cwd() / "runs", as_json=args.json)
@@ -201,6 +223,33 @@ def main(argv=None):
         or Path("runs") / f"{args.command}-{datetime.now():%Y%m%d-%H%M%S-%f}"
     ).resolve()
     try:
+        if args.command == "esp-inputs":
+            from .esp_inputs import generate
+
+            print(
+                json.dumps(generate(args.project.resolve(), root), ensure_ascii=False)
+            )
+            return 0
+        if args.command == "audio-ac":
+            from .audio_ac import analyze
+
+            print(
+                json.dumps(
+                    analyze(args.project.resolve(), root, approve=args.approve),
+                    ensure_ascii=False,
+                )
+            )
+            return 0
+        if args.command in ("devices", "pico-runtime"):
+            from . import pico_runtime
+
+            info = (
+                pico_runtime.prepare(args.file)
+                if args.command == "pico-runtime"
+                else pico_runtime.devices(args.listen)
+            )
+            print(json.dumps(info, indent=2))
+            return 0
         if args.command == "knowledge":
             from . import knowledge
             from .settings import ConfigError, Settings

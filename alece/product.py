@@ -4,9 +4,12 @@ import ast
 import hashlib
 import json
 import subprocess
+from base64 import b64encode
 
 from . import (
+    assembly_review,
     board_study,
+    cam_review,
     fabrication,
     interaction,
     pad_check,
@@ -14,6 +17,7 @@ from . import (
     panel_firmware,
     panel_native,
     pcb_import,
+    pico_runtime,
 )
 from .circuit import require
 from .eda import fab_io
@@ -119,11 +123,11 @@ def guide(spec, panel, solid, status=None):
         )
     if spec["audio"]:
         lines.append(
-            "仅有线 TRS 双耳同声，不配扬声器。PWM 无源滤波和隔直输出尚未实测。先用假负载测直流偏置、幅度、瞬态、噪声和失真，未确认安全前不要佩戴耳机。"
+            "仅有线 TRS 双耳同声，不配扬声器。PWM 无源滤波和隔直输出尚未实测，低阻耳机可能音量不足。先用假负载测直流偏置、幅度、瞬态、噪声和失真，未确认安全前不要佩戴耳机。"
         )
     lines += [
         "## 程序与装配",
-        "1. 先由工程人员检查短路、极性与供电。在装壳前按住 BOOTSEL 接电脑，从 https://circuitpython.org/board/raspberry_pi_pico/ 获取匹配 Pico 的 CircuitPython 11 UF2，复制到 RPI-RP2。待 CIRCUITPY 出现，将 firmware 目录内所有文件复制到根目录（先备份已有程序）。没有自动烧录。",
+        "1. 先由工程人员检查短路、极性与供电。在装壳前按住 BOOTSEL 接电脑，按 firmware.json 确认 Pico 运行时，未附时从 https://circuitpython.org/board/raspberry_pi_pico/ 获取对应的 UF2，复制到 RPI-RP2。待 CIRCUITPY 出现，将 firmware 目录内所有文件复制到根目录（先备份已有程序）。没有自动烧录。",
         "2. 查串口有无报错，依按键表逐个操作，检查连击、同时触发、旋钮方向和显示刷新。程序未经过真机验收。",
         "3. "
         + case_note(solid, status)
@@ -151,12 +155,14 @@ def hashes(root):
         require(path.resolve() == path, "工程内不允许重定向路径")
         if path.is_dir() or path == root / "manifest.json":
             continue
+        limit = (
+            32_000_000
+            if path
+            in (root / "manufacturing-review/board.step", root / "assembly/board.step")
+            else 7_999_999
+        )
         require(
-            path.is_file()
-            and 0
-            < path.stat().st_size
-            < (32_000_000 if path.name == "board.step" else 8000000)
-            and len(result) < 200,
+            path.is_file() and 0 < path.stat().st_size <= limit and len(result) < 200,
             "工程文件异常",
         )
         result[path.relative_to(root).as_posix()] = hashlib.sha256(
@@ -248,7 +254,14 @@ def build(dest, card, update, allow_step):
         panel_native.mechanical_holes(dest / "core/project", design)
         save(dest / "case/mx.json", binding(actual, design, obs))
     verify(dest, spec, actual, bindings)
-    (dest / "ASSEMBLY.md").write_text(guide(spec, actual, solid, status), "utf8")
+    firmware = pico_runtime.inspect(dest, bindings)
+    save(dest / "firmware.json", firmware)
+    cam = {"status": "skipped"}
+    assembly = {
+        "status": "skipped" if solid else status,
+        "physical_fit_verified": False,
+        "render": "skipped",
+    }
     blockers = issues(report)
     if not blockers:
         update(
@@ -258,7 +271,39 @@ def build(dest, card, update, allow_step):
                 "message": "在独立副本中导出嘉立创制造预审文件。",
             }
         )
-        export(dest, design, obs)
+        raw, step = export(dest, design, obs, solid)
+        update(
+            {
+                "state": "building",
+                "stage": "audit",
+                "message": "核对制造层、实装模型和外壳，生成装配视图。",
+            }
+        )
+        try:
+            cam = cam_review.inspect(dest / "cam", raw, design["board_mm"], obs)
+        except (
+            ValueError,
+            OSError,
+            SyntaxError,
+            ArithmeticError,
+            RuntimeError,
+            LookupError,
+            TypeError,
+            AttributeError,
+            AssertionError,
+        ) as exc:
+            # Third-party parser errors never promote this export to verified CAM.
+            cam = {"status": "failed", "error": type(exc).__name__}
+        if step and panel.get("mx"):
+            assembly["status"] = "external_mx"
+        elif step and solid:
+            assembly = assembly_review.review(dest, actual, obs)
+        elif solid:
+            assembly["status"] = "export_failed"
+    (dest / "ASSEMBLY.md").write_text(
+        guide(spec, actual, solid, status) + review_notes(cam, assembly, firmware),
+        "utf8",
+    )
     save(
         dest / "audit.json",
         dict(
@@ -269,6 +314,9 @@ def build(dest, card, update, allow_step):
             blockers=blockers,
             exported=not blockers,
             cam_verified=False,
+            cam=cam,
+            assembly=assembly,
+            runtime=firmware["status"],
             **{
                 k: report[k]
                 for k in (
@@ -306,7 +354,33 @@ def issues(report):
     return blockers
 
 
-def export(root, design, obs):
+def review_notes(cam, fit, firmware):
+    lines = [
+        "## 制作前复核",
+        "- 程序依赖和校验值：firmware.json。"
+        + (
+            "已附核验过的 runtime/ 下的 UF2，只复制到 RPI-RP2。"
+            if firmware["status"] == "bundled"
+            else "未附运行时，请按指定版本和摘要获取 UF2。"
+        ),
+        f"- Gerbonara：{cam['status']}。分层图（如有）见 cam/，不等同于完整 CAM 审核。",
+        f"- PCBA：{fit['status']}。装配图为库模型示意，缺失或无效实体不能通过试装验收。",
+    ]
+    if "matched" in fit:
+        lines.append(
+            f"- 位号匹配 {fit['matched']}/{fit['expected']}；详见 assembly/fit.json。"
+        )
+    for field, label in [
+        ("missing", "缺模"),
+        ("invalid", "无效实体"),
+        ("model_conflicts", "模型差异"),
+        ("intersections_mm3", "干涉 mm³"),
+    ]:
+        lines.extend(f"- {label}：{item}" for item in fit.get(field, []))
+    return "\n" + "\n".join(lines) + "\n"
+
+
+def export(root, design, obs, solid):
     core = root / "core"
     folder = root / "export"
     dest = root / "manufacturing-review"
@@ -319,7 +393,7 @@ def export(root, design, obs):
     index = pad_check.document(folder / "project", ".eprj3")
     dest.mkdir()
     client = LCEDA(folder, index)
-    with single_writer(), client.session("assembly") as sid:
+    with single_writer(wait=90), client.session("assembly") as sid:
         require(sid not in read(core / "sessions.json").values(), "导出会话重复")
         record = client.invoke(
             "assembly",
@@ -329,7 +403,8 @@ def export(root, design, obs):
                 "studyPages": len(design["pages"]),
                 "dest": dest.as_posix(),
                 "gerber": True,
-                "boardStep": any(
+                "boardStep": solid
+                or any(
                     p["code"] in (panel_native.MX, panel_native.SOCKET)
                     for p in design["parts"]
                 ),
@@ -357,6 +432,14 @@ def export(root, design, obs):
         "制造导出记录不符",
     )
     check_export(raw, core / "project", design, obs)
+    model = raw.get("board.step")
+    if model:
+        require(
+            model.startswith(b"ISO-10303-21;")
+            and model.rstrip().endswith(b"END-ISO-10303-21;"),
+            "PCBA STEP 回读不符",
+        )
+    return raw["gerber.zip"], bool(model)
 
 
 def check_export(raw, project, design, obs):
@@ -482,9 +565,25 @@ def result(root, expected=None):
             **spec,
             "rationale": interaction.mx_key_map(spec["actions"], data["mx"]["columns"]),
         }
+    views = {}
+    if audit.get("assembly", {}).get("render") == "rendered":
+        for name in ("assembled", "exploded"):
+            data = fabrication._load(root / "assembly", name + ".png", 8_000_000)
+            require(data.startswith(board_study.PNG), "装配预览格式错误")
+            views[name] = "data:image/png;base64," + b64encode(data).decode("ascii")
+    layers = {}
+    if audit.get("cam", {}).get("status") in ("review", "screened"):
+        for ext in ("GTL", "GBL", "GTS", "GBS", "GKO", "GTO", "GBO", "GTP", "GBP"):
+            if (root / "cam" / (ext + ".svg")).is_file():
+                raw = fabrication._load(root / "cam", ext + ".svg", 2_000_000)
+                layers[ext] = "data:image/svg+xml;base64," + b64encode(raw).decode(
+                    "ascii"
+                )
     return {
         "kind": "product",
         "state": "concept",
+        "views": views,
+        "layers": layers,
         **({"mx_binding": mx_info} if mx_info else {}),
         "id": root.name,
         "description": clean(card["description"]),
@@ -506,6 +605,12 @@ def result(root, expected=None):
         + (
             "原生板 3D 数据不全，联合装配待核对。"
             if mx_info and not mx_info["available"]
+            else ""
+        )
+        + (
+            "整机装配仍有未通过或待复核项。"
+            if audit.get("assembly", {}).get("status")
+            in ("collision", "incomplete", "failed", "export_failed")
             else ""
         )
         + "不可直接下单。",

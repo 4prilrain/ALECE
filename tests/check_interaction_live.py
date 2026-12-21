@@ -79,6 +79,20 @@ def conversation(desk, root, args, provider):
         or audit["case_check"] != "passed"
     ):
         raise SystemExit("Build did not pass native export and solid checks")
+    if args.delivery:
+        fit = audit["assembly"]
+        if (
+            fit["status"] not in ("screened", "incomplete")
+            or fit["matched"] != fit["expected"]
+            or fit["render"] != "rendered"
+            or len(result["views"]) != 2
+            or audit["cam"]["status"] not in ("screened", "review")
+            or not {"GTL", "GBL", "GKO"} <= result["layers"].keys()
+            or audit["runtime"] != "bundled"
+            or audit["order_ready"]
+            or audit["cam_verified"]
+        ):
+            raise SystemExit("Missing delivery evidence or incorrect signoff")
     if args.mx_models:
         if not result.get("mx_binding", {}).get("available"):
             raise SystemExit("No verified native MX model bindings")
@@ -131,7 +145,14 @@ def main():
         metavar=("SWITCH", "CAP"),
         help="Check two trusted local STEP files against the new native board and write key-area.zip",
     )
+    parser.add_argument(
+        "--delivery",
+        action="store_true",
+        help="Require PCBA coverage, rendering, CAM previews and cached runtime (non-MX)",
+    )
     args = parser.parse_args()
+    if args.delivery and (not args.build or args.mx_models):
+        parser.error("--delivery requires --build without --mx-models")
     if args.mx_models and not args.build:
         parser.error("--mx-models requires --build")
     runs = Path("runs").resolve()

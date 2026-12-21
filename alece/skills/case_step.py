@@ -55,7 +55,7 @@ for x, y in caps:
         ):
             raise ValueError("MX key travel obstructed")
         continue
-    for z in (4.3, 4.0):
+    for z in (4.5, 4.3, 4.0, 3.8):
         cap = solids["cap"].copy()
         cap.translate(FreeCAD.Vector(x, y, z))
         if any(cap.common(solids[part]).Volume > 1e-5 for part in ("lid", "base")):

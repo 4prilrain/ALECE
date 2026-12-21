@@ -8,8 +8,20 @@
 - `core/project` 是嘉立创原生工程。使用专业版打开 `.eprj3`，也可在工作台切换查看 PCB 与各页原理图。原理图导入 PCB 后按实测焊盘、板框、安装孔与接口方向检查布局，调用原生布线，关闭写入会话并独立重开，核对网表、引脚、走线、飞线和 ERC/DRC。CLI 超时后先人工检查会话与保存状态，不自动重放写入。
 - 只有原生工程重开、网表及位置一致时才派生下面的草稿。布线未完成、存在飞线、图纸问题或 ERC/DRC 未通过时只供排错，不生成制造文件。通过时在独立工程副本导出 `manufacturing-review/`，核对 BOM、贴装坐标、板框、两层走线、过孔、安装孔和器件钻孔；未逐层核对 CAM、未确认代焊能力，不能直接下单。
 - `firmware/` 包含可读源码与所需音色，不包含第三方运行时。安装方法见 `ASSEMBLY.md`。正式使用前必须通过真机测试；音频输出先用假负载验证电平、瞬态和失真，不直接佩戴试听。
-- `case/` 输出上盖、下壳及自制键帽的 OpenSCAD 源；MX 方案改为定位板和隔套。常规、专业和超能模式默认后台调用本机 FreeCAD，生成并回读 STEP、STL，检查上下壳干涉及键帽静止、按下两个位置。`audit.json` 的 `case_check` 区分通过（`passed`）、权限关闭（`disabled`）与工具不可用（`unavailable`）；后两种仅有源文件。检查执行失败不视为通过。开孔、旋钮轴、屏幕模组、插头、装配公差和紧固件仍需按实物试装。
+- `case/` 输出上盖、下壳及自制键帽的 OpenSCAD 源；MX 方案改为定位板和隔套。常规、专业和超能模式默认后台调用本机 FreeCAD，生成并回读 STEP、STL，检查上下壳干涉及键帽静止、按下及高度公差极限位置。`audit.json` 的 `case_check` 区分通过（`passed`）、权限关闭（`disabled`）与工具不可用（`unavailable`）；后两种仅有源文件。检查执行失败不视为通过。开孔、旋钮轴、屏幕模组、插头、装配公差和紧固件仍需按实物试装。
 - `decision.json` 记录功能、查库结果和网表。面板以左上角为原点、向下为正，原生板框以左下角为原点、向上为正。`core/observe.json` 记录重开实测数据。`audit.json` 列出阻塞项，`manifest.json` 用来发现文件改动，并非防篡改签名。旧版非原生输出不会被重新认定为已验证的工程。
+
+## 装配、制造和程序检查
+
+常规模式不自动下载、不烧录、不打开串口、不启动仿真。源码版可在当前 Python 环境运行 `python -m pip install ".[delivery]"` 安装 Gerbonara 和 pySerial，再用 `python -m alece health` 检查工具。Windows 打包版内含制造层读取器。工具缺失不会当成检查通过。
+
+- 电子检查通过后，在同一只读制造副本导出 `manufacturing-review/board.step`（不自动补模，最大 32 MB）。对普通按键面板，启用 FreeCAD 且基本外壳检查成功才运行联合检查。`assembly/fit.json` 对照板框、位号、模型名和原生位置，检查壳体、键帽、螺钉通道和接口插拔量规。模型按唯一邻近中心匹配，无法匹配的单独记录。量规不是实际插头。无效模型不参加布尔运算，按键与对应键帽的预期接触单独核对高度。按键基准来自[欧姆龙 B3F-4000 图纸第 6 页](https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf#page=6)：4.3 ± 0.2 mm，按下位按 0.3 mm 行程假设；0.35 mm 单侧键帽间隙是设计值，不是制造保证。
+- 已安装 Blender 时，使用 `ALECE_BLENDER`、本机工具路径或 PATH 自动生成 `assembly/assembled.png` 和 `exploded.png`。只渲染实际取得的可用几何，色彩仅区分部件。缺少屏幕、母座、旋钮帽等外购件时不能据图确认整机可装配。MX 使用下方独立的自购件匹配流程。
+- Gerbonara 读取实际 Gerber 和 Excellon，与原生走线端点、线宽、焊盘及阻焊中心、板框和既有钻孔检查交叉核对；`cam/` 提供分层 SVG，`audit.json` 保留解析警告。未全面检查极性、孔壁、铜皮、开窗尺寸或工厂工艺。`cam_verified` 和 `order_ready` 均仍为 false。
+- `firmware.json` 列出静态导入、音频资源及摘要。可预先执行 `python -m alece pico-runtime --download` 或 `python -m alece pico-runtime --file <官方UF2>`。只接受固定的 Pico CircuitPython 11.0.0 英文镜像，检查块顺序、地址、芯片系列、SHA-256 和模块标识。缓存合格才在新工程 `runtime/` 中单独附上镜像。静态标识不证明接口或内存满足运行要求。
+- `python -m alece devices` 只列串口。`python -m alece devices --listen COM7` 仅对显式选择的已枚举 USB 串口监听 2 秒（请替换端口，打开串口可能导致设备复位）。没有数据不是通过，USB 描述也不能确认主控身份。
+- `python -m alece esp-inputs <原生研究工程> --out <工程外新目录>` 为独立复开的 ESP32-WROOM-32E-N4 输入或扩展板生成 ESP-IDF 诊断源码、GPIO 对照和原板阻塞项。仅作上拉输入与串口电平诊断，仍需 ESP-IDF 编译；不是 Pico 整机替代品，不提供无线应用。存在阻塞时不得上电。
+- `python -m alece audio-ac <整机工程> --out <工程外新目录> --approve` 是独立的高级分析，不是生成步骤。用 PATH 或 `ALECE_NGSPICE` 指向控制台程序（Windows：`ngspice_con.exe`）。只分析核实过的无源耳机网络，理想交流源、左右各 32 Ω，输出 20 Hz 至 20 kHz 的 `ac.json` 和网表。低阻负载可能导致严重衰减，不评估 PWM、功率、声压、失真或听力安全。
 
 ## 自购轴体与键帽
 
@@ -26,5 +38,7 @@ python -X utf8 -m tests.check_interaction_live --live --port <端口> --model <�
 - 默认在标准模式只预览。可反复传 `--turn`，每一轮由工作台沿用上一次返回的方案或问题。测试只连接 `127.0.0.1`，不接受预制方案。每次在 `runs/interaction-live-*` 留下新的调用记录与预览，含需求信息，不应提交到公开仓库。
 - 追加 `--build` 表示授权最后一轮新建一个工程，默认使用常规模式。需要可自动发现的嘉立创 EDA 专业版和 FreeCAD。模型身份不符、未进入整机预览、未完成原生导出或实体检查时返回非零退出码。仍需对照原话检查实际动作和功能，不证明已通过上电、试装或生产验收。
 - 对 MX 方案可在真实模型测试命令的 `--build` 后追加 `--mx-models 轴体.stp 键帽.step`。只在推理完成后读取两份可信模型，使用隔离的本机库，在测试运行目录（工程之外）保存 `key-area.zip`。缺少原生模型、键区刚体干涉或轴座数不符时返回非零退出码。弹片、非键区器件与实物仍须另查。
+
+在非 MX 的 `--build` 后增加 `--delivery` 可要求位号全部匹配、两张装配图、制造分层和已验证的运行时缓存。此项检查证据是否齐全，不会将模型冲突和 CAM 警告升级为通过。
 
 离线回归：`python -m unittest tests.test_product`。安装 Chrome 和 Playwright 后运行 `python -m tests.check_product_ui`，验证无 EDA 时可修改预览但不能写入。不调用真实模型或 EDA。

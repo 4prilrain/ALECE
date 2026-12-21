@@ -449,7 +449,7 @@ def build(path, card, progress=lambda x: None):
             "message": "正在由嘉立创 EDA 绘制原理图并导入 PCB。",
         }
     )
-    with single_writer():
+    with single_writer(wait=90 if card.get("kind") == "product" else 0):
         client = LCEDA(root, index)
         with client.session("write") as writer:
             drawing = client.invoke("compose", {"name": name, "design": design})

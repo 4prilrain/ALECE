@@ -12,6 +12,9 @@ license-files = ["LICENSE", "third_party/easyeda-agent/skills/easyeda-agent/LICE
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+delivery = ["gerbonara==1.6.3", "pyserial==3.5"]
+
 [project.scripts]
 alece = "alece.cli:main"
 
@@ -19,5 +22,5 @@ alece = "alece.cli:main"
 include = ["alece*"]
 
 [tool.setuptools.package-data]
-"alece" = ["*.html", "station_profiles.json", "desk/*", "skills/board_step.py", "skills/case_step.py", "skills/fit_step.py", "skills/external_step.py", "skills/easyeda-index.json"]
+"alece" = ["*.html", "station_profiles.json", "desk/*", "skills/board_step.py", "skills/case_step.py", "skills/pcba_step.py", "skills/explode.py", "skills/fit_step.py", "skills/external_step.py", "skills/easyeda-index.json"]
 "alece.eda" = ["*.js"]
