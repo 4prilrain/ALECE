@@ -32,6 +32,7 @@ from . import (
     health,
     input_roles,
     intake,
+    interaction,
     io_route,
     io_sheet,
     io_trial,
@@ -47,6 +48,7 @@ from . import (
     pcb_review,
     placement,
     primary_sources,
+    product,
     providers,
     signal_bank,
     station,
@@ -80,7 +82,7 @@ FILES = {
     "favicon.ico": ("alece.ico", "image/x-icon"),
 }
 RUN = re.compile(
-    r"(?:station|chain|bus|keys|circuit|interface|study|idea|sheet|pads|layout|route|fab)-\d{8}-\d{6}-[a-f0-9]{8}"
+    r"(?:station|chain|bus|keys|circuit|interface|study|idea|sheet|pads|layout|route|fab|product)-\d{8}-\d{6}-[a-f0-9]{8}"
 )
 
 
@@ -196,7 +198,9 @@ def design_action(fn):
             component_preferences.use(prefs["options"]["components"]),
             knowledge.sources(prefs["options"]["general"]["third_party"]),
         ):
-            token = modes.active.set(policy)
+            token = modes.active.set(
+                {**policy, "spacing": prefs["options"]["general"]["spacing"]}
+            )
             try:
                 return fn(*bound.args, **bound.kwargs)
             finally:
@@ -525,6 +529,7 @@ class Desk:
         provider=None,
         expected_version=None,
         continuation=None,
+        product_source=None,
         replies=None,
         recheck=False,
         work_mode=modes.DEFAULT,
@@ -548,6 +553,28 @@ class Desk:
             raise Notice("请先在工作台设置中选择或添加模型。")
         if not isinstance(text, str):
             raise Notice("请检查需求文字。")
+        prior = None
+        if product_source is not None:
+            if (
+                not isinstance(product_source, str)
+                or auto_draw
+                or recheck
+                or any(v is not None for v in (base, answer, continuation, replies))
+            ):
+                raise Notice("不能同时修改两份方案。")
+            if product_source.startswith("product-") and RUN.fullmatch(product_source):
+                previous = self.result(product_source)
+            else:
+                with self.lock:
+                    saved = self.drafts.get(product_source)
+                    previous = (
+                        saved[0] if saved and time.monotonic() - saved[2] < 1800 else {}
+                    )
+            if not previous.get("product") or not text.startswith(
+                previous["description"] + "；补充："
+            ):
+                raise Notice("交互方案已变化或过期，请编辑完整需求后重新发送。")
+            prior = previous["product"]
         src = None if base is None else self.resolve(base)
         previous_questions = None
         deferred = None
@@ -646,6 +673,21 @@ class Desk:
                         raise
                     card = self._word_card(text)
                     corrections.append("规划格式有误，已丢弃回复，改用原话单独设计")
+                plan = card.get("architecture", {}).get("plan")
+                if (
+                    src is None
+                    and plan
+                    and interaction.relevant(plan)
+                    and not plan["questions"]
+                    and not alignment(card)["blocked"]
+                ):
+                    card = product.proposal(
+                        card["description"],
+                        plan,
+                        provider,
+                        modes.active.get()["spacing"],
+                        prior,
+                    )
                 # One explicit new-project grant covers the same lookup and netlist
                 # steps as the manual button. Never issue a ticket for placement.
                 if (
@@ -653,6 +695,7 @@ class Desk:
                     and card.get("architecture")
                     and card["state"] == "concept"
                     and not alignment(card)["blocked"]
+                    and not (plan and interaction.relevant(plan))
                     and not study_for(card)
                     and not io_trial.offer(card)
                     and not measurement.options(card)
@@ -750,6 +793,9 @@ class Desk:
                 "architecture",
                 "provider",
                 "advice",
+                "product",
+                "panel",
+                "gap",
             )
             if k in card
         }
@@ -808,6 +854,11 @@ class Desk:
             out["candidate"] = card["candidate"]
         if answer and card.get("model") and card["state"] == "clarify":
             out["answered_question"] = local(text, src is not None)["message"]
+        if prior:
+            with self.lock:
+                self.drafts.pop(product_source, None)
+        if card.get("gap"):
+            return out
         if card["state"] == "concept":
             if selection:
                 out.update(selection)
@@ -2114,7 +2165,8 @@ class Desk:
         with self.lock:
             if self.job and self.job["state"] == "building":
                 raise Notice("已有工程正在绘制，请等待检查完成。")
-            if not has_eda():
+            pending = self.drafts.get(ticket) if isinstance(ticket, str) else None
+            if not (pending and pending[0].get("kind") == "product") and not has_eda():
                 raise Notice("请在「设置 → 本机工具」中搜索或选择嘉立创 EDA 专业版。")
             record = self.drafts.pop(ticket, None) if isinstance(ticket, str) else None
             if not record or time.monotonic() - record[2] > (30 if automatic else 1800):
@@ -2152,7 +2204,14 @@ class Desk:
 
         try:
             with writer(self.projects):
-                if card.get("kind") == "study":
+                if card.get("kind") == "product":
+                    try:
+                        data = product.build(
+                            self.projects / name, card, update, modes.permitted("step")
+                        )
+                    except ValueError as exc:
+                        raise Notice(str(exc)) from None
+                elif card.get("kind") == "study":
                     data = native_design.build(self.projects / name, card, update)
                 elif card.get("kind") == "fab":
                     data = self._fab(self.projects / name, card, update)
@@ -2192,10 +2251,20 @@ class Desk:
             if (
                 self.job
                 and self.job["id"] == name
-                and (self.job["state"] != "review" or not name.startswith("fab-"))
+                and (
+                    self.job["state"] != "review"
+                    or not name.startswith(("fab-", "product-"))
+                )
             ):
                 return self.job
         path = self.resolve(name)
+        if name.startswith("product-"):
+            result = self.result(name)
+            return {
+                "id": name,
+                "state": "review" if result.get("audit") else "failed",
+                "message": result["message"],
+            }
         if name.startswith("study-"):
             result = self.result(name)
             return {
@@ -2300,6 +2369,22 @@ class Desk:
             if self.job and self.job["id"] == name and self.job["state"] == "building":
                 return self.job
         kind = name.partition("-")[0]
+        if kind == "product":
+            try:
+                return product.result(path)
+            except (
+                OSError,
+                ValueError,
+                TypeError,
+                KeyError,
+                AttributeError,
+                RuntimeError,
+            ):
+                return {
+                    "id": name,
+                    "state": "failed",
+                    "message": "整机文件已修改或缺失，不能沿用原检查结果。",
+                }
         if kind == "study":
             try:
                 return native_design.result(path, expected_version)

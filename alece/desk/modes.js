@@ -83,7 +83,7 @@ function modeSheet(d) {
     if (d.state === "confirm")
       list.push(
         env.eda
-          ? "预览检查通过，尚未写入。"
+          || d.product ? "预览检查通过，尚未写入。"
           : "预览检查通过。未找到 EDA，已暂停绘图。",
       );
     else if (d.alignment?.blocked)
@@ -171,8 +171,7 @@ function syncPermit() {
     !selected ||
     !!base ||
     !!draft ||
-    building ||
-    !env.eda;
+    building;
   $("#autoPermit").hidden = hidden;
   if (hidden) $("#autoDraw").checked = false;
   const message = !selected
@@ -206,6 +205,7 @@ function pilotWait(run, seconds) {
   const line = $(".pilot span");
   if (!line || run.stopped) return;
   const stages = {
+    interaction_graph: "组合按键、输出和程序",
     system_outline: "核对需求和方案",
     part_queries: "选型并到嘉立创查库",
     native_graph: "设计并核对真实引脚连接",
@@ -245,7 +245,7 @@ async function autoStart(run) {
     !run.auto_draw ||
     run.stopped ||
     !draft?.auto_draw ||
-    !env.eda ||
+    (!env.eda && !draft.product) ||
     !draft.ticket ||
     base ||
     (draft.state !== "confirm" && !(draft.state === 'concept' && ['bridge','graph'].includes(draft.auto_study)))

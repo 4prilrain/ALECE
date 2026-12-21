@@ -1,5 +1,6 @@
 "use strict";
 const projectNames = {
+  product: "交互整机",
   study: 'PCB 初版',
   interface: "数字信号缓冲子板",
   sheet: "局部原理图",
@@ -250,7 +251,22 @@ function downloadBrief() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+function productCanvas(d) {
+  const spec=d.product, p=d.panel;
+  if (!spec) return `<div class="report idea"><h2>整机需求还没有全部覆盖</h2><p>${esc(d.text)}</p><p class="caution">${esc(d.message)}</p></div>`;
+  const labels={kick:'底鼓',snare:'军鼓',hat:'闭镲',open_hat:'开镲',clap:'拍手',tom:'嗵鼓',floor:'落地鼓',crash:'吊镲',click:'节拍',bell:'铃声',increment:'加一',decrement:'减一',reset:'归零'};
+  const dial={tempo:'节拍速度，按下开关节拍器',volume:'音量',arrows:'方向键',counter:'计数',none:'无'}[spec.dial];
+  const keys=p.keys.map(k=>`<rect x="${Number(k.x)-8}" y="${Number(k.y)-8}" width="16" height="16" rx="2" fill="#e2eee9"/><text x="${Number(k.x)}" y="${Number(k.y)+1}" text-anchor="middle" font-size="3" fill="#162f35">${esc(labels[k.action] || k.action)}</text>`).join('');
+  return `<div class="report idea" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2><p>${esc(spec.rationale)}</p>
+  <svg viewBox="0 0 ${Number(p.width)} ${Number(p.height)}" width="100%" role="img" aria-label="面板布局示意"><rect width="100%" height="100%" fill="#244146" rx="4"/><g fill="#fcce8c"><text x="12" y="6" font-size="4">USB</text>${p.audio?'<text x="32" y="6" font-size="4">耳机</text>':''}${p.dial?`<circle cx="${Number(p.dial[0])}" cy="${Number(p.dial[1])}" r="7"/>`:''}${p.screen?`<text x="36" y="57" font-size="5">${spec.dial==='tempo'?Number(spec.tempo)+' BPM':'显示屏'}</text>`:''}</g>${keys}</svg>
+  <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm</p>
+  <p>Pico H · Micro USB 供电${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
+  <p>原理图与 KiCad PCB、物料与加工文件、CircuitPython 程序、上下壳与键帽、装配和验收说明。</p>
+  <p>${d.audit ? `走线几何核对：${Number(d.audit.nets)} 个网络、${Number(d.audit.vias)} 个过孔。${d.audit.solid?'STEP 和 STL 已回读。':'外壳为 OpenSCAD 源文件。'}`:'外壳默认输出 OpenSCAD，专业或超能模式授权并配置 FreeCAD 可同时生成 STEP 和 STL。'}</p>
+  <p class="caution">设计待复核，未完成独立 DRC、工厂代焊确认、烧录与实物试装，不可直接下单。</p></div>`;
+}
 function projectCanvas(d) {
+  if (d?.kind === 'product') return productCanvas(d);
   if (d?.study) return studyCanvas(d);
   if (d?.intake) return intakeView(d);
   if (d?.architecture) return systemCanvas(d);
@@ -334,6 +350,7 @@ function projectCanvas(d) {
     <p class="sheet-note">${document.documentElement.lang === "en" ? (selected ? "Send to preview a design. Drawing requires confirmation." : "Describe what you want to make. Only Send contacts a model.") : !selected ? "可以先写下需求。选好模型后，只有点发送才会开始设计。" : allowed("auto") ? "只向所选模型发送需求。自动绘制需要本次授权，关键条件缺失时暂停。" : "先看使用方案，再判断哪些部分能画。点发送才会请求模型，绘图前会另外确认。"}</p></section>`;
 }
 function projectNext(d) {
+  if (d?.kind === 'product') return '<div class="actions">' + (d.id ? btn('folder','打开工程目录','primary') : d.ticket && allowed('draw') ? '<button class="primary" data-act="start" id="start">生成整机设计</button>' : '') + btn('edit','编辑需求','outline') + '</div>';
   if (d?.study) return '<div class="actions">'+btn('folder','打开工程目录','primary')+btn('resumeIdea','回到设计方案','outline')+'</div>';
   if (d?.placement) return "";
   if (d?.state === "separate")
@@ -779,6 +796,7 @@ function canBuildInterface(d) {
   );
 }
 function deliveryMessage(d) {
+  if (d.kind === "product") return d.message;
   if (d.design_note) return plainDesign() && canDesign(d) && !canBuildInterface(d) ? '我保留了你的要求和已查到的资料。' : d.design_note;
   if (plainDesign() && canDesign(d) && !canBuildInterface(d) && !d.parts) return '我会帮你选零件、检查连接，再给你看电路板（PCB）方案。点「开始设计」或回复“开始吧”就行。';
   if (d.auto_study === 'graph') return '已按器件库的真实引脚设计接线，将在新工程中绘制原理图和 PCB。';
@@ -819,7 +837,10 @@ function deliveryMessage(d) {
 }
 function advanceDraft(text) {
   let reply, next;
-  if (draft?.study) {
+  if (draft?.kind === 'product') {
+    reply = draft.ticket ? '正在按当前方案生成独立工程，不下单或烧录。' : draft.message;
+    if (draft.ticket && allowed('draw')) next = () => start();
+  } else if (draft?.study) {
     reply = '当前工程已保存在本机。点击「打开工程目录」可用嘉立创 EDA 继续编辑。';
   } else if (draft?.delivery?.input_option && readyStudy(draft)?.type === 'placement' && canDesign(draft)) {
     reply = '请选择「预览实体输入电路」或「让模型重新选型」。前者只核对输入部分，不会自动绘图。';

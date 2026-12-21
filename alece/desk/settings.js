@@ -423,8 +423,8 @@ function modePane() {
       "step",
       tr("调用 FreeCAD", "Run FreeCAD"),
       tr(
-        "从已核对的 PCB 导出板框和安装孔的 STEP 模型。",
-        "Export a checked board outline and holes as STEP.",
+        "导出板框 STEP，或为交互整机生成并回读外壳和键帽 STEP、STL。",
+        "Export board STEP or generate and reopen STEP and STL enclosure parts for interactive designs.",
       ),
       !["pro", "super"].includes(base) &&
         tr("专业或超能模式可用。", "Professional or Super only."),
@@ -775,6 +775,11 @@ function generalPane() {
         ["enter", "Enter"],
         ["ctrl", "Ctrl + Enter"],
       ],
+    ],
+    [
+      "spacing", tr("实体按键间距偏好", "Button spacing"),
+      tr("没有明确要求时供模型参考，可按用途调整。", "A fallback, not a constraint."),
+      [["compact", tr("紧凑", "Compact")], ["balanced", tr("适中", "Balanced")], ["large", tr("宽松", "Wide")]],
     ],
     [
       "text",

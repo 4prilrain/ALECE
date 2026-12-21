@@ -195,6 +195,7 @@ def defaults():
             "send": "enter",
             "text": "normal",
             "third_party": True,
+            "spacing": "balanced",
         },
         "tools": {kind: "" for kind in local_tools.KINDS},
     }
@@ -223,6 +224,10 @@ def validate_options(data, old=None):
     general, tools, policies = data["general"], data["tools"], data["modes"]
     # Older installs and already-open clients have no source toggle. Never
     # re-enable an explicit opt-out on a partial update from an old client.
+    if isinstance(general, dict):
+        general.setdefault(
+            "spacing", (old or defaults())["general"].get("spacing", "balanced")
+        )
     if isinstance(general, dict) and "third_party" not in general:
         general["third_party"] = (old or defaults())["general"]["third_party"]
     if (
@@ -232,6 +237,7 @@ def validate_options(data, old=None):
             general["language"] not in ("zh-CN", "en")
             or general["send"] not in ("enter", "ctrl")
             or general["text"] not in ("normal", "large", "small")
+            or general["spacing"] not in ("compact", "balanced", "large")
             or type(general["third_party"]) is not bool
         )
     ):

@@ -50,21 +50,7 @@ def export_step(board, thickness):
         raise ValueError("未配置 FreeCAD。")
     spec = geometry(board, thickness)
     # No project text, paths, web credentials or model-generated code in the child.
-    allowed = {
-        "SYSTEMROOT",
-        "WINDIR",
-        "TEMP",
-        "TMP",
-        "USERPROFILE",
-        "APPDATA",
-        "LOCALAPPDATA",
-    }
-    env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
-    env["PATH"] = (
-        str(exe.parent)
-        + os.pathsep
-        + str(Path(os.getenv("SystemRoot", "")) / "System32")
-    )
+    env = worker_env(exe)
     with TemporaryDirectory(prefix="alece-step-") as tmp:
         path = Path(tmp)
         (path / "geometry.json").write_text(json.dumps(spec, allow_nan=False), "ascii")
@@ -102,3 +88,22 @@ def export_step(board, thickness):
             "volume": round(volume, 3),
             "step": b64encode(raw).decode("ascii"),
         }
+
+
+def worker_env(exe):
+    allowed = {
+        "SYSTEMROOT",
+        "WINDIR",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+    }
+    env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
+    env["PATH"] = (
+        str(exe.parent)
+        + os.pathsep
+        + str(Path(os.getenv("SystemRoot", "")) / "System32")
+    )
+    return env

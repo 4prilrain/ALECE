@@ -79,6 +79,7 @@ def build():
             "desk/*.ico",
             "eda/*.js",
             "skills/board_step.py",
+            "skills/case_step.py",
             "skills/fit_step.py",
             "skills/easyeda-index.json",
         ):

@@ -141,7 +141,8 @@ function lock(on) {
   ))
     b.disabled = on;
   if (!on && $("#start")) {
-    if (moduleType(draft)) $("#start").disabled = !env.eda;
+    if (draft?.product) $("#start").disabled = !!words.value.trim();
+    else if (moduleType(draft)) $("#start").disabled = !env.eda;
     else updateOptions();
   }
   words.readOnly = on;
@@ -359,7 +360,7 @@ function renderChat() {
   if (draft?.state === "confirm" && words.value.trim()) {
     $("#next").textContent = "发送新需求会重新预览。清空输入框可返回待确认方案。";
   } else if (
-    moduleType(draft) ||
+    draft?.kind === "product" || moduleType(draft) ||
     draft?.state === "concept" ||
     draft?.state === "separate"
   )
@@ -386,7 +387,7 @@ function renderChat() {
   } else if (draft?.question?.choices?.length)
     $("#next").innerHTML =
       `<div class="actions">${btn("answer", "需要", "primary", "yes")}${btn("answer", "不需要", "outline", "no")}</div>`;
-  if (draft?.architecture) {
+  if (draft?.architecture || draft?.kind === "product") {
     $("#presets").innerHTML = btn("detach", ic("pen") + "另写一条独立需求");
     words.placeholder = !selected
       ? "选择模型后可继续本方案"
@@ -576,6 +577,11 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
   const detail = !answer && awaitingDetail();
   const thread = !answer && draft?.architecture ? draft : null;
   const turn = { text: answer ? (answer === "yes" ? "需要" : "不需要") : text };
+  const productSource = draft?.product ? (draft.ticket || draft.id) : null;
+  if (!answer && draft?.kind === "product") {
+    text = draft.text + "；补充：" + text;
+    if ([...text].length > 400) return notice("合并后的需求超过 400 字，请精简补充内容。");
+  }
   if (thread || detail) {
     if (retryBrief) turn.text = "按已记录的全部条件重新规划";
     else if (recheck) turn.text = "按原意重做方案";
@@ -583,7 +589,7 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
     if ([...text].length > 400)
       return notice("合并后的需求超过 400 字，请精简补充内容。");
   }
-  if (!thread && !answer && !detail) dismiss();
+  if (!thread && !answer && !detail && !productSource) dismiss();
   comparing(null);
   showAgent();
   lock(true);
@@ -611,6 +617,7 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
       base,
       answer,
       provider: selected,
+      ...(productSource ? {product_source:productSource} : {}),
       continuation: thread?.save_key || thread?.id || null,
       replies,
       recheck,
@@ -626,7 +633,7 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
       turn.text = text.slice(thread.text.length + "；补充：".length);
     }
     draft.text = text;
-    if (thread?.id) sessionStorage.setItem("version", "new");
+    if (thread?.id || productSource) sessionStorage.setItem("version", "new");
     if (
       !thread?.alignment?.blocked &&
       questionSlots(thread).length &&
@@ -697,7 +704,7 @@ function resetChat() {
 function showStatus(job) {
   const steps = [
     ["validate", "核对方案"],
-    ...(job.id.startsWith("study-") ? [
+    ...(job.id.startsWith("product-") ? [["design","生成电路、程序和外壳"],["audit","交叉核对文件"]] : job.id.startsWith("study-") ? [
         ["design", "绘制原理图和 PCB 布局"],
         ["route", "写入走线"],
         ["verify", "重开工程并核对图纸"],
@@ -741,7 +748,7 @@ async function watch(job) {
     $("#canvas").innerHTML =
       '<div class="blank">' +
       ic("board") +
-      (job.id.startsWith("interface-")
+      (job.id.startsWith("product-") ? "<h3>正在生成整机设计</h3><p>按同一套按键与接口位置生成电路、程序和外壳。</p></div>" : job.id.startsWith("interface-")
         ? "<h3>正在生成信号缓冲子板</h3><p>只画逻辑接口，不包含供电转换或负载驱动。</p></div>"
         : job.id.startsWith("fab-")
         ? "<h3>正在核对制造文件</h3><p>只导出到本地副本，不上传、不下单。</p></div>"
@@ -780,7 +787,7 @@ async function start(automatic = false) {
     (automatic
       ? !draft.auto_draw || workMode !== "super" || base
       : $("#start")?.dataset.act !== "start") ||
-    !env.eda
+    (!env.eda && !draft.product)
   )
     return;
   lock(true);
@@ -831,7 +838,7 @@ async function openVersion(id, expected_version = null) {
       turns = [
         {
           text: draft.text,
-          reply: draft.study ? '<p>'+esc(draft.study.title)+' 已保存。左侧可以切换 PCB 和原理图，打开工程目录可继续编辑。</p>' : draft.fabrication
+          reply: draft.product ? `<p>${esc(draft.message)}</p>` : draft.study ? '<p>'+esc(draft.study.title)+' 已保存。左侧可以切换 PCB 和原理图，打开工程目录可继续编辑。</p>' : draft.fabrication
             ? "<p>制板文件、物料和坐标与工程一致。请看左侧待确认项，先核对控制板和安装尺寸。这里没有向板厂提交任何文件。</p>"
             : draft.placement?.routed
             ? `<p>已重开核对 ${draft.placement.nets} 个网络、${draft.placement.pads} 个焊盘，零飞线。还需要制造文件检查和实物验证。</p>`
@@ -1140,7 +1147,7 @@ function action(a, v) {
     case "refresh":
       return refresh();
     case "folder":
-      if (draft?.study) return call("folder", {name:draft.id});
+      if (draft?.study || draft?.product && draft.id) return call("folder", {name:draft.id});
       if (base) return call("folder", { name: base });
   }
 }
@@ -1154,7 +1161,7 @@ words.oninput = () => {
     $("#next").replaceChildren();
     return;
   }
-  if (!draft?.architecture && !awaitingDetail()) dismiss();
+  if (draft?.kind !== "product" && !draft?.architecture && !awaitingDetail()) dismiss();
 };
 words.onkeydown = (e) => {
   const ctrl = env?.settings.options.general.send === "ctrl";

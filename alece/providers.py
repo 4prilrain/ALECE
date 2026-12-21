@@ -164,6 +164,7 @@ PLAN_STAGES = {
     "circuit_plan",
     "circuit_review",
     "system_outline",
+    "interaction_graph",
     "part_queries",
     "native_graph",
     "connection_check",

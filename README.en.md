@@ -84,6 +84,8 @@ The [Showcase](showcase/README.md) includes both station revisions, an ESP32 pro
 
 ## Try it offline
 
+**Interactive products (experimental, source builds):** Describe the desired button actions. The model can combine note or percussion playback, USB key events, counting, a rotary encoder and a display. The Pico H backend generates KiCad files, CircuitPython source, enclosure geometry and assembly notes from shared pin and position data. This path is not native LCEDA output or a production approval. [Scope and validation (Chinese)](docs/interaction.md)
+
 **Already have a PCB?** Select **首板核对** in the workbench and open an LCEDA Pro `.epcb2` board file. Check holes, pads and spacing against component drawings and process rules. Missing dimensions stay unresolved. This read-only check does not require a running EDA session. [Example files and rules →](docs/pcb-rules/README.md)
 
 **Starting from source?** Run this command from the repository root to check the power budget for two I²C peripherals. No model, API key or EDA installation is needed.
