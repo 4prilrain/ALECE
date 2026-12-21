@@ -4,13 +4,24 @@ import ast
 import hashlib
 import json
 import subprocess
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
-from . import interaction, panel_case, panel_export, panel_firmware, panel_pcb
+from . import (
+    board_study,
+    fabrication,
+    interaction,
+    pad_check,
+    panel_case,
+    panel_firmware,
+    panel_native,
+    pcb_import,
+)
 from .circuit import require
+from .eda import fab_io
+from .eda.assembly_copper import _check_points, _holes
+from .eda.assembly_tables import verify_tables
+from .eda.client import LCEDA
 from .intent import clean
-from .workflow import read
+from .workflow import read, single_writer
 
 
 def proposal(text, plan, provider, spacing, prior=None):
@@ -40,16 +51,9 @@ def save(path, value):
     )
 
 
-def verify(root, spec, panel, parts, bindings):
-    require(
-        panel == interaction.layout(spec) and parts == panel_pcb.components(panel),
-        "设计、引脚或安装孔有变化",
-    )
+def verify(root, spec, panel, bindings):
     assigned = {**panel["pins"], **{k["ref"] + "_IN": k["gpio"] for k in panel["keys"]}}
     require(len(set(assigned.values())) == len(assigned), "GPIO 冲突")
-    pads = next(c for c in parts if c["ref"] == "U1")["pads"]
-    for net, gpio in assigned.items():
-        require(pads[panel_pcb.PICO.index(gpio)]["net"] == net, "引脚与电路不一致")
     tree = ast.parse((root / "firmware/code.py").read_text("ascii"))
     actual = {
         line.targets[0].id: ast.literal_eval(line.value)
@@ -79,14 +83,14 @@ def verify(root, spec, panel, parts, bindings):
 def guide(spec, panel, solid):
     lines = [
         "# 装配与验收 · 设计待复核，非下单许可",
-        "先核对 electronics 下原理图、PCB、BOM、坐标与 CAM-review。双层 1.6 mm，坐标单位 mm，左下原点，顶面。旋转以自定义封装为基准，非贴片厂库角度。请工程师复核封装、料号库存、极性、设计规则、回流路径和槽孔，独立执行 ERC/DRC 与 CAM 检查后再决定打样。",
+        "先在嘉立创 EDA 专业版中打开 core/project 下的原生工程。核对 audit.json 中的布线、飞线、图纸和 ERC/DRC 结果。有未通过项时禁止生产。即使生成了制造预审文件，仍须逐层检查 CAM、槽孔、极性、库存和回流路径。",
         "请工厂确认 SMT 和插件代焊（含模块、开关、插座），不接受插件代焊则不能免焊装配。Pico H 的 USB 口朝板顶，另备 Micro USB 数据线。",
         "## 按键表 · 面朝按键，接口朝上",
     ]
     lines += [f"- {k['ref']} / GP{k['gpio']}: {k['action']}" for k in panel["keys"]]
     if panel["screen"]:
         lines.append(
-            "另配 3.3 V SSD1306 128×64 I²C 模块，地址 0x3C，自带上拉，顶端排针从左至右 GND/3V3/SCL/SDA。核对实物屏幕、插座高度与开窗。"
+            "J2 是排针，另配匹配的母座和 3.3 V SSD1306 128×64 I²C 模块，地址 0x3C，自带上拉，顶端排针从左至右 GND/3V3/SCL/SDA。核对实物屏幕、插座高度与开窗。"
         )
     if panel["dial"]:
         lines.append(
@@ -126,7 +130,7 @@ def hashes(root):
         if path.is_dir() or path == root / "manifest.json":
             continue
         require(
-            path.is_file() and 0 < path.stat().st_size < 8000000 and len(result) < 100,
+            path.is_file() and 0 < path.stat().st_size < 8000000 and len(result) < 200,
             "工程文件异常",
         )
         result[path.relative_to(root).as_posix()] = hashlib.sha256(
@@ -149,60 +153,225 @@ def build(dest, card, update, allow_step):
     update(
         {
             "state": "building",
-            "stage": "design",
-            "message": "正在生成电路、布线、固件与结构件。",
+            "stage": "lookup",
+            "message": "正在嘉立创器件库核对实际型号、符号、引脚与封装。",
         }
     )
-    parts = panel_pcb.components(panel)
-    paths, vias = panel_pcb.route(panel, parts)
-    with TemporaryDirectory(dir=dest.parent, prefix=".building-") as tmp:
-        root = Path(tmp) / dest.name
-        root.mkdir()
-        save(root / "decision.json", card)
-        save(
-            root / "design.json",
-            {"parts": parts, "half_mm_traces": paths, "half_mm_vias": vias},
-        )
-        panel_export.generate(root / "electronics", panel, parts, paths, vias)
-        bindings = panel_firmware.generate(root / "firmware", spec, panel)
-        try:
-            solid = panel_case.generate(root / "case", panel, allow_step)
-        except subprocess.SubprocessError as exc:
-            raise ValueError("外壳未通过 FreeCAD 生成与回读，未交付工程。") from exc
-        (root / "ASSEMBLY.md").write_text(guide(spec, panel, solid), "utf8")
+    batches = panel_native.lookup(dest.parent.parent / "part-lookups", panel)
+    graph = panel_native.graph(panel, batches)
+    # Never move or clean up a native project after an uncertain CLI call.
+    board_study.build(dest, dict(card, spec=graph, catalog=batches), update)
+    report = board_study.review(dest)
+    obs = read(dest / "core/observe.json")
+    design = board_study.compose(graph)
+    actual = panel_native.measured(panel, design, obs)
+    update(
+        {
+            "state": "building",
+            "stage": "audit",
+            "message": "按原生工程回读的引脚和安装位置生成固件与外壳。",
+        }
+    )
+    bindings = panel_firmware.generate(dest / "firmware", spec, actual)
+    try:
+        solid = panel_case.generate(dest / "case", actual, allow_step)
+    except subprocess.SubprocessError as exc:
+        raise ValueError("外壳未通过 FreeCAD 生成与回读，未交付工程。") from exc
+    verify(dest, spec, actual, bindings)
+    (dest / "ASSEMBLY.md").write_text(guide(spec, actual, solid), "utf8")
+    blockers = issues(report)
+    if not blockers:
         update(
             {
                 "state": "building",
-                "stage": "audit",
-                "message": "核对引脚、装配位置、固件绑定和走线。",
+                "stage": "export",
+                "message": "在独立副本中导出嘉立创制造预审文件。",
             }
         )
-        data = read(root / "design.json")
-        board = data["parts"]
-        verify(root, spec, panel, board, bindings)
-        audit = panel_pcb.check(
-            panel, board, data["half_mm_traces"], data["half_mm_vias"]
-        )
-        save(
-            root / "audit.json",
-            dict(
-                **audit,
-                solid=solid,
-                order_ready=False,
-                unverified=["ERC/DRC", "CAM", "sourcing", "assembly", "device runtime"],
-            ),
-        )
-        save(root / "manifest.json", hashes(root))
-        result(root)
-        root.rename(dest)
-    return {"state": "review", "message": "已保存整机设计，尚未通过制造和实物验收。"}
+        export(dest, design, obs)
+    save(
+        dest / "audit.json",
+        dict(
+            nets=graph["nets"],
+            solid=solid,
+            order_ready=False,
+            blockers=blockers,
+            exported=not blockers,
+            cam_verified=False,
+            **{
+                k: report[k]
+                for k in (
+                    "parts",
+                    "pads",
+                    "traces",
+                    "vias",
+                    "erc",
+                    "drc",
+                    "drc_state",
+                    "ratlines",
+                    "sheet_errors",
+                    "routing_complete",
+                )
+            },
+        ),
+    )
+    save(dest / "manifest.json", hashes(dest))
+    return {"state": "review", "message": result(dest)["message"]}
 
 
-def result(root):
+def issues(report):
+    blockers = []
+    if not report["routing_complete"] or not report["traces"]:
+        blockers.append("原生布线未完成")
+    for k, label in [
+        ("ratlines", "飞线"),
+        ("erc", "ERC"),
+        ("sheet_errors", "图纸问题"),
+    ]:
+        if report[k] != 0:
+            blockers.append(f"{label} {report[k]}")
+    if report["drc_state"] != "passed" or report["drc"] != 0 or report["violations"]:
+        blockers.append("DRC 未通过")
+    return blockers
+
+
+def export(root, design, obs):
+    core = root / "core"
+    folder = root / "export"
+    dest = root / "manufacturing-review"
+    files = {
+        p.relative_to(core).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in (core / "project").rglob("*")
+        if p.is_file() and p.resolve() == p
+    }
+    pcb_import._copy(core, folder, files)
+    index = pad_check.document(folder / "project", ".eprj3")
+    dest.mkdir()
+    client = LCEDA(folder, index)
+    with single_writer(), client.session("assembly") as sid:
+        require(sid not in read(core / "sessions.json").values(), "导出会话重复")
+        record = client.invoke(
+            "assembly",
+            {
+                "name": index.stem,
+                "documents": obs["identity"],
+                "studyPages": len(design["pages"]),
+                "dest": dest.as_posix(),
+                "gerber": True,
+            },
+        )
+    require(
+        fabrication._proof(folder, index)["session"] == sid
+        and all(
+            hashlib.sha256((folder / k).read_bytes()).hexdigest() == sha
+            for k, sha in files.items()
+        ),
+        "原生导出副本不一致",
+    )
+    raw = {
+        k: fabrication._load(dest, k, limit) for k, limit in fabrication.OUTPUTS.items()
+    }
+    require(
+        record["files"] == {k: len(v) for k, v in raw.items()}
+        and all(
+            record["identity"][k] == obs["identity"][k]
+            for k in ("board", "sch", "page", "pcb")
+        ),
+        "制造导出记录不符",
+    )
+    check_export(raw, core / "project", design, obs)
+
+
+def check_export(raw, project, design, obs):
+    vias = obs["copper"]["vias"]
+    has_paste = any(not p["hole"] for r in obs["placed"] for p in r["geometry"])
+    files = fab_io._archive(raw["gerber.zip"], True, vias=bool(vias), paste=has_paste)
+    fab_io._outline(files, *design["board_mm"])
+    for layer, ext in ((1, "GTL"), (2, "GBL")):
+        text = files[f"Gerber_{fab_io.LAYERS[ext]}.{ext}"].decode("utf-8-sig")
+        if any(line["layer"] == layer for line in obs["copper"]["lines"]):
+            fab_io._tracks_match(text, layer, obs, exact_export=True)
+        else:
+            require("Track Start" not in text, "空布线层存在意外走线")
+
+    def rounds(rows):
+        return {
+            str(i): ((x * 0.0254, y * 0.0254), "round", d * 0.0254, d * 0.0254)
+            for i, (x, y, d) in enumerate(rows)
+        }
+
+    if vias:
+        _check_points(
+            _holes(files["Drill_PTH_Through_Via.DRL"].decode(), via=True),
+            rounds((v["x"], v["y"], v["holeDiameter"]) for v in vias),
+            "过孔",
+        )
+    holes = [(m["x"], m["y"], m["hole"][1]) for m in obs["mounts"]]
+    holes.extend(
+        (x, y, 2 * r) for x, y, r in panel_native.mechanical_holes(project, design)
+    )
+    _check_points(
+        _holes(files[fab_io.NPTH].decode(), plated=False), rounds(holes), "安装孔"
+    )
+    # The all-PTH drill program includes vias as well as component holes.
+    drills = rounds((v["x"], v["y"], v["holeDiameter"]) for v in vias)
+    mounting = {}
+    for row in obs["placed"]:
+        through = {bool(p["hole"]) for p in row["geometry"]}
+        require(len(through) == 1, "未知贴装方式")
+        for pad in row["geometry"]:
+            if not pad["hole"]:
+                continue
+            kind, diameter, *length = pad["hole"]
+            require(
+                pad["plated"] is True and kind in ("ROUND", "SLOT"), "未知金属化钻孔"
+            )
+            width = height = diameter
+            if kind == "SLOT":
+                # Orientation follows the long axis of these library oval pads.
+                _, a, b, *_ = pad["shape"]
+                if pad["rotation"] % 180:
+                    a, b = b, a
+                require(
+                    a != b and len(length) == 1 and length[0] > diameter, "槽孔方向不明"
+                )
+                if a > b:
+                    width = length[0]
+                else:
+                    height = length[0]
+            drills[row["ref"] + "." + pad["number"]] = (
+                (pad["x"] * 0.0254, pad["y"] * 0.0254),
+                kind.lower(),
+                width * 0.0254,
+                height * 0.0254,
+            )
+        mounting[row["ref"]] = (
+            "6" if row["ref"] == "E1" else "1",
+            "through" if True in through else "surface",
+        )
+    _check_points(
+        _holes(files[fab_io.PTH].decode(), horizontal_slots=True),
+        drills,
+        "器件金属化钻孔",
+    )
+    verify_tables(raw["bom.csv"], raw["pnp.csv"], design, obs, mounting=mounting)
+
+
+def result(root, expected=None):
+    require((root / "study.json").is_file(), "缺少原生工程验收记录")
     require(hashes(root) == read(root / "manifest.json"), "文件变更或缺失")
     card = read(root / "decision.json")
     audit = read(root / "audit.json")
     spec = card["product"]
+    native = board_study.result(root, expected)
+    report = native["study"]
+    require(
+        report["type"] == "graph"
+        and card["spec"]["connection_source"] == "interaction"
+        and issues(report) == audit["blockers"]
+        and audit["order_ready"] is False,
+        "原生工程验收依据不一致",
+    )
     require(
         card["kind"] == "product" and interaction.layout(spec) == card["panel"],
         "设计不一致",
@@ -215,5 +384,16 @@ def result(root):
         "product": spec,
         "panel": card["panel"],
         "audit": audit,
-        "message": "已保存电路、固件、外壳与装配说明，文件清单一致。未完成独立 DRC、实物和下单验收。",
+        "layout": native["layout"],
+        "pages": native["pages"],
+        "version": native["version"],
+        "message": "嘉立创原生工程已独立重开。"
+        + (
+            "未通过："
+            + "、".join(audit["blockers"])
+            + "。仅保存设计草稿，未导出制造文件。"
+            if audit["blockers"]
+            else "已导出制造预审文件，仍需复核 CAM 和实物装配。"
+        )
+        + "不可直接下单。",
     }

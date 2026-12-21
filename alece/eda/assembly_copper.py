@@ -84,13 +84,14 @@ def _flashes(text, section, tools):
         yield ((int(m[1]) / 1e5, int(m[2]) / 1e5), *aperture)
 
 
-def _holes(text, *, plated=True):
+def _holes(text, *, plated=True, via=False, horizontal_slots=False):
     kind, layer = ("PLATED", "PTH") if plated else ("NON_PLATED", "NPTH")
+    suffix = "_Via" if via else ""
     lines = text.splitlines()
     check(
         [s for s in lines if s.startswith(";TYPE=")] == [f";TYPE={kind}"]
         and [s for s in lines if s.startswith(";Layer:")]
-        == [f";Layer: {layer}_Through"],
+        == [f";Layer: {layer}_Through{suffix}"],
         "钻孔类型、金属化或层不符。",
     )
     records = [s for s in lines if s and not s.startswith(";")]
@@ -117,7 +118,10 @@ def _holes(text, *, plated=True):
         x, y = float(m[1]), float(m[2])
         if m[3]:
             u, v = float(m[3]), float(m[4])
-            check(abs(x - u) < 0.0001 and y != v, "USB-C 需要纵向固定槽。")
+            if horizontal_slots and abs(y - v) < 0.0001 and x != u:
+                yield (((x + u) / 2, y), "slot", w + abs(x - u), w)
+                continue
+            check(abs(x - u) < 0.0001 and y != v, "需要纵向固定槽。")
             yield ((x, (y + v) / 2), "slot", w, w + abs(y - v))
         else:
             yield ((x, y), "round", w, w)

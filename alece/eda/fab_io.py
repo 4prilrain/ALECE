@@ -37,7 +37,7 @@ ROUND_RECT = "7404b6c314efc2d7eddec469b83981ef6858be2502c5835886ff5768b270d32e"
 MIL = 0.0254
 
 
-def _archive(raw, with_mounts):
+def _archive(raw, with_mounts, *, vias=False, paste=True):
     names = {f"Gerber_{v}.{k}" for k, v in LAYERS.items()}
     names.update(
         (
@@ -48,6 +48,10 @@ def _archive(raw, with_mounts):
             "PCB下单必读.txt",
         )
     )
+    if vias:
+        names.add("Drill_PTH_Through_Via.DRL")
+    if not paste:
+        names.remove("Gerber_TopPasteMaskLayer.GTP")
     if with_mounts:
         names.add(NPTH)
     check(0 < len(raw) <= 4_000_000, "制板压缩包为空或过大。")
@@ -283,7 +287,33 @@ def _silk(files, width, height):
         check(strokes, "顶层丝印文字或图形为空。")
 
 
-def _tracks_match(text, layer, obs):
+def _tracks_match(text, layer, obs, *, exact_export=False):
+    if exact_export:
+        # FSLAX45Y45 rounds to 0.00001 mm. Match each segment once, allowing
+        # half a final digit and floating-point noise, including reversed ends.
+        remaining = [
+            (
+                r["lineWidth"],
+                *(r[k] * MIL for k in ("startX", "startY", "endX", "endY")),
+            )
+            for r in obs["copper"]["lines"]
+            if r["layer"] == layer
+        ]
+        count = len(remaining)
+        check(0 < count <= 4000, "走线数量异常。")
+        for _, _, w, x, y, u, v in _tracks(text, layer):
+            for i, (width, *xy) in enumerate(remaining):
+                if width == w and any(
+                    all(abs(a - b) <= 0.00000501 for a, b in zip(xy, ends, strict=True))
+                    for ends in ((x, y, u, v), (u, v, x, y))
+                ):
+                    remaining.pop(i)
+                    break
+            else:
+                raise ValueError("走线的位置、线宽或数量不符。")
+        check(not remaining, "导出走线缺失。")
+        return count
+
     def edge(w, x, y, u, v):
         return w, tuple(
             sorted(

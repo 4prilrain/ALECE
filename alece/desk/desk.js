@@ -141,7 +141,7 @@ function lock(on) {
   ))
     b.disabled = on;
   if (!on && $("#start")) {
-    if (draft?.product) $("#start").disabled = !!words.value.trim();
+    if (draft?.product) $("#start").disabled = !env.eda || !!words.value.trim();
     else if (moduleType(draft)) $("#start").disabled = !env.eda;
     else updateOptions();
   }
@@ -190,7 +190,7 @@ function showCanvas() {
     }
     el.className = "design-desk";
     el.innerHTML = projectCanvas(draft);
-    if (draft?.study) {
+    if (draft?.study || draft?.product && draft.pages) {
       const img=$('#studyPreview');
       img.onclick=()=>img.classList.toggle('enlarged');
     }
@@ -704,7 +704,7 @@ function resetChat() {
 function showStatus(job) {
   const steps = [
     ["validate", "核对方案"],
-    ...(job.id.startsWith("product-") ? [["design","生成电路、程序和外壳"],["audit","交叉核对文件"]] : job.id.startsWith("study-") ? [
+    ...(job.id.startsWith("product-") ? [["lookup","嘉立创查库"],["design","绘制原理图与 PCB"],["route","原生布线"],["verify","独立重开核对"],["audit","生成固件和外壳"],["export","制造预审"]] : job.id.startsWith("study-") ? [
         ["design", "绘制原理图和 PCB 布局"],
         ["route", "写入走线"],
         ["verify", "重开工程并核对图纸"],
@@ -774,6 +774,12 @@ async function watch(job) {
   }
   building = false;
   lock(false);
+  if (job.id.startsWith('product-') && job.state !== 'review' && job.description) {
+    await openVersion(null);
+    words.value = job.description;
+    $("#next").innerHTML = `<p class="caution">${esc(job.message)} 已恢复原需求。先核对保存状态，请勿重复提交。</p>`;
+    return;
+  }
   if (job.state === "review" || env.items.some((it) => it.id === job.id))
     return openVersion(job.id);
   await openVersion(null);
@@ -787,7 +793,7 @@ async function start(automatic = false) {
     (automatic
       ? !draft.auto_draw || workMode !== "super" || base
       : $("#start")?.dataset.act !== "start") ||
-    (!env.eda && !draft.product)
+    !env.eda
   )
     return;
   lock(true);
@@ -1089,7 +1095,7 @@ function action(a, v) {
     case 'prepareStudy':
       return prepareStudy();
     case 'studyPage': {
-      if (!draft?.study) return;
+      if (!draft?.pages) return;
       const image = $('#studyPreview');
       image.src = [draft.layout,...draft.pages][Number(v)] || draft.layout;
       image.classList.remove('enlarged');

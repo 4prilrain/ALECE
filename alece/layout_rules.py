@@ -67,7 +67,7 @@ def _mm(n):
     return n * 0.0254
 
 
-def _rectangle(outlines, size):
+def check_rectangle(outlines, size):
     (line,) = outlines
     x, y, cmd, *rest = line["polygon"]["polygon"]
     w, h = size
@@ -88,14 +88,14 @@ def _rectangle(outlines, size):
             )
             for order in (expected, expected[::-1])
         ),
-        "板框不是预期的闭合矩形，无法判定天线是否悬空。",
+        "板框不是预期的闭合矩形，无法核对板边位置。",
     )
 
 
 def _bounds(pad):
     kind, width, height, *_ = pad["shape"]
     _check(
-        kind in ("RECT", "ELLIPSE")
+        kind in ("RECT", "ELLIPSE", "OVAL")
         and pad["rotation"] in (0, 90, 180, 270)
         and width > 0
         and height > 0,
@@ -106,10 +106,11 @@ def _bounds(pad):
     return _mm(pad["x"]), _mm(pad["y"]), _mm(width) / 2, _mm(height) / 2
 
 
-def _clearance(rows, mounts, size):
+def check_clearance(rows, mounts, size, *, diameter=3.2, count=4):
     w, h = size
     _check(
-        {m["number"] for m in mounts} == {"H1", "H2", "H3", "H4"} and len(mounts) == 4,
+        {m["number"] for m in mounts} == {f"H{i + 1}" for i in range(count)}
+        and len(mounts) == count,
         "安装孔回读不完整。",
     )
     holes = []
@@ -117,7 +118,7 @@ def _clearance(rows, mounts, size):
         kind, d = m["hole"]
         _check(
             kind == "ROUND"
-            and abs(_mm(d) - 3.2) < 0.01
+            and abs(_mm(d) - diameter) < 0.01
             and m["plated"] is False
             and m["dx"] == m["dy"] == 0,
             "安装孔尺寸或偏移异常。",
@@ -171,7 +172,7 @@ def _antenna(row):
 
 
 def _measure(parts, chip, size, obs):
-    _rectangle(obs["outline"], size)
+    check_rectangle(obs["outline"], size)
     rows = {r["ref"]: r for r in obs["placed"]}
     _check(
         len(rows) == len(parts) == len(obs["placed"])
@@ -190,7 +191,7 @@ def _measure(parts, chip, size, obs):
         )
     module = rows[chip["ref"]]
     evidence = _antenna(module)
-    evidence.update(_clearance(rows.values(), obs["mounts"], size))
+    evidence.update(check_clearance(rows.values(), obs["mounts"], size))
     if "pins" in chip:
         cap = bypass(parts, chip)
         _check(cap is not None, "未找到跨接模组 3V3 和 GND 的 100 nF 去耦电容。")

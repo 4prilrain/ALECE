@@ -1,7 +1,8 @@
 // Editable design studies: use the host for symbol identities, net transfer and placement.
 const {parts, pages, board_mm:[width,height], marks} = input.design;
-check(pages.length>=1 && pages.length<=4 && parts.length && parts.length<=180, 'Invalid study');
+check(pages.length>=1 && pages.length<=(input.design.panel ? 7 : 4) && parts.length && parts.length<=180, 'Invalid study');
 const lib = await eda.lib_LibrariesList.getSystemLibraryUuid();
+if (input.design.panel) check(lib && lib===input.design.library,'Library changed');
 const devices = new Map();
 for (const p of parts) {
     if (devices.has(p.code)) continue;
@@ -9,6 +10,7 @@ for (const p of parts) {
     const d=hits?.[0], q=d?.otherProperty;
     check(hits?.length===1 && d?.uuid && q?.Symbol && q.Footprint && q['Supplier Part']===p.code &&
           (!p.nominal || q.Value===p.nominal) && q['Manufacturer Part']===p.mpn && q['Supplier Footprint']===p.package,'Library changed: '+p.code);
+    if (input.design.panel) check(d.uuid===p.device && q.Symbol===p.symbol && q.Footprint===p.footprint && q.Manufacturer===p.maker,'Device changed: '+p.code);
     devices.set(p.code,{uuid:d.uuid,libraryUuid:lib});
 }
 const sheetIds=[];
@@ -71,13 +73,13 @@ for (const p of parts) {
 for(const [x,y,title,size] of marks){
     check(await eda.pcb_PrimitiveString.create(3,mm(x),mm(y),title,'DEFAULT',size,6,2,0,false,0,false,false),'Silk');
 }
-for(const [i,[x,y]] of [[4,4],[width-4,4],[4,height-4],[width-4,height-4]].entries()){
-    const d=mm(3.2);
+for(const [i,[x,y]] of (input.design.mounts ?? [[4,4],[width-4,4],[4,height-4],[width-4,height-4]]).entries()){
+    const d=mm(input.design.panel ? 2.5 : 3.2);
     check(await eda.pcb_PrimitivePad.create(12,'H'+(i+1),mm(x),mm(y),0,['ELLIPSE',d,d],'',['ROUND',d],0,0,0,false,0),'Mount');
 }
 await pause(700);check((await PD.save()) === true,'Board save');await pause(1000);
 const result = {identity,sheetIds,count:components.length};
-if (input.design.measure_layout) {
+if (input.design.measure_layout || input.design.panel) {
     const placed = [];
     for (const c of await PC.getAll()) {
         const pins = await PC.getAllPinsByPrimitiveId(id(c));

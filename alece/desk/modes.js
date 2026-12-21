@@ -82,8 +82,7 @@ function modeSheet(d) {
   if (workMode === "super" && !d.board) {
     if (d.state === "confirm")
       list.push(
-        env.eda
-          || d.product ? "预览检查通过，尚未写入。"
+        env.eda ? "预览检查通过，尚未写入。"
           : "预览检查通过。未找到 EDA，已暂停绘图。",
       );
     else if (d.alignment?.blocked)
@@ -168,6 +167,7 @@ async function exportStep() {
 function syncPermit() {
   const hidden =
     !allowed("auto") ||
+    !env.eda ||
     !selected ||
     !!base ||
     !!draft ||
@@ -245,7 +245,7 @@ async function autoStart(run) {
     !run.auto_draw ||
     run.stopped ||
     !draft?.auto_draw ||
-    (!env.eda && !draft.product) ||
+    !env.eda ||
     !draft.ticket ||
     base ||
     (draft.state !== "confirm" && !(draft.state === 'concept' && ['bridge','graph'].includes(draft.auto_study)))

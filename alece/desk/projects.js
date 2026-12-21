@@ -257,13 +257,14 @@ function productCanvas(d) {
   const labels={kick:'底鼓',snare:'军鼓',hat:'闭镲',open_hat:'开镲',clap:'拍手',tom:'嗵鼓',floor:'落地鼓',crash:'吊镲',click:'节拍',bell:'铃声',increment:'加一',decrement:'减一',reset:'归零'};
   const dial={tempo:'节拍速度，按下开关节拍器',volume:'音量',arrows:'方向键',counter:'计数',none:'无'}[spec.dial];
   const keys=p.keys.map(k=>`<rect x="${Number(k.x)-8}" y="${Number(k.y)-8}" width="16" height="16" rx="2" fill="#e2eee9"/><text x="${Number(k.x)}" y="${Number(k.y)+1}" text-anchor="middle" font-size="3" fill="#162f35">${esc(labels[k.action] || k.action)}</text>`).join('');
-  return `<div class="report idea" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2><p>${esc(spec.rationale)}</p>
+  return `<div class="report idea native-view" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2><p>${esc(spec.rationale)}</p>
   <svg viewBox="0 0 ${Number(p.width)} ${Number(p.height)}" width="100%" role="img" aria-label="面板布局示意"><rect width="100%" height="100%" fill="#244146" rx="4"/><g fill="#fcce8c"><text x="12" y="6" font-size="4">USB</text>${p.audio?'<text x="32" y="6" font-size="4">耳机</text>':''}${p.dial?`<circle cx="${Number(p.dial[0])}" cy="${Number(p.dial[1])}" r="7"/>`:''}${p.screen?`<text x="36" y="57" font-size="5">${spec.dial==='tempo'?Number(spec.tempo)+' BPM':'显示屏'}</text>`:''}</g>${keys}</svg>
   <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm</p>
   <p>Pico H · Micro USB 供电${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
-  <p>原理图与 KiCad PCB、物料与加工文件、CircuitPython 程序、上下壳与键帽、装配和验收说明。</p>
-  <p>${d.audit ? `走线几何核对：${Number(d.audit.nets)} 个网络、${Number(d.audit.vias)} 个过孔。${d.audit.solid?'STEP 和 STL 已回读。':'外壳为 OpenSCAD 源文件。'}`:'外壳默认输出 OpenSCAD，专业或超能模式授权并配置 FreeCAD 可同时生成 STEP 和 STL。'}</p>
-  <p class="caution">设计待复核，未完成独立 DRC、工厂代焊确认、烧录与实物试装，不可直接下单。</p></div>`;
+  <p>嘉立创 EDA 专业版原生工程 · 独立重开核对引脚与布局后生成 CircuitPython 程序、外壳和装配说明。</p>
+  <p>${d.audit ? `原生回读：${Number(d.audit.nets)} 个网络、${Number(d.audit.ratlines)} 条飞线、ERC ${Number(d.audit.erc)}、DRC ${Number(d.audit.drc)}。${esc(d.message)}${d.audit.solid?'STEP 和 STL 已回读。':'外壳为 OpenSCAD 源文件。'}`:'外壳默认输出 OpenSCAD，专业或超能模式授权并配置 FreeCAD 可同时生成 STEP 和 STL。'}</p>
+  ${d.pages ? `<div class="actions">${btn('studyPage','PCB','outline',0)}${d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('')}</div><div class="native-preview"><img alt="原生工程预览" id="studyPreview" src="${d.layout}"></div>`:''}
+  <p class="caution">${!env.eda&&!d.id?'未找到嘉立创 EDA 专业版，请在设置 → 本机工具中配置。':'未完成 CAM、代焊、烧录与试装验收，不可直接下单。'}</p></div>`;
 }
 function projectCanvas(d) {
   if (d?.kind === 'product') return productCanvas(d);
@@ -350,7 +351,7 @@ function projectCanvas(d) {
     <p class="sheet-note">${document.documentElement.lang === "en" ? (selected ? "Send to preview a design. Drawing requires confirmation." : "Describe what you want to make. Only Send contacts a model.") : !selected ? "可以先写下需求。选好模型后，只有点发送才会开始设计。" : allowed("auto") ? "只向所选模型发送需求。自动绘制需要本次授权，关键条件缺失时暂停。" : "先看使用方案，再判断哪些部分能画。点发送才会请求模型，绘图前会另外确认。"}</p></section>`;
 }
 function projectNext(d) {
-  if (d?.kind === 'product') return '<div class="actions">' + (d.id ? btn('folder','打开工程目录','primary') : d.ticket && allowed('draw') ? '<button class="primary" data-act="start" id="start">生成整机设计</button>' : '') + btn('edit','编辑需求','outline') + '</div>';
+  if (d?.kind === 'product') return '<div class="actions">' + (d.id ? btn('folder','打开工程目录','primary') : d.ticket && allowed('draw') ? `<button class="primary" data-act="start" id="start" ${env.eda?'':'disabled'}>生成整机设计</button>` : '') + btn('edit','编辑需求','outline') + '</div>';
   if (d?.study) return '<div class="actions">'+btn('folder','打开工程目录','primary')+btn('resumeIdea','回到设计方案','outline')+'</div>';
   if (d?.placement) return "";
   if (d?.state === "separate")

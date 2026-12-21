@@ -893,6 +893,11 @@ class Desk:
                 out["previous"] = card["source"]["functions"]
             elif src is not None:
                 out["impact"] = station_diff.preview(card)
+            if card.get("kind") == "product" and not has_eda():
+                auto_draw = False
+                out["message"] = (
+                    "已保留交互方案。请在「设置 → 本机工具」配置嘉立创 EDA 专业版后生成。"
+                )
             ticket = ("auto." if auto_draw else "") + secrets.token_urlsafe(24)
             if auto_draw:
                 out["auto_draw"] = True
@@ -2165,8 +2170,7 @@ class Desk:
         with self.lock:
             if self.job and self.job["state"] == "building":
                 raise Notice("已有工程正在绘制，请等待检查完成。")
-            pending = self.drafts.get(ticket) if isinstance(ticket, str) else None
-            if not (pending and pending[0].get("kind") == "product") and not has_eda():
+            if not has_eda():
                 raise Notice("请在「设置 → 本机工具」中搜索或选择嘉立创 EDA 专业版。")
             record = self.drafts.pop(ticket, None) if isinstance(ticket, str) else None
             if not record or time.monotonic() - record[2] > (30 if automatic else 1800):
@@ -2371,7 +2375,7 @@ class Desk:
         kind = name.partition("-")[0]
         if kind == "product":
             try:
-                return product.result(path)
+                return product.result(path, expected_version)
             except (
                 OSError,
                 ValueError,

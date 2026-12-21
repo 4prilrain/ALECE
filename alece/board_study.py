@@ -156,6 +156,30 @@ def descriptor(text, rows=()):
 
 
 def graph_board(spec):
+    if spec.get("connection_source") == "interaction":
+        # Reserve a whole page for the 40-pin controller; keep each control group legible.
+        parts = [
+            dict(item, offset=2 if item["ref"][0] in "RC" else -8)
+            for item in spec["items"]
+        ]
+        parts[0].update(page=0, sch=[570, 490])
+        pages = [{"frames": [[30, 790, 1090, 570, "U1 / USB"]]}]
+        for i, p in enumerate(parts[1:]):
+            if i % 4 == 0:
+                pages.append({"frames": []})
+            x, y = 30 + 560 * (i % 2), 790 - 290 * ((i % 4) // 2)
+            pages[-1]["frames"].append([x, y, 530, 275, p["ref"] + " / " + p["code"]])
+            p.update(page=len(pages) - 1, sch=[x + 260, y - 150])
+        return {
+            "panel": True,
+            "library": spec["library"],
+            "board_mm": spec["board_mm"],
+            "mounts": spec["mounts"],
+            "pages": pages,
+            "parts": parts,
+            "marks": [],
+            "declaredNC": True,
+        }
     # 1–4 symbols per page, reserving the entire lower title strip.
     pages = []
     parts = []
@@ -428,6 +452,12 @@ def build(path, card, progress=lambda x: None):
         client = LCEDA(root, index)
         with client.session("write") as writer:
             drawing = client.invoke("compose", {"name": name, "design": design})
+            routing_options = {}
+            if design.get("panel"):
+                from .panel_native import exclusions, measured
+
+                measured(card["panel"], design, drawing["layout"])
+                routing_options["exclusions"] = exclusions(project, design)
             if design.get("measure_layout"):
                 layout_rules.validate(
                     design["parts"], design["board_mm"], drawing.get("layout")
@@ -446,6 +476,7 @@ def build(path, card, progress=lambda x: None):
                         "name": name,
                         "expected": drawing["identity"],
                         "count": drawing["count"],
+                        **routing_options,
                         "studyPages": len(design["pages"]),
                     },
                 )

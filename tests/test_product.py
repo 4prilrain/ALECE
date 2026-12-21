@@ -7,12 +7,14 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
+from zipfile import ZipFile
 
 from alece import (
+    board_study,
     controllers,
     interaction,
     panel_firmware,
-    panel_pcb,
+    panel_native,
     product,
     workbench,
 )
@@ -42,6 +44,196 @@ GRAPH = {
 }
 
 
+def catalog(panel):
+    rows = []
+    values = {q: value for _, q, value, *_ in panel_native.FILTER}
+    for i, q in enumerate(panel_native.queries(panel)):
+        code = q if q.startswith("C") else f"C{500 + i}"
+        labels = {str(k): str(k) for k in range(1, 3)}
+        if q == panel_native.CPU:
+            labels = {
+                "30": "RUN",
+                "35": "ADC_VREF",
+                "37": "3V3_EN",
+                "39": "VSYS",
+                "40": "VBUS",
+            }
+            for n in (3, 8, 13, 18, 23, 28, 33, 38):
+                labels[str(n)] = "GND"
+            for gpio, n in enumerate(
+                (
+                    1,
+                    2,
+                    4,
+                    5,
+                    6,
+                    7,
+                    9,
+                    10,
+                    11,
+                    12,
+                    14,
+                    15,
+                    16,
+                    17,
+                    19,
+                    20,
+                    21,
+                    22,
+                    24,
+                    25,
+                    26,
+                    27,
+                    29,
+                )
+            ):
+                labels[str(n)] = f"GP{gpio}"
+            labels.update({"31": "GP26", "32": "GP27", "34": "GP28", "36": "3V3(OUT)"})
+        elif q in (panel_native.HEADER, panel_native.KEY):
+            labels = {n: n for n in "1234"}
+        elif q == panel_native.DIAL:
+            labels = {n: n for n in "ABCDE67"}
+        elif q == panel_native.JACK:
+            labels = {n: n for n in "123"}
+        r = {
+            "query": q,
+            "status": "observed",
+            "options": [] if q == code else [{"code": code, "mpn": q}],
+            "part": {
+                "code": code,
+                "mpn": q,
+                "maker": "test",
+                "symbol": "s",
+                "footprint": "f",
+                "device": "d",
+                "package": "P",
+            },
+            "sections": {
+                "declared": ["a"],
+                "units": [{"name": "a", "returned": None, "count": len(labels)}],
+            },
+            "pins": [list(pair) for pair in labels.items()],
+            "pads": list(labels),
+        }
+        if q in values:
+            r["nominal"] = values[q]
+        rows.append(r)
+    return [{"library": "lib", "rows": rows}]
+
+
+def observation(design):
+    w, h = [v / 0.0254 for v in design["board_mm"]]
+    placed = []
+    components = {}
+    for part in design["parts"]:
+        x, y, _ = part["pcb_mm"]
+        ref = part["ref"]
+        props = {
+            "Supplier Part": part["code"],
+            "Designator": ref,
+            "Manufacturer Part": part["mpn"],
+            "Supplier Footprint": part["package"],
+            "Value": part.get("nominal"),
+        }
+        components[ref] = {
+            "props": props,
+            "pinInfoMap": {
+                n: {"number": n, "net": net} for n, net in part["pins"].items()
+            },
+        }
+        geo = []
+        for n, net in part["pins"].items():
+            dx, dy = {
+                ("U1", "1"): (-8.89, 24.13),
+                ("J1", "2"): (-5, -2.5),
+                ("J2", "1"): (-3.81, 0),
+                ("E1", "A"): (-2.54, -7.25),
+            }.get((ref, n), (0, 0))
+            geo.append(
+                {
+                    "number": n,
+                    "net": net,
+                    "x": (x + dx) / 0.0254,
+                    "y": (y + dy) / 0.0254,
+                    "shape": ["RECT", 20, 20],
+                    "rotation": 0,
+                }
+            )
+        placed.append(
+            {
+                "ref": ref,
+                "code": part["code"],
+                "side": 1,
+                "at": [x / 0.0254, y / 0.0254, 0],
+                "geometry": geo,
+                "pads": list(part["pins"].items()),
+            }
+        )
+    mounts = [
+        {
+            "number": f"H{i}",
+            "x": x / 0.0254,
+            "y": y / 0.0254,
+            "dx": 0,
+            "dy": 0,
+            "hole": ["ROUND", 2.5 / 0.0254],
+            "plated": False,
+            "net": "",
+        }
+        for i, (x, y) in enumerate(design["mounts"], 1)
+    ]
+    return {
+        "identity": {"page": "0"},
+        "placed": placed,
+        "mounts": mounts,
+        "outline": [
+            {"layer": 11, "polygon": {"polygon": [0, 0, "L", w, 0, w, h, 0, h, 0, 0]}}
+        ],
+        "schematic": {"components": components},
+        "pcb": {"components": components},
+        "traces": 1,
+        "copper": {"lines": [{}], "vias": []},
+        "erc": [],
+        "rat": {"total": 1},
+        "drc": {"state": "passed", "totalCount": 0, "violations": []},
+    }
+
+
+def simulate_native(dest, card, update):
+    design = board_study.compose(card["spec"])
+    obs = observation(design)
+    core = dest / "core"
+    project = core / "project"
+    project.mkdir(parents=True)
+    product.save(dest / "decision.json", card)
+    for name in ("test.eprj3", "test.epcb2"):
+        (project / name).write_bytes(b"test")
+    ids = [str(i) for i in range(len(design["pages"]))]
+    product.save(core / "compose.json", {"identity": obs["identity"], "sheetIds": ids})
+    product.save(core / "observe.json", obs)
+    product.save(core / "sessions.json", {"reader": "read", "writer": "write"})
+    product.save(
+        core / "graph_route.json",
+        {"identity": obs["identity"], "state": "completed", "partial": True},
+    )
+    (core / "layout.png").write_bytes(board_study.PNG)
+    with ZipFile(core / "schematic.png", "w") as z:
+        for num in ids:
+            (project / (num + ".esch2")).write_bytes(b"page")
+            z.writestr(num + ".png", board_study.PNG)
+    board_study.record(dest)
+
+
+def sheet(path, identity):
+    obs = product.read(path.parents[1] / "observe.json")
+    items = list(obs["schematic"]["components"])
+    page = int(identity["page"])
+    return SimpleNamespace(
+        parts=items[:1] if not page else items[4 * page - 3 : 4 * page + 1],
+        inspect=lambda: {"errors": []},
+    )
+
+
 class Product(TestCase):
     def setUp(self):
         self.path = Path(self.enterContext(TemporaryDirectory())).resolve()
@@ -51,7 +243,41 @@ class Product(TestCase):
         )
         self.enterContext(patch("alece.workbench.has_eda", return_value=False))
 
+    def test_without_eda_never_auto_or_manual(self):
+        with patch("alece.providers.request", side_effect=[(PLAN, {}), (GRAPH, {})]):
+            out = self.desk.preview(
+                TEXT,
+                provider="deepseek",
+                work_mode="super",
+                auto_draw=True,
+                task="a" * 32,
+            )
+        self.assertNotIn("auto_draw", out)
+        self.assertIn("嘉立创", out["message"])
+        for auto in (False, True):
+            with self.assertRaises(workbench.Notice):
+                self.desk.start(out["ticket"], automatic=auto)
+        self.assertIn(out["ticket"], self.desk.drafts)
+        self.assertFalse(self.desk.projects.exists())
+
+    def offline(self):
+        self.enterContext(patch("alece.workbench.has_eda", return_value=True))
+        self.enterContext(
+            patch.object(panel_native, "lookup", side_effect=lambda _, p: catalog(p))
+        )
+        self.enterContext(
+            patch.object(board_study, "build", side_effect=simulate_native)
+        )
+        self.enterContext(
+            patch.object(board_study.Sheet, "from_page", side_effect=sheet)
+        )
+        self.enterContext(patch("alece.mechanical.executable", return_value=None))
+        self.enterContext(
+            patch("alece.product.export", side_effect=AssertionError("partial route"))
+        )
+
     def test_conversation_to_new_version(self):
+        self.offline()
         with patch(
             "alece.providers.post",
             side_effect=[response("deepseek-flash", v) for v in (PLAN, GRAPH)],
@@ -76,7 +302,13 @@ class Product(TestCase):
         self.assertEqual(job["state"], "review", job)
         root = self.desk.resolve(name)
         card = self.desk.result(name)
+        self.assertEqual(len(card["pages"]), 6)
+        self.assertTrue(card["layout"].startswith("data:image/png;base64,"))
+        self.assertEqual(self.desk.result(name, "other")["state"], "failed")
         self.assertFalse(card["audit"]["order_ready"])
+        self.assertFalse(card["audit"]["exported"])
+        self.assertIn("飞线", card["message"])
+        self.assertFalse((root / "manufacturing-review").exists())
         self.assertEqual(self.desk.home()["items"][0]["id"], name)
         self.assertEqual(card["panel"]["keys"][0]["action"], "hat")
         self.assertIn("tempo = 121", (root / "firmware/code.py").read_text())
@@ -85,10 +317,12 @@ class Product(TestCase):
         with self.assertRaises(workbench.Notice):
             self.desk.start(out["ticket"])
         for f in [
-            "electronics/panel.sch",
-            "electronics/panel.kicad_pcb",
-            "electronics/CAM-review/PTH.drl",
-            "electronics/CAM-review/panel.GBL",
+            "core/project/test.eprj3",
+            "core/project/test.epcb2",
+            "core/project/0.esch2",
+            "core/observe.json",
+            "core/sessions.json",
+            "core/graph_route.json",
             "case/lid.scad",
             "firmware/code.py",
             "ASSEMBLY.md",
@@ -100,6 +334,7 @@ class Product(TestCase):
             path.write_bytes(raw)
 
     def test_independent_combinations(self):
+        self.offline()
         for i, (text, actions, dial, screen) in enumerate(
             [
                 (
@@ -129,7 +364,11 @@ class Product(TestCase):
             )
             self.assertEqual(bool(list((root / "firmware").glob("*.wav"))), i == 0)
             self.assertEqual(
-                "J2," in (root / "electronics/BOM.csv").read_text("utf-8"), screen
+                any(
+                    p["ref"] == "J2"
+                    for p in product.read(root / "decision.json")["spec"]["items"]
+                ),
+                screen,
             )
             self.assertIn(repr(actions), (root / "firmware/code.py").read_text())
 
@@ -163,22 +402,103 @@ class Product(TestCase):
             self.assertNotIn("ticket", out)
             self.assertIn("录音", out["message"])
 
-    def test_broken_copper_and_conflicting_geometry(self):
+    def test_incomplete_library_and_conflicting_geometry(self):
+        panel = interaction.layout(interaction.validate(TEXT, GRAPH))
+        batches = catalog(panel)
+        design = board_study.compose(panel_native.graph(panel, batches))
+        obs = observation(design)
+        self.assertEqual(panel_native.measured(panel, design, obs), panel)
+        for target, key, value in [
+            (obs["mounts"][0], "x", 0),
+            (obs["placed"][0]["geometry"][20], "net", "GND"),
+            (obs["placed"][1], "at", [1, 2, 0]),
+        ]:
+            with patch.dict(target, {key: value}), self.assertRaises(ValueError):
+                panel_native.measured(panel, design, obs)
+        for i, key, v in [
+            (0, "status", "ambiguous"),
+            (1, "pads", ["1", "2", "2", "4"]),
+            (5, "nominal", "10Ω"),
+        ]:
+            with (
+                patch.dict(batches[0]["rows"][i], {key: v}),
+                self.assertRaises(ValueError),
+            ):
+                panel_native.graph(panel, batches)
+        panel["keys"][0]["gpio"] = panel["keys"][1]["gpio"]
+        with self.assertRaisesRegex(ValueError, "GPIO"):
+            panel_native.graph(panel, batches)
+
+    def test_bad_reopen_stops_before_firmware(self):
+        self.offline()
         spec = interaction.validate(TEXT, GRAPH)
-        p = interaction.layout(spec)
-        parts = panel_pcb.components(p)
+        card = {
+            "kind": "product",
+            "description": TEXT,
+            "product": spec,
+            "panel": interaction.layout(spec),
+        }
+        dest = self.path / "failed"
+        with (
+            patch.object(board_study, "review", side_effect=ValueError("读写会话")),
+            self.assertRaisesRegex(ValueError, "读写会话"),
+        ):
+            product.build(dest, card, lambda _: None, False)
+        self.assertFalse((dest / "firmware").exists())
+        self.assertFalse((dest / "manifest.json").exists())
+
+    def test_export_gates(self):
+        report = {
+            "routing_complete": True,
+            "ratlines": 0,
+            "traces": 100,
+            "drc_state": "passed",
+            "drc": 0,
+            "violations": {},
+            "erc": 0,
+            "sheet_errors": 0,
+        }
+        self.assertFalse(product.issues(report))
+        for key, value in [
+            ("routing_complete", False),
+            ("traces", 0),
+            ("drc_state", "unknown"),
+            ("drc", 1),
+            ("erc", 1),
+            ("ratlines", 1),
+            ("sheet_errors", 1),
+        ]:
+            with patch.dict(report, {key: value}):
+                self.assertTrue(product.issues(report))
+
+    def test_export_rounding_does_not_mask_changed_tracks(self):
+        line = {
+            "layer": 1,
+            "lineWidth": 10,
+            "startX": 25.3005336 / 0.0254,
+            "startY": 55.9494944 / 0.0254,
+            "endX": 25.3005336 / 0.0254,
+            "endY": 66.4494734 / 0.0254,
+        }
+        obs = {"copper": {"lines": [line]}}
+        text = "%ADD10C,0.254*%\nG04 Track Start*\nG54D10*\nG01X2530053Y5594949D02*\nG01X2530053Y6644947D01*\nG04 Track End*"
+        self.assertEqual(
+            product.fab_io._tracks_match(text, 1, obs, exact_export=True), 1
+        )
         with self.assertRaises(ValueError):
-            panel_pcb.check(p, parts, [], [])
-        with self.assertRaisesRegex(ValueError, "间距"):
-            panel_pcb.check(
-                p,
-                parts,
-                [("A", 0, (80, 90), (110, 90)), ("B", 0, (92, 88), (92, 92))],
-                [],
+            product.fab_io._tracks_match(
+                text.replace("5594949", "5594951"), 1, obs, exact_export=True
             )
-        p["mounts"][0][0] += 1
-        with self.assertRaisesRegex(ValueError, "安装孔"):
-            product.verify(self.path, spec, p, parts, {})
+
+    def test_holes_and_vias_are_not_interchangeable(self):
+        text = ";TYPE=PLATED\n;Layer: PTH_Through\nM48\nMETRIC,LZ,0000.00000\nT01C0.8\n%\nG05\nG90\nT01\nX37.35Y70.5G85X36.65Y70.5\nM30"
+        with self.assertRaises(ValueError):
+            list(product._holes(text, via=True, horizontal_slots=True))
+        with self.assertRaises(ValueError):
+            list(product._holes(text))
+        pt, kind, w, h = next(product._holes(text, horizontal_slots=True))
+        self.assertEqual((pt, kind, h), ((37, 70.5), "slot", 0.8))
+        self.assertAlmostEqual(w, 1.5)
 
     def test_fixed_runtime_dispatches_selected_actions_and_beat(self):
         # Run only ALECE's checked-in poll function with simulated peripherals.
@@ -246,6 +566,9 @@ class Product(TestCase):
             "十二键发声", {**GRAPH, "actions": ["note" + str(i) for i in range(60, 72)]}
         )
         panel = interaction.layout(spec)
-        parts = panel_pcb.components(panel)
-        traces, vias = panel_pcb.route(panel, parts)
-        self.assertEqual(panel_pcb.check(panel, parts, traces, vias)["nets"], 25)
+        graph = panel_native.graph(panel, catalog(panel))
+        self.assertEqual(graph["nets"], 25)
+        design = board_study.compose(graph)
+        self.assertEqual(len(design["pages"]), 7)
+        self.assertEqual(len(design["parts"]), 24)
+        self.assertEqual(len(design["mounts"]), 6)
