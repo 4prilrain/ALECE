@@ -8,6 +8,11 @@ MAX_CALLS = 5
 active = ContextVar("active_design_policy", default=None)
 
 
+def call_limit(mode, local=False):
+    # Extra local-only room for outline + hardware + review + action validation.
+    return 7 if local else MAX_CALLS if mode == "super" else 4
+
+
 def preset(base):
     return {
         "base": base,

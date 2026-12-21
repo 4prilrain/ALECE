@@ -20,11 +20,26 @@ RUNTIME = "CircuitPython"
 OUTPUT = "PWM 无源滤波有线耳机"
 
 
+def exclusions(mx):
+    pattern = r"蓝牙|Bluetooth|无线|电池|充电|扬声器|喇叭|外放|联网|录音|采样导入|力度感应|触摸|触控|机械轴|热插拔|MIDI|Type[- ]?C|USB[- ]?C|锂电|市电|220V|指示灯|LED灯|蜂鸣|马达|电机|震动|振动|传感器|压力|背光|播放文件|录制|循环播放|Wi-?Fi|节奏编排|音序器|步进编曲|组合键|宏按键|踏板|麦克风|摄像头|电容键|外接音箱|蓝牙耳机|和弦|力度检测|USB声卡|Ctrl\s*\+(?!\s*[cvzs](?![a-z0-9+]))|(?:Alt|Shift|Win|Cmd|Command)\s*\+"
+    return pattern.replace("|机械轴|热插拔", "") if mx else pattern
+
+
 def reference(text):
     # Only surface a board-specific capability when named, never as a default.
     if not any(
         requirements.positive(r"\bSC0917\b|Pico[ -]?H(?![a-z])", c)
         for c in requirements.user_clauses(text)
+    ):
+        return None
+    return capability(text)
+
+
+def capability(text):
+    """Expose only the interfaces that this adapter can actually implement."""
+    unsupported = exclusions(external_parts.native_mx(text))
+    if component_preferences.disabled(panel_native.CPU) or any(
+        requirements.positive(unsupported, c) for c in requirements.user_clauses(text)
     ):
         return None
     return {
@@ -34,7 +49,7 @@ def reference(text):
         "power": POWER,
         "firmware": RUNTIME,
         "audio": OUTPUT,
-        "interfaces": "独立按键 GPIO，可选 EC11、SSD1306 I2C。若采用此组合，power、firmware、audio 请沿用上述准确名称；无需发声时 audio 为 none。",
+        "interfaces": "1–12 独立按键 GPIO，可选 EC11 和 SSD1306 I2C。USB 供电，支持 USB 键盘、计数、合成音符和打击音色。可选单声道无源限流滤波到有线耳机，音量待实测，无扬声器。不支持力度、录音、音序、无线、电池。",
     }
 
 
@@ -245,9 +260,7 @@ def validate(text, value):
     def requested(pattern):
         return any(requirements.positive(pattern, c) for c in clauses)
 
-    unsupported = r"蓝牙|Bluetooth|无线|电池|充电|扬声器|喇叭|外放|联网|录音|采样导入|力度感应|触摸|触控|机械轴|热插拔|MIDI|Type[- ]?C|USB[- ]?C|锂电|市电|220V|指示灯|LED灯|蜂鸣|马达|电机|震动|振动|传感器|压力|背光|播放文件|录制|循环播放|Wi-?Fi|节奏编排|音序器|步进编曲|组合键|宏按键|踏板|麦克风|摄像头|电容键|外接音箱|蓝牙耳机|和弦|力度检测|USB声卡|Ctrl\s*\+(?!\s*[cvzs](?![a-z0-9+]))|(?:Alt|Shift|Win|Cmd|Command)\s*\+"
-    if mx:
-        unsupported = unsupported.replace("|机械轴|热插拔", "")
+    unsupported = exclusions(mx)
     for clause in clauses:
         if match := requirements.positive(unsupported, clause):
             raise ValueError("尚未支持：" + match[0])

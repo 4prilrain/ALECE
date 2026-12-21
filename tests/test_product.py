@@ -425,7 +425,10 @@ class Product(TestCase):
             self.assertEqual(out["hardware"], PANEL)
             self.assertIn("architecture", out)
             self.assertNotIn("ticket", out)
-            self.assertIn("录音", out["message"])
+            # A model-invented missing feature must not surface as a user requirement.
+            self.assertNotIn("录音", out["message"])
+            self.assertIn("未创建工程", out["message"])
+            self.assertIn("save_key", out)
 
     def test_incomplete_library_and_conflicting_geometry(self):
         panel = pico_panel.layout(pico_panel.validate(TEXT, GRAPH))

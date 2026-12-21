@@ -258,7 +258,9 @@ function hardwareLines(h) {
 }
 function hardwareView(d) {
   if (!d.hardware) return '';
-  return `<section class="payload"><b>硬件选型 · 模型建议</b><ul>${hardwareLines(d.hardware).map(v => `<li>${esc(v)}</li>`).join('')}</ul>
+  const original = d.initial_hardware;
+  const comparison = original ? `<p>整机设计采用 ${esc(d.hardware.mpn)}。独立选型 ${esc(original.mpn)} 未用于绘制。</p><details><summary>查看原方案和取舍</summary><ul>${hardwareLines(original).map(v => `<li>${esc(v)}</li>`).join('')}</ul></details>` : '';
+  return `<section class="payload">${comparison}<b>硬件选型 · 模型建议</b><ul>${hardwareLines(d.hardware).map(v => `<li>${esc(v)}</li>`).join('')}</ul>
   ${d.product ? '' : '<p class="caution">尚未匹配整机执行器。可继续核对器件与接线，不会改用另一款主控。电路初版不含可用固件与配套外壳。</p>'}</section>`;
 }
 function systemCanvas(d) {

@@ -41,6 +41,11 @@ def decide(text, plan, provider, previous=None):
     return hardware_design.choose(text, plan, provider, previous, references=refs)
 
 
+def alternative(text, provider, original):
+    options = (ref for a in ADAPTERS if (ref := a.capability(text)))
+    return hardware_design.review(text, original, provider, options)
+
+
 def proposal(text, plan, provider, spacing, hardware, prior=None):
     hardware = hardware_design.validate(text, hardware)
     driver = adapter(hardware)
@@ -606,6 +611,7 @@ def result(root, expected=None):
         "description": clean(card["description"]),
         "product": spec,
         "hardware": card.get("hardware"),
+        "initial_hardware": card.get("initial_hardware"),
         "panel": card["panel"],
         "audit": audit,
         "layout": native["layout"],

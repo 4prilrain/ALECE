@@ -209,6 +209,7 @@ function pilotWait(run, seconds) {
   if (!line || run.stopped) return;
   const stages = {
     hardware_architecture: "比较架构与主控选型",
+    implementation_review: "核对整机方案能否满足原意",
     interaction_graph: "组合按键、输出和程序",
     system_outline: "核对需求和方案",
     part_queries: "选型并到嘉立创查库",
@@ -218,7 +219,7 @@ function pilotWait(run, seconds) {
     hardware_brief: "核对工程规格",
     station_intent: "核对工程变更",
   };
-  line.textContent = `${stages[run.stages.at(-1)] || "分析需求"} · ${seconds} 秒 · 请求 ${run.stages.length}/5`;
+  line.textContent = `${stages[run.stages.at(-1)] || "分析需求"} · ${seconds} 秒 · 请求 ${run.stages.length}/${localModel() ? 7 : 5}`;
   if (seconds > 0 && !run.polling) {
     run.polling = true;
     call("pilot", { task: run.task })

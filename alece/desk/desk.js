@@ -45,6 +45,9 @@ function isLoopback(base) {
     return false;
   }
 }
+function localModel() {
+  return isLoopback(env?.settings.profiles.find(p => p.id === selected)?.base_url);
+}
 async function call(op, params = {}) {
   let data;
   const catalog = (op === "prepare_study" && params.controls) || op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
@@ -309,7 +312,7 @@ function intro() {
       standard: "你说想要的效果，我来整理做法和取舍。没想好的地方可以先留空。",
       pro: "请提供系统边界与电气约束。我会区分已知规格、待验证参数和验收条件。详细分析可能消耗更多 Token。",
       super: allowed("auto")
-        ? "一句话生成硬件！我会自行处理可逆的工程取舍，最多请求模型 5 次。确认关键条件后，支持的设计可自动生成独立副本，不会下单。"
+        ? "一句话生成硬件！我会自行处理可逆的工程取舍，远程最多请求 5 次，本机最多 7 次。确认关键条件后，支持的设计可自动生成独立副本，不会下单。"
         : "我会自行规划和复核方案，需要绘制时再请你确认。",
     }[workMode];
     return (
