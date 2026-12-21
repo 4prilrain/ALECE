@@ -131,6 +131,8 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
         names = re.split(
             r"(?:[\s，、;；]|,(?![0-9]{3}(?:$|[\s,，、;；])))+", text.strip()
         )
+        if any(controllers.retired(q) for q in names):
+            raise DisabledPart("该开发板已移除，不参与新设计。")
         return validate(
             [{"block": focus, "mpn": q, "reason": "手动指定"} for q in names],
             len(blocks),
@@ -249,6 +251,8 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
     ]
     if len(allowed) != len(items) and (for_design or not allowed):
         blocked = next(p["mpn"] for p in items if p not in allowed)
+        if controllers.retired(blocked):
+            raise DisabledPart("该开发板已移除，请重新自主选型。")
         raise DisabledPart(
             f"建议中包含已停用的器件 {blocked}，尚未查库。请更换方案、在器件优选中启用或手动查库。"
         )
@@ -259,6 +263,9 @@ def lookup(root: Path, items):
     """A separate owned, blank session. Preserve the run if the CLI times out."""
     queries = [term(item["mpn"]) for item in items]
     require(1 <= len(queries) <= 8, "检索批次无效。")
+    require(
+        not any(controllers.retired(q) for q in queries), "该开发板已移除，未查库。"
+    )
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     run = root / ("lookup-" + stamp + "-" + secrets.token_hex(4))
     require(run.resolve() == run, "检索路径异常。")

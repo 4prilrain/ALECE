@@ -8,7 +8,7 @@ from base64 import b64encode
 from collections import Counter
 from unicodedata import normalize
 
-from . import bridge_escape, layout_rules
+from . import bridge_escape, controllers, layout_rules
 from .eda.client import LCEDA, write
 from .intent import clean
 from .requirements import negated, number
@@ -157,7 +157,7 @@ def descriptor(text, rows=()):
 
 def graph_board(spec):
     if spec.get("connection_source") == "interaction":
-        # Reserve a whole page for the 40-pin controller; keep each control group legible.
+        # Reserve a whole page for the selected controller; keep each control group legible.
         parts = [
             dict(item, offset=2 if item["ref"][0] in "RC" else -8)
             for item in spec["items"]
@@ -432,8 +432,20 @@ def compose(spec):
     return board
 
 
-def build(path, card, progress=lambda x: None):
+def build(path, card, progress=lambda x: None, *, read_controller=None):
     design = compose(card["spec"])
+    # Reopening old studies is read-only. A study ticket may never replay an
+    # archived board as a new graph or a placement-only project.
+    require(
+        not any(
+            controllers.retired(p.get(k))
+            for p in design["parts"]
+            for k in ("code", "mpn")
+        ),
+        "该开发板已移除，未写入工程",
+    )
+    if design.get("panel"):
+        require(callable(read_controller), "缺少整机主控回读接口")
     path.mkdir(exist_ok=False, parents=True)
     write(path / "decision.json", card)
     name = "ALECE-Design-" + uuid.uuid4().hex[:8]
@@ -457,7 +469,7 @@ def build(path, card, progress=lambda x: None):
             if design.get("panel"):
                 from .panel_native import exclusions, measured
 
-                measured(card["panel"], design, drawing["layout"])
+                measured(card["panel"], design, drawing["layout"], read_controller)
                 routing_options["exclusions"] = exclusions(project, design)
             if design.get("measure_layout"):
                 layout_rules.validate(

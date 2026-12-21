@@ -2,7 +2,7 @@
 
 import unittest
 
-from alece import interaction, panel_case, pico_panel, requirements
+from alece import interaction, panel_case, panel_controls, requirements
 
 
 class InteractionConstraints(unittest.TestCase):
@@ -35,20 +35,20 @@ class InteractionConstraints(unittest.TestCase):
 
     def test_key_binding_constraints(self):
         with self.assertRaisesRegex(ValueError, "Ctrl"):
-            pico_panel.check_shortcuts("电脑快捷键复制", ["key_c"])
+            panel_controls.check_shortcuts("电脑快捷键复制", ["key_c"])
         with self.assertRaisesRegex(ValueError, "顺序"):
-            pico_panel.check_shortcuts("依次发送F5和F6", ["key_f6", "key_f5"])
+            panel_controls.check_shortcuts("依次发送F5和F6", ["key_f6", "key_f5"])
         with self.assertRaisesRegex(ValueError, "擅自增加"):
-            pico_panel.check_shortcuts("字母C", ["ctrl_c"])
-        for word, action in pico_panel.EDIT.items():
-            pico_panel.check_shortcuts("电脑快捷键" + word, [action])
+            panel_controls.check_shortcuts("字母C", ["ctrl_c"])
+        for word, action in panel_controls.EDIT.items():
+            panel_controls.check_shortcuts("电脑快捷键" + word, [action])
             self.assertEqual(
-                pico_panel.HID[action], pico_panel.HID["key_" + action[-1]]
+                panel_controls.HID[action], panel_controls.HID["key_" + action[-1]]
             )
 
     def test_key_faces_have_clearance_and_retention(self):
-        self.assertTrue(pico_panel.large_keys("按键大点"))
-        self.assertFalse(pico_panel.large_keys("不要大键帽"))
+        self.assertTrue(panel_controls.large_keys("按键大点"))
+        self.assertFalse(panel_controls.large_keys("不要大键帽"))
         for size in (16, 18, 19, 20):
             geometry = panel_case.shapes(
                 {

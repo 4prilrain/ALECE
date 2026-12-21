@@ -9,8 +9,8 @@ from alece import (
     component_preferences,
     external_parts,
     panel_case,
+    panel_controls,
     panel_native,
-    pico_panel,
     product,
     workbench,
 )
@@ -163,31 +163,35 @@ class ExternalParts(unittest.TestCase):
             self.assertIsNone(native(text + extra), extra)
 
     def test_mx_legend_uses_firmware_order(self):
-        actions = list(pico_panel.EDIT.values())
+        actions = list(panel_controls.EDIT.values())
         self.assertEqual(
-            pico_panel.mx_key_map(actions, 2),
+            panel_controls.mx_key_map(actions, 2),
             "接口朝上，每行从左到右：第1行：复制、粘贴；第2行：撤销、保存。",
         )
         with self.assertRaisesRegex(ValueError, "顺序"):
-            pico_panel.check_shortcuts(
+            panel_controls.check_shortcuts(
                 "快捷键依次复制、粘贴、撤销、保存", [actions[i] for i in (0, 2, 1, 3)]
             )
 
     def test_plate_and_npth_follow_the_key_grid(self):
         text = "4颗五脚MX机械轴，2行2列，配1U键帽，热插拔"
         mx = external_parts.native_mx(text)
-        panel = pico_panel.layout(
+        panel = panel_controls.layout(
             {
-                "actions": list(pico_panel.EDIT.values()),
+                "actions": list(panel_controls.EDIT.values()),
                 "mx": mx,
                 "pitch_mm": mx["pitch_mm"],
                 "cap_mm": 18,
                 "audio": False,
                 "display": False,
                 "dial": "none",
-            }
+            },
+            key_pins=range(4),
+            pins={},
         )
-        self.assertEqual(panel_native.queries(panel), [panel_native.CPU, "C2803348"])
+        self.assertEqual(
+            panel_native.queries(panel, "FIXTURE100"), ["FIXTURE100", "C2803348"]
+        )
         guides = panel_native.guide_holes(panel)
         self.assertEqual(len(guides), 12)
         self.assertEqual(
@@ -204,7 +208,9 @@ class ExternalParts(unittest.TestCase):
         mx["legs"] = 3
         self.assertEqual(panel_native.guide_holes(panel), guides[::3])
         mx["socket"] = False
-        self.assertEqual(panel_native.queries(panel), [panel_native.CPU, "C3316924"])
+        self.assertEqual(
+            panel_native.queries(panel, "FIXTURE100"), ["FIXTURE100", "C3316924"]
+        )
         self.assertFalse(panel_native.guide_holes(panel))
         self.assertNotIn("干涉检查通过", product.case_note(True, "passed", True))
 

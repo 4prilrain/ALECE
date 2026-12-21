@@ -9,25 +9,42 @@ from alece import (
     audio_ac,
     cam_review,
     esp_inputs,
+    panel_firmware,
     panel_native,
-    pico_runtime,
     product,
 )
 
 
 class Delivery(unittest.TestCase):
-    def test_uf2_rejects_truncated_or_wrong_board(self):
-        for blob in (b"", bytes(pico_runtime.SIZE)):
+    def test_firmware_requires_explicit_board_pin_names(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "firmware"
+            for name in (0, 15, "", "__dict__"):
+                with self.assertRaisesRegex(ValueError, "固件引脚"):
+                    panel_firmware.generate(
+                        folder, {}, {"keys": [{"gpio": name}], "pins": {}}
+                    )
+            self.assertFalse(folder.exists())
+
+    def test_unrequested_runtime_is_not_bundled(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "firmware").mkdir()
+            (root / "firmware/code.py").write_text("import board", "ascii")
+            report = panel_firmware.inspect(root, {"sounds": []})
+            self.assertEqual(report["status"], "source_only")
+            self.assertFalse((root / "runtime").exists())
+            (root / "firmware/unrequested.uf2").write_bytes(b"invalid")
             with self.assertRaises(ValueError):
-                pico_runtime.validate(blob)
+                panel_firmware.inspect(root, {"sounds": []})
 
     def test_runtime_refuses_unknown_dependencies(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "firmware").mkdir()
-            (root / "firmware/code.py").write_text("import not_on_pico", "ascii")
+            (root / "firmware/code.py").write_text("import unknown_module", "ascii")
             with self.assertRaises(ValueError):
-                pico_runtime.inspect(root, {"sounds": []})
+                panel_firmware.inspect(root, {"sounds": []})
 
     def test_cam_segment_multiset(self):
         line = ((0, 1), (0, 3), 0.2)

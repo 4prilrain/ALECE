@@ -382,7 +382,7 @@ function casePreview() {
 function deliveryChecks(d) {
   const a=d.audit, fit=a?.assembly, cam=a?.cam;
   if (!fit || !cam) return '';
-  const states={skipped:'未运行',external_mx:'需匹配自购轴体和键帽',disabled:'已关闭',unavailable:'未找到工具',review:'有警告，需复核',screened:'初筛完成',incomplete:'模型信息不足',collision:'检测到干涉',failed:'检查失败',export_failed:'缺少原生 STEP',rendered:'已渲染',bundled:'已附校验过的 UF2',invalid_cache:'缓存校验失败，未附 UF2',not_cached:'需另取 UF2'};
+  const states={skipped:'未运行',external_mx:'需匹配自购轴体和键帽',disabled:'已关闭',unavailable:'未找到工具',review:'有警告，需复核',screened:'初筛完成',incomplete:'模型信息不足',collision:'检测到干涉',failed:'检查失败',export_failed:'缺少原生 STEP',rendered:'已渲染',source_only:'仅源码',bundled:'已附校验过的运行时',invalid_cache:'缓存校验失败，未附运行时',not_cached:'未附运行时'};
   const status=k=>esc(states[k] || '未确认');
   const names={GTL:'顶层铜',GBL:'底层铜',GTS:'顶层阻焊',GBS:'底层阻焊',GKO:'板框',GTO:'顶层丝印',GBO:'底层丝印',GTP:'顶层锡膏',GBP:'底层锡膏'};
   const image=(name,url)=>`<figure><img width="100%" loading="lazy" alt="${esc(name)}" src="${esc(url)}"><figcaption>${esc(name)}</figcaption></figure>`;

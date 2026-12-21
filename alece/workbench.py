@@ -779,32 +779,13 @@ class Desk:
                     and (not reserved or external_parts.native_mx(card["description"]))
                     and not alignment(card)["blocked"]
                 ):
-                    original = hardware = None
                     try:
-                        try:
-                            original = product.decide(
-                                card["description"], plan, provider, previous_hardware
-                            )
-                        except ValueError:
-                            corrections.append("已排除未通过选型核对的候选")
-                        if original:
-                            card = {**card, "hardware": original}
-                            design_note = f"已保留 {original['mpn']} 的设计。它还不能联动生成固件和外壳，尚未写入工程。"
-                        else:
-                            design_note = "已保留需求和功能方案。暂时没有通过接口核对的整机组合，未创建工程。"
-                        hardware = original
-                        if not original or not product.adapter(original):
-                            # Preserve the open-ended choice. Only a separate, explicit
-                            # model decision can propose a second implementation.
-                            remaining = modes.call_limit(
-                                work_mode, providers.target_for(provider).local
-                            ) - len(calls)
-                            if remaining >= 2:
-                                hardware = product.alternative(
-                                    card["description"], provider, original
-                                )
-                        if hardware and product.adapter(hardware):
-                            proposal = product.proposal(
+                        hardware = product.decide(
+                            card["description"], plan, provider, previous_hardware
+                        )
+                        card = {**card, "hardware": hardware}
+                        if product.adapter(hardware):
+                            card = product.proposal(
                                 card["description"],
                                 plan,
                                 provider,
@@ -812,13 +793,10 @@ class Desk:
                                 hardware,
                                 prior,
                             )
-                            if original and original != hardware:
-                                proposal["initial_hardware"] = original
-                                proposal["message"] = (
-                                    f"保留了 {original['mpn']} 方案。模型另选 {hardware['mpn']} 生成整机设计，供你确认。"
-                                )
-                            card = proposal
-                            design_note = None
+                        else:
+                            # A missing driver is not permission to change the controller
+                            # or to spend a whole-product grant on a partial board.
+                            design_note = f"已保留 {hardware['mpn']} 的设计。它还不能联动生成固件和外壳，尚未写入工程。"
                     except (ValueError, RequestLimit):
                         corrections.append("未采用没有通过功能核对的组合")
                         design_note = (
@@ -2495,6 +2473,10 @@ class Desk:
             record = self.drafts.pop(ticket, None) if isinstance(ticket, str) else None
             if not record or time.monotonic() - record[2] > (30 if automatic else 1800):
                 raise Notice("这次确认已使用或过期，请在工程列表中检查，或重新预览。")
+            if record[0].get("kind") == "product" and not product.adapter(
+                record[0].get("hardware")
+            ):
+                raise Notice("此方案没有可用的整机执行器，未创建工程。")
             if self.projects.resolve() != self.projects:
                 raise Notice("工程目录已更改，请检查原来的保存位置。")
             name = datetime.now().strftime(

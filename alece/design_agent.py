@@ -7,6 +7,7 @@ connection is distinct from an intentional NC and survives on the canvas.
 import re
 
 from . import (
+    controllers,
     hardware_design,
     knowledge,
     nominal,
@@ -26,6 +27,9 @@ PROMPT = """你是 ALECE 的电路设计工程师。不再向用户发问，基�
 
 
 def supported(row):
+    part = row.get("part") or {}
+    if controllers.retired(part.get("mpn")) or controllers.retired(part.get("code")):
+        return False
     # Split exposed ground lands: one logical symbol pin, many physical pads.
     # Never accept missing numbers, duplicate symbol pins or arbitrary signal aliases.
     if row.get("status") == "observed":

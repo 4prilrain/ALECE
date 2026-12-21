@@ -29,6 +29,7 @@ class Health(unittest.TestCase):
     def test_offline(self):
         result = self.desk.health()
         self.assertFalse(result["ok"])
+        self.assertNotIn("runtime", {c["id"] for c in result["checks"]})
         self.assertEqual(
             [c["id"] for c in result["checks"] if c["state"] == "attention"],
             ["model", "eda"],

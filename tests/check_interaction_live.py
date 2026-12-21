@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from alece import providers
+from alece import controllers, providers
 from alece.workbench import Desk, Notice
 
 
@@ -46,6 +46,8 @@ def conversation(desk, root, args, provider):
                 )
             ):
                 raise SystemExit("Model stage did not recover")
+        if any(c["stage"] == "implementation_review" for c in calls):
+            raise SystemExit("Unexpected controller substitution review")
         if not calls:
             raise SystemExit("Missing real inference")
         key = preview.get("ticket") or preview.get("save_key")
@@ -59,6 +61,8 @@ def conversation(desk, root, args, provider):
             flush=True,
         )
         if hardware := preview.get("hardware"):
+            if controllers.retired(hardware["mpn"]) or preview.get("initial_hardware"):
+                raise SystemExit("Retired or substituted controller")
             if "hardware_architecture" not in {c["stage"] for c in calls}:
                 raise SystemExit("Missing hardware decision")
             print(hardware, flush=True)

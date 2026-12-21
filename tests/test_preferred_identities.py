@@ -5,11 +5,11 @@ from unittest import TestCase
 from alece import component_preferences as prefs
 from alece import (
     controllers,
+    design_agent,
     hardware_design,
     interaction,
     knowledge,
     parts,
-    pico_panel,
     primary_sources,
     product,
     settings,
@@ -17,20 +17,45 @@ from alece import (
 
 
 class PreferredIdentities(TestCase):
-    def test_optional_implementation_respects_explicit_limits(self):
-        ref = pico_panel.capability("按键计数")
-        self.assertEqual(
-            hardware_design.candidates("按键计数", [ref]), {ref["mpn"]: ref}
+    def test_retired_board_never_substitutes_for_a_controller(self):
+        self.assertEqual(product.ADAPTERS, ())
+        for name in (
+            "SC0917",
+            "sc0917",
+            "C21351132",
+            "Pico H",
+            "Raspberry Pi Pico H",
+            "PICO-H",
+        ):
+            with self.subTest(name=name):
+                self.assertTrue(prefs.disabled(name))
+                self.assertIsNone(product.adapter({"mpn": name}))
+                self.assertFalse(
+                    design_agent.supported(
+                        {"status": "observed", "part": {"mpn": name}}
+                    )
+                )
+        self.assertFalse(
+            design_agent.supported(
+                {"status": "observed", "part": {"mpn": "OTHER1", "code": "C21351132"}}
+            )
         )
-        for text in ("主控用 ESP32-S3", "不要 RP2040", "排除 SC0917", "不用 Pico H"):
-            with self.subTest(text=text):
-                self.assertFalse(hardware_design.candidates(text, [ref]))
-        for text in ("必须电池供电", "无线连接", "需要外放", "需要录音"):
-            with self.subTest(text=text):
-                self.assertIsNone(pico_panel.capability(text))
-        with controllers.use([{"model": "RP2040", "enabled": False}]):
-            self.assertIsNone(pico_panel.capability("按键计数"))
-            self.assertFalse(hardware_design.candidates("按键计数", [ref]))
+        for name in ("RP2040", "C2040", "ESP32-S3-PICO-1-N8R8", "SC09170", "PICO-WH"):
+            self.assertFalse(prefs.disabled(name))
+        for q in ("SC0917", "C21351132"):
+            with self.assertRaises(parts.DisabledPart):
+                parts.propose({"architecture": {"plan": {"blocks": [{}]}}}, q, 0, None)
+
+    def test_existing_custom_preferences_cannot_restore_board(self):
+        rows = [
+            {"model": "SC0917", "enabled": True},
+            {"model": "CUSTOM1", "code": "C21351132", "enabled": True},
+        ]
+        self.assertEqual(
+            controllers.normalize([*rows, *controllers.defaults()]),
+            controllers.defaults(),
+        )
+        self.assertEqual(controllers.BUILTINS["RP2040"][2], "C2040")
 
     def test_only_delegate_reversible_interaction_details(self):
         details = [
@@ -156,8 +181,10 @@ class PreferredIdentities(TestCase):
             hardware_design.validate("主控用 RP2040", dict(decision, mpn="SC0917"))
         with self.assertRaises(ValueError):
             hardware_design.controller_codes(decision, {"C2961140": {"mpn": "RP2040"}})
+        with self.assertRaises(ValueError):
+            hardware_design.validate("按键计数", dict(decision, mpn="SC0917"))
         with controllers.use([{"model": "RP2040", "enabled": False}]):
-            self.assertTrue(prefs.disabled("SC0917"))
+            self.assertTrue(prefs.disabled("RP2040"))
         for path in ("MAX98357A经滤波接耳机", "PCM5102A直接接耳机"):
             with self.assertRaises(ValueError):
                 hardware_design.check_audio(

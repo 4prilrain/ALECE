@@ -13,7 +13,6 @@ from . import (
     audio_ac,
     local_tools,
     mechanical,
-    pico_runtime,
     providers,
 )
 from .settings import ConfigError, Settings
@@ -205,21 +204,6 @@ def diagnose(projects, settings, *, provider=None, english=False, startup=False)
                 tr(hint, english_hint),
                 optional=True,
             )
-        try:
-            cached = bool(pico_runtime.load(pico_runtime.cache()))
-        except (ValueError, OSError):
-            cached = False
-        add(
-            "runtime",
-            "CircuitPython · Pico",
-            cached,
-            tr("UF2 已校验，未烧录。", "UF2 validated, not flashed."),
-            tr(
-                "未找到有效缓存，可使用 pico-runtime 获取。",
-                "No valid cache. Use pico-runtime to prepare it.",
-            ),
-            optional=True,
-        )
         enabled = prefs["options"]["modes"][prefs["mode"]]["permissions"]["step"]
         add(
             "freecad",

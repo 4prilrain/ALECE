@@ -276,6 +276,8 @@ def validate_bindings(mcus, groups):
 
 
 def disabled(query):
+    if controllers.retired(query):
+        return query.upper()
     key = query.upper()
     name = BY_CODE.get(key, controllers.ALIASES.get(key, key))
     if name == key and key.startswith("C"):

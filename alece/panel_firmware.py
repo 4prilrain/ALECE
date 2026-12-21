@@ -1,11 +1,14 @@
 """Compile action bindings to a fixed CircuitPython runtime and original PCM assets."""
 
+import ast
+import hashlib
 import math
 import random
 import struct
 import wave
 
-from .pico_panel import EDIT, HID, NOTES, SOUNDS
+from .circuit import require
+from .panel_controls import EDIT, HID, NOTES, SOUNDS
 
 # Start/end frequency, noise mix, decay (s). Synthesize at build time, never in the polling loop.
 VOICES = {
@@ -52,7 +55,7 @@ def sample(path, action):
 RUNTIME = """import board, keypad, time
 
 def pin(i):
-    return getattr(board, 'GP'+str(i))
+    return getattr(board, i)
 
 keys = keypad.Keys(tuple(pin(i) for i in inputs), value_when_pressed=False, pull=True, interval=0.01)
 count = last_key = 0
@@ -179,6 +182,15 @@ while True:
 
 
 def generate(root, spec, panel):
+    # Require explicit CircuitPython board attributes, never assume a GPIO prefix.
+    names = [k["gpio"] for k in panel["keys"]] + list(panel["pins"].values())
+    require(
+        all(
+            isinstance(n, str) and n.isidentifier() and not n.startswith("_")
+            for n in names
+        ),
+        "缺少固件引脚名称",
+    )
     root.mkdir()
     actions = spec["actions"]
     pins = panel["pins"]
@@ -202,3 +214,61 @@ def generate(root, spec, panel):
     for action in sounds:
         sample(root / (action + ".wav"), action)
     return bindings
+
+
+MODULES = {
+    "board",
+    "time",
+    "keypad",
+    "rotaryio",
+    "usb_hid",
+    "busio",
+    "audiocore",
+    "audiomixer",
+    "audiopwmio",
+}
+
+
+def inspect(root, bindings):
+    folder = root / "firmware"
+    tree = ast.parse((folder / "code.py").read_text("ascii"))
+    imports = {
+        n.name
+        for row in ast.walk(tree)
+        if isinstance(row, ast.Import)
+        for n in row.names
+    }
+    require(
+        imports <= MODULES
+        and not any(isinstance(r, ast.ImportFrom) for r in ast.walk(tree)),
+        "未核实的固件依赖",
+    )
+    for action in bindings["sounds"]:
+        try:
+            with wave.open(str(folder / (action + ".wav")), "rb") as f:
+                count = f.getnframes()
+                require(
+                    f.getparams()[:3] == (1, 2, RATE)
+                    and 0 < count <= 2 * RATE
+                    and len(f.readframes(count)) == 2 * count,
+                    "音频资源参数或长度不符",
+                )
+        except (wave.Error, EOFError) as exc:
+            raise ValueError("音频资源损坏") from exc
+    assets = {
+        f.name: {
+            "bytes": f.stat().st_size,
+            "sha256": hashlib.sha256(f.read_bytes()).hexdigest(),
+        }
+        for f in folder.iterdir()
+    }
+    require(
+        set(assets) == {"code.py", *(a + ".wav" for a in bindings["sounds"])},
+        "程序文件不符",
+    )
+    return {
+        "status": "source_only",
+        "imports": sorted(imports),
+        "assets": assets,
+        "device_verified": False,
+    }

@@ -10,15 +10,15 @@ from . import (
     assembly_review,
     board_study,
     cam_review,
+    controllers,
     fabrication,
     hardware_design,
     pad_check,
+    panel_archive,
     panel_case,
-    panel_firmware,
+    panel_controls,
     panel_native,
     pcb_import,
-    pico_panel,
-    pico_runtime,
 )
 from .circuit import require
 from .eda import fab_io
@@ -29,21 +29,17 @@ from .intent import clean
 from .workflow import read, single_writer
 
 # A backend may lower a decision, but may never choose a different architecture.
-ADAPTERS = (pico_panel,)
+ADAPTERS = ()
 
 
 def adapter(hardware):
+    if not hardware or controllers.retired(hardware.get("mpn")):
+        return None
     return next((a for a in ADAPTERS if a.matches(hardware)), None)
 
 
 def decide(text, plan, provider, previous=None):
-    refs = [ref for a in ADAPTERS if (ref := a.reference(text))]
-    return hardware_design.choose(text, plan, provider, previous, references=refs)
-
-
-def alternative(text, provider, original):
-    options = (ref for a in ADAPTERS if (ref := a.capability(text)))
-    return hardware_design.review(text, original, provider, options)
+    return hardware_design.choose(text, plan, provider, previous)
 
 
 def proposal(text, plan, provider, spacing, hardware, prior=None):
@@ -121,10 +117,10 @@ def guide(spec, panel, solid, status=None):
     lines = [
         "# 装配与验收 · 设计待复核，非下单许可",
         "先在嘉立创 EDA 专业版中打开 core/project 下的原生工程。核对 audit.json 中的布线、飞线、图纸和 ERC/DRC 结果。有未通过项时禁止生产。即使生成了制造预审文件，仍须逐层检查 CAM、槽孔、极性、库存和回流路径。",
-        "请工厂确认 SMT 和插件代焊（含模块、开关、插座），不接受插件代焊则不能免焊装配。Pico H 的 USB 口朝板顶，另备 Micro USB 数据线。",
+        "请工厂确认 SMT 和插件代焊（含模块、开关、插座），不接受插件代焊则不能免焊装配。",
         "## 按键表 · 面朝按键，接口朝上",
     ]
-    lines += [f"- {k['ref']} / GP{k['gpio']}: {k['action']}" for k in panel["keys"]]
+    lines += [f"- {k['ref']} / {k['gpio']}: {k['action']}" for k in panel["keys"]]
     if panel["screen"]:
         lines.append(
             "J2 是排针，另配匹配的母座和 3.3 V SSD1306 128×64 I²C 模块，地址 0x3C，自带上拉，顶端排针从左至右 GND/3V3/SCL/SDA。核对实物屏幕、插座高度与开窗。"
@@ -146,7 +142,7 @@ def guide(spec, panel, solid, status=None):
         )
     lines += [
         "## 程序与装配",
-        "1. 先由工程人员检查短路、极性与供电。在装壳前按住 BOOTSEL 接电脑，按 firmware.json 确认 Pico 运行时，未附时从 https://circuitpython.org/board/raspberry_pi_pico/ 获取对应的 UF2，复制到 RPI-RP2。待 CIRCUITPY 出现，将 firmware 目录内所有文件复制到根目录（先备份已有程序）。没有自动烧录。",
+        "1. 先由工程人员检查短路、极性与供电。按实际主控和固件框架核对程序版本、引脚与安装方式。没有自动烧录。",
         "2. 查串口有无报错，依按键表逐个操作，检查连击、同时触发、旋钮方向和显示刷新。程序未经过真机验收。",
         "3. "
         + case_note(solid, status)
@@ -190,9 +186,8 @@ def hashes(root):
     return result
 
 
-def binding(panel, design, obs):
+def binding(measured, design, obs):
     """Make the assembly datum reproducible from the independently reopened board."""
-    measured = panel_native.measured(panel, design, obs)
     props = {
         c["props"]["Designator"]: c["props"] for c in obs["pcb"]["components"].values()
     }
@@ -220,7 +215,7 @@ def binding(panel, design, obs):
         "pcb": obs["identity"]["pcb"],
         "size_mm": design["board_mm"],
         "keys": keys,
-        "mx": panel["mx"],
+        "mx": measured["mx"],
         "spacers": [
             [x, measured["height"] - y] for x, y in measured["mounts"] if x > 64
         ],
@@ -233,18 +228,18 @@ def binding(panel, design, obs):
 def build(dest, card, update, allow_step):
     hardware = hardware_design.validate(card["description"], card["hardware"])
     driver = adapter(hardware)
-    require(driver is pico_panel, "整机执行器与硬件方案不符")
+    require(driver is not None, "整机执行器与硬件方案不符")
     spec = card["product"]
     require(spec["audio"] == (hardware["audio"].casefold() != "none"), "音频架构不符")
     panel = card["panel"]
-    inputs = {k: spec[k] for k in pico_panel.SCHEMA["properties"]}
+    inputs = {k: spec[k] for k in driver.SCHEMA["properties"]}
     if "grid_rows" in spec:
         inputs["grid_rows"] = spec["grid_rows"]
     require(
-        spec == pico_panel.validate(card["description"], inputs),
+        spec == driver.validate(card["description"], inputs),
         "功能组合有变化",
     )
-    require(panel == pico_panel.layout(spec), "布局已变化")
+    require(panel == driver.layout(spec), "布局已变化")
     update(
         {
             "state": "building",
@@ -252,15 +247,22 @@ def build(dest, card, update, allow_step):
             "message": "正在嘉立创器件库核对实际型号、符号、引脚与封装。",
         }
     )
-    batches = panel_native.lookup(dest.parent.parent / "part-lookups", panel)
-    graph = panel_native.graph(panel, batches)
+    batches = panel_native.lookup(
+        dest.parent.parent / "part-lookups", panel, hardware["mpn"]
+    )
+    graph = panel_native.graph(panel, batches, hardware["mpn"], driver.bind_controller)
     require(graph["items"][0]["mpn"].upper() == hardware["mpn"], "实际主控与选型不符")
     # Never move or clean up a native project after an uncertain CLI call.
-    board_study.build(dest, dict(card, spec=graph, catalog=batches), update)
+    board_study.build(
+        dest,
+        dict(card, spec=graph, catalog=batches),
+        update,
+        read_controller=driver.read_controller,
+    )
     report = board_study.review(dest)
     obs = read(dest / "core/observe.json")
     design = board_study.compose(graph)
-    actual = panel_native.measured(panel, design, obs)
+    actual = panel_native.measured(panel, design, obs, driver.read_controller)
     update(
         {
             "state": "building",
@@ -268,7 +270,7 @@ def build(dest, card, update, allow_step):
             "message": "按原生工程回读的引脚和安装位置生成固件与外壳。",
         }
     )
-    bindings = panel_firmware.generate(dest / "firmware", spec, actual)
+    bindings = driver.firmware.generate(dest / "firmware", spec, actual)
     try:
         solid = panel_case.generate(dest / "case", actual, allow_step)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -278,7 +280,7 @@ def build(dest, card, update, allow_step):
         panel_native.mechanical_holes(dest / "core/project", design)
         save(dest / "case/mx.json", binding(actual, design, obs))
     verify(dest, spec, actual, bindings)
-    firmware = pico_runtime.inspect(dest, bindings)
+    firmware = driver.firmware.inspect(dest, bindings)
     save(dest / "firmware.json", firmware)
     cam = {"status": "skipped"}
     assembly = {
@@ -381,12 +383,7 @@ def issues(report):
 def review_notes(cam, fit, firmware):
     lines = [
         "## 制作前复核",
-        "- 程序依赖和校验值：firmware.json。"
-        + (
-            "已附核验过的 runtime/ 下的 UF2，只复制到 RPI-RP2。"
-            if firmware["status"] == "bundled"
-            else "未附运行时，请按指定版本和摘要获取 UF2。"
-        ),
+        f"- 程序状态：{firmware['status']}。依赖和校验值见 firmware.json，未自动烧录。",
         f"- Gerbonara：{cam['status']}。分层图（如有）见 cam/，不等同于完整 CAM 审核。",
         f"- PCBA：{fit['status']}。装配图为库模型示意，缺失或无效实体不能通过试装验收。",
     ]
@@ -563,20 +560,22 @@ def result(root, expected=None):
         and audit["order_ready"] is False,
         "原生工程验收依据不一致",
     )
-    require(
-        card["kind"] == "product" and pico_panel.layout(spec) == card["panel"],
-        "设计不一致",
-    )
+    require(card["kind"] == "product", "设计不一致")
+    driver = adapter(card.get("hardware"))
+    if driver:
+        require(driver.layout(spec) == card["panel"], "设计不一致")
+    else:
+        panel_archive.verify_layout(card)
     mx_info = None
     if card["panel"].get("mx"):
         data = read(root / "case/mx.json")
+        design = board_study.compose(card["spec"])
+        obs = read(root / "core/observe.json")
+        measured = panel_native.measured(
+            card["panel"], design, obs, (driver or panel_archive).read_controller
+        )
         require(
-            data
-            == binding(
-                card["panel"],
-                board_study.compose(card["spec"]),
-                read(root / "core/observe.json"),
-            ),
+            data == binding(measured, design, obs),
             "键区装配基准与原生板不一致",
         )
         available = (
@@ -587,7 +586,9 @@ def result(root, expected=None):
         mx_info = {"keys": data["keys"], "available": available}
         spec = {
             **spec,
-            "rationale": pico_panel.mx_key_map(spec["actions"], data["mx"]["columns"]),
+            "rationale": panel_controls.mx_key_map(
+                spec["actions"], data["mx"]["columns"]
+            ),
         }
     views = {}
     if audit.get("assembly", {}).get("render") == "rendered":

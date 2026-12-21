@@ -7,8 +7,6 @@ from . import component_preferences, layout_rules, nominal, parts
 from .sheet import require
 from .workflow import single_writer
 
-# Manufacturer pin functions. Pin numbers for the Pico come from the live GP labels.
-CPU = "SC0917"
 KEY = "B3F-4000"
 MX = "C3316924"
 SOCKET = "C2803348"
@@ -49,8 +47,8 @@ FILTER = (
 )
 
 
-def queries(panel):
-    names = [CPU, key_part(panel)]
+def queries(panel, mpn):
+    names = [mpn, key_part(panel)]
     if panel["dial"]:
         names.append(DIAL)
     if panel["screen"]:
@@ -61,8 +59,8 @@ def queries(panel):
     return list(dict.fromkeys(names))
 
 
-def lookup(root, panel):
-    names = queries(panel)
+def lookup(root, panel, mpn):
+    names = queries(panel, mpn)
     for q in names:
         require(not component_preferences.disabled(q), f"器件已停用：{q}")
     batches = []
@@ -72,8 +70,8 @@ def lookup(root, panel):
     return batches
 
 
-def graph(panel, batches):
-    names = queries(panel)
+def graph(panel, batches, mpn, bind_controller):
+    names = queries(panel, mpn)
     rows = [r for b in batches for r in b["rows"]]
     require(
         len(rows) == len(names)
@@ -133,70 +131,15 @@ def graph(panel, batches):
         items.append(item)
 
     assigned = {**panel["pins"], **{k["ref"] + "_IN": k["gpio"] for k in panel["keys"]}}
-    signals = {"GP" + str(gpio): net for net, gpio in assigned.items()}
-    require(len(signals) == len(assigned), "GPIO 冲突")
-    labels = dict(catalog[CPU]["pins"])
-    # USB-supplied Pico H: only unused GPIO, the optional 3V3 output and
-    # documented onboard supply, reference and reset pins may be marked NC.
-    expected = [
-        "GP0",
-        "GP1",
-        "GND",
-        "GP2",
-        "GP3",
-        "GP4",
-        "GP5",
-        "GND",
-        "GP6",
-        "GP7",
-        "GP8",
-        "GP9",
-        "GND",
-        "GP10",
-        "GP11",
-        "GP12",
-        "GP13",
-        "GND",
-        "GP14",
-        "GP15",
-        "GP16",
-        "GP17",
-        "GND",
-        "GP18",
-        "GP19",
-        "GP20",
-        "GP21",
-        "GND",
-        "GP22",
-        "RUN",
-        "GP26",
-        "GP27",
-        "GND",
-        "GP28",
-        "ADC_VREF",
-        "3V3(OUT)",
-        "3V3_EN",
-        "GND",
-        "VSYS",
-        "VBUS",
-    ]
+    require(len(set(assigned.values())) == len(assigned), "GPIO 冲突")
+    # The selected driver must validate the live symbol and supply the complete
+    # pin map, including power and all intentionally unused contacts.
+    xy, pins = bind_controller(panel, dict(catalog[mpn]["pins"]), assigned)
     require(
-        labels == {str(i): s for i, s in enumerate(expected, 1)},
-        "Pico H 库引脚与厂商引脚表不符",
-    )
-    if panel["screen"]:
-        signals["3V3(OUT)"] = "3V3"
-    require(
-        all(list(labels.values()).count(s) == 1 for s in signals),
+        all(list(pins.values()).count(net) == 1 for net in assigned),
         "主控引脚缺失或重复",
     )
-    signals["GND"] = "GND"
-    add(
-        "U1",
-        CPU,
-        [panel["usb"][0], 25.5],
-        {n: signals.get(s) for n, s in labels.items()},
-    )
+    add("U1", mpn, xy, pins)
     for key in panel["keys"]:
         ref = key["ref"]
         if panel.get("mx"):
@@ -258,7 +201,7 @@ def graph(panel, batches):
     }
 
 
-def measured(panel, design, obs):
+def measured(panel, design, obs, read_controller):
     """LCEDA bottom-left mil coordinates -> case top-left mm. Reject datum drift."""
     out = deepcopy(panel)
     size = design["board_mm"]
@@ -379,8 +322,9 @@ def measured(panel, design, obs):
             f"接口方向或基准有变化：{ref}",
         )
 
-    anchor("U1", "1", panel["usb"][0] - 8.89, 1.37)
-    out["usb"] = [positions["U1"][0], positions["U1"][1] - 25.5]
+    out["usb"], gpios = read_controller(
+        panel, design["parts"][0], rows["U1"]["geometry"], positions["U1"], anchor
+    )
     if panel["audio"]:
         anchor("J1", "2", panel["audio"][0] - 5, 8.5)
         out["audio"] = [positions["J1"][0], positions["J1"][1] - 6]
@@ -390,12 +334,11 @@ def measured(panel, design, obs):
     if panel["dial"]:
         out["dial"] = positions["E1"]
         anchor("E1", "A", out["dial"][0] - 2.54, out["dial"][1] + 7.25)
-    cpu = design["parts"][0]
-    gpios = {
-        p["net"]: int(cpu["labels"][p["number"]][2:])
-        for p in rows["U1"]["geometry"]
-        if p["net"] and cpu["labels"][p["number"]].startswith("GP")
-    }
+    require(
+        all(net in gpios for net in panel["pins"])
+        and all(k["ref"] + "_IN" in gpios for k in out["keys"]),
+        "主控回读缺少 GPIO",
+    )
     out["pins"] = {net: gpios[net] for net in panel["pins"]}
     for k in out["keys"]:
         k["x"], k["y"] = positions[k["ref"]]

@@ -1,4 +1,4 @@
-"""Input diagnostics for a measured WROOM-32E module, not a Pico substitute."""
+"""Input diagnostics for a measured WROOM-32E module."""
 
 from collections import Counter
 

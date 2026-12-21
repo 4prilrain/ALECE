@@ -43,12 +43,23 @@ FAMILIES = {
     "NRF52840": "NRF52840-QIAA-F-R7",
 }
 FAMILY_BY_PART = {v: k for k, v in FAMILIES.items()}
-# The board has a different ordering identity. This relation only propagates
-# exclusions; it must never turn a request for a chip into a board purchase.
-BOARD_CHIPS = {"SC0917": "RP2040"}
 ALIASES = {**FAMILIES, "PMBT3906": "PMBT3906,215"}
 LIMIT = 32
 _active = ContextVar("controller_preferences", default=None)
+
+
+def retired(name):
+    # A retired board is not its bare MCU. Match only full ordering identities
+    # and product names, never substrings of unrelated module names.
+    return (
+        isinstance(name, str)
+        and re.fullmatch(
+            r"SC0917|C21351132|(?:RASPBERRY[ _-]?PI[ _-]?)?PICO[ _-]?H",
+            name.strip(),
+            re.IGNORECASE,
+        )
+        is not None
+    )
 
 
 def defaults():
@@ -70,6 +81,8 @@ def normalize(rows, *, component=False):
         ):
             raise ValueError("器件优选条目无效。")
         name = row["model"].strip()
+        if retired(name) or retired(row.get("code")):
+            continue  # Migrate existing custom preferences without breaking the profile.
         if (
             not re.fullmatch(
                 r"[A-Za-z0-9][A-Za-z0-9._/+-]{1,46}[A-Za-z0-9](?:,[0-9]{3})?", name
@@ -131,7 +144,9 @@ def disabled(mpn):
     # Only match explicit names and delimited variants. Do not infer a match
     # from an arbitrary prefix (e.g. RP2040 vs RP20400) or a third-party alias.
     name = mpn.upper()
-    family = FAMILY_BY_PART.get(name, BOARD_CHIPS.get(name, name))
+    if retired(name):
+        return name
+    family = FAMILY_BY_PART.get(name, name)
     for row in current():
         key = row["model"].upper()
         key = FAMILY_BY_PART.get(key, key)

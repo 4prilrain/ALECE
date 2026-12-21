@@ -169,7 +169,7 @@ const path = require("node:path");
     assert.match(await p.innerText("#healthResult"), /Help responded/);
     assert.deepEqual(await p.locator("#healthResult .health-line b").allTextContents(), [
       "Workspace", "Settings", "Model", "LCEDA Pro", "EDA CLI", "Gerbonara",
-      "Blender", "pySerial", "ngspice", "CircuitPython · Pico", "FreeCAD",
+      "Blender", "pySerial", "ngspice", "FreeCAD",
     ]);
     assert.ok(!(await p.innerText("#healthResult")).includes(process.env.TOOL_TEST));
     await shot("diagnostics");

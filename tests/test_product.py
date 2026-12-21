@@ -14,9 +14,9 @@ from alece import (
     component_preferences,
     controllers,
     panel_case,
+    panel_controls,
     panel_firmware,
     panel_native,
-    pico_panel,
     product,
     workbench,
 )
@@ -37,11 +37,11 @@ PLAN = {
 }
 # The adapter contract is a fixture, not a default architecture or a model verdict.
 PANEL = {
-    "family": pico_panel.FAMILY,
-    "mpn": panel_native.CPU,
-    "power": pico_panel.POWER,
-    "firmware": pico_panel.RUNTIME,
-    "audio": pico_panel.OUTPUT,
+    "family": "FIXTURE",
+    "mpn": "FIXTURE100",
+    "power": "USB",
+    "firmware": "CircuitPython",
+    "audio": "PWM",
     "reason": "适配器测试",
     "topology": "独立按键",
     "alternative": "其他主控",
@@ -57,51 +57,58 @@ GRAPH = {
 }
 
 
+def layout(spec):
+    return panel_controls.layout(
+        spec,
+        key_pins=[f"IO{i}" for i in range(len(spec["actions"]))],
+        pins={
+            k: f"IO{i}"
+            for i, k in enumerate(("ENC_A", "ENC_B", "PUSH", "PWM", "SDA", "SCL"), 12)
+        },
+    )
+
+
+def bind_controller(panel, labels, assigned):
+    signals = {pin: net for net, pin in assigned.items()}
+    signals["GND"] = "GND"
+    if panel["screen"]:
+        signals["VDD"] = "3V3"
+    return [panel["usb"][0], 18], {n: signals.get(label) for n, label in labels.items()}
+
+
+def read_controller(panel, cpu, geometry, position, anchor):
+    anchor("U1", "1", panel["usb"][0] - 4, 6)
+    return [position[0], position[1] - 18], {
+        p["net"]: cpu["labels"][p["number"]] for p in geometry if p["net"]
+    }
+
+
+# Exercise the shared driver contract without shipping a board or enabling it in production.
+DRIVER = SimpleNamespace(
+    matches=lambda hw: hw["mpn"] == PANEL["mpn"],
+    SCHEMA=panel_controls.SCHEMA,
+    propose=panel_controls.propose,
+    validate=panel_controls.validate,
+    layout=layout,
+    bind_controller=bind_controller,
+    read_controller=read_controller,
+    firmware=panel_firmware,
+)
+
+
+def graph_for(panel, batches):
+    return panel_native.graph(panel, batches, PANEL["mpn"], bind_controller)
+
+
 def catalog(panel):
     rows = []
     values = {q: value for _, q, value, *_ in panel_native.FILTER}
-    for i, q in enumerate(panel_native.queries(panel)):
+    for i, q in enumerate(panel_native.queries(panel, PANEL["mpn"])):
         code = q if q.startswith("C") else f"C{500 + i}"
         labels = {str(k): str(k) for k in range(1, 3)}
-        if q == panel_native.CPU:
-            labels = {
-                "30": "RUN",
-                "35": "ADC_VREF",
-                "37": "3V3_EN",
-                "39": "VSYS",
-                "40": "VBUS",
-            }
-            for n in (3, 8, 13, 18, 23, 28, 33, 38):
-                labels[str(n)] = "GND"
-            for gpio, n in enumerate(
-                (
-                    1,
-                    2,
-                    4,
-                    5,
-                    6,
-                    7,
-                    9,
-                    10,
-                    11,
-                    12,
-                    14,
-                    15,
-                    16,
-                    17,
-                    19,
-                    20,
-                    21,
-                    22,
-                    24,
-                    25,
-                    26,
-                    27,
-                    29,
-                )
-            ):
-                labels[str(n)] = f"GP{gpio}"
-            labels.update({"31": "GP26", "32": "GP27", "34": "GP28", "36": "3V3(OUT)"})
+        if q == PANEL["mpn"]:
+            labels = {str(i + 1): f"IO{i}" for i in range(22)}
+            labels.update({"23": "GND", "24": "VDD"})
         elif q in (panel_native.HEADER, panel_native.KEY):
             labels = {n: n for n in "1234"}
         elif q == panel_native.DIAL:
@@ -162,7 +169,7 @@ def observation(design):
         geo = []
         for n, net in part["pins"].items():
             dx, dy = {
-                ("U1", "1"): (-8.89, 24.13),
+                ("U1", "1"): (-4, 12),
                 ("J1", "2"): (-5, -2.5),
                 ("J2", "1"): (-3.81, 0),
                 ("E1", "A"): (-2.54, -7.25),
@@ -217,9 +224,10 @@ def observation(design):
     }
 
 
-def simulate_native(dest, card, update):
+def simulate_native(dest, card, update, *, read_controller):
     design = board_study.compose(card["spec"])
     obs = observation(design)
+    panel_native.measured(card["panel"], design, obs, read_controller)
     core = dest / "core"
     project = core / "project"
     project.mkdir(parents=True)
@@ -261,6 +269,41 @@ class Product(TestCase):
         )
         self.enterContext(patch("alece.workbench.has_eda", return_value=False))
         self.enterContext(patch.object(product, "decide", return_value=PANEL))
+        self.enterContext(patch.object(product, "ADAPTERS", (DRIVER,)))
+
+    def test_retired_and_unbound_tickets_stop_before_lookup(self):
+        with (
+            patch.object(product, "ADAPTERS", ()),
+            patch.object(panel_native, "lookup") as lookup,
+            patch("alece.workbench.has_eda", return_value=True),
+        ):
+            for mpn in ("SC0917", "RP2040", "ESP32-S3-WROOM-1-N16R8"):
+                card = {
+                    "kind": "product",
+                    "description": TEXT,
+                    "hardware": {**PANEL, "mpn": mpn},
+                }
+                self.desk.drafts["stale"] = (card, None, time.monotonic())
+                with self.assertRaises(workbench.Notice):
+                    self.desk.start("stale")
+                with self.assertRaises(ValueError):
+                    product.build(self.path / "new", card, None, False)
+                with self.assertRaises(ValueError):
+                    product.proposal(TEXT, PLAN, None, "large", card["hardware"])
+            lookup.assert_not_called()
+            self.assertFalse(self.desk.projects.exists())
+            self.assertFalse((self.path / "new").exists())
+
+    def test_retired_part_cannot_be_replayed_as_a_placement(self):
+        dest = self.path / "forbidden"
+        for mpn, code in (("SC0917", "C3001"), ("ALIAS1", "C21351132")):
+            spec = {
+                "type": "placement",
+                "items": [{"mpn": mpn, "code": code, "package": "DIP"}],
+            }
+            with self.assertRaisesRegex(ValueError, "已移除"):
+                board_study.build(dest, {"spec": spec})
+            self.assertFalse(dest.exists())
 
     def test_without_eda_never_auto_or_manual(self):
         with patch("alece.providers.request", side_effect=[(PLAN, {}), (GRAPH, {})]):
@@ -282,7 +325,9 @@ class Product(TestCase):
     def offline(self):
         self.enterContext(patch("alece.workbench.has_eda", return_value=True))
         self.enterContext(
-            patch.object(panel_native, "lookup", side_effect=lambda _, p: catalog(p))
+            patch.object(
+                panel_native, "lookup", side_effect=lambda _, p, mpn: catalog(p)
+            )
         )
         self.enterContext(
             patch.object(board_study, "build", side_effect=simulate_native)
@@ -405,16 +450,15 @@ class Product(TestCase):
             "需要四个按键",
             "初始100BPM",
             "不要显示屏",
-            "指定 ESP32",
             "带力度感应",
         ]:
             with self.subTest(text=text), self.assertRaises(ValueError):
-                pico_panel.validate(text, GRAPH)
+                panel_controls.validate(text, GRAPH)
         with (
-            controllers.use([{"model": "RP2040", "enabled": False}]),
+            controllers.use([{"model": "B3F-4000", "enabled": False}]),
             self.assertRaises(ValueError),
         ):
-            pico_panel.validate(TEXT, GRAPH)
+            panel_controls.validate(TEXT, GRAPH)
         with patch(
             "alece.providers.post",
             side_effect=[
@@ -432,18 +476,20 @@ class Product(TestCase):
             self.assertIn("save_key", out)
 
     def test_incomplete_library_and_conflicting_geometry(self):
-        panel = pico_panel.layout(pico_panel.validate(TEXT, GRAPH))
+        panel = layout(panel_controls.validate(TEXT, GRAPH))
         batches = catalog(panel)
-        design = board_study.compose(panel_native.graph(panel, batches))
+        design = board_study.compose(graph_for(panel, batches))
         obs = observation(design)
-        self.assertEqual(panel_native.measured(panel, design, obs), panel)
+        self.assertEqual(
+            panel_native.measured(panel, design, obs, read_controller), panel
+        )
         for target, key, value in [
             (obs["mounts"][0], "x", 0),
             (obs["placed"][0]["geometry"][20], "net", "GND"),
             (obs["placed"][1], "at", [1, 2, 0]),
         ]:
             with patch.dict(target, {key: value}), self.assertRaises(ValueError):
-                panel_native.measured(panel, design, obs)
+                panel_native.measured(panel, design, obs, read_controller)
         for i, key, v in [
             (0, "status", "ambiguous"),
             (1, "pads", ["1", "2", "2", "4"]),
@@ -453,20 +499,20 @@ class Product(TestCase):
                 patch.dict(batches[0]["rows"][i], {key: v}),
                 self.assertRaises(ValueError),
             ):
-                panel_native.graph(panel, batches)
+                graph_for(panel, batches)
         panel["keys"][0]["gpio"] = panel["keys"][1]["gpio"]
         with self.assertRaisesRegex(ValueError, "GPIO"):
-            panel_native.graph(panel, batches)
+            graph_for(panel, batches)
 
     def test_bad_reopen_stops_before_firmware(self):
         self.offline()
-        spec = pico_panel.validate(TEXT, GRAPH)
+        spec = panel_controls.validate(TEXT, GRAPH)
         card = {
             "kind": "product",
             "description": TEXT,
             "hardware": PANEL,
             "product": spec,
-            "panel": pico_panel.layout(spec),
+            "panel": layout(spec),
         }
         dest = self.path / "failed"
         with (
@@ -592,11 +638,11 @@ class Product(TestCase):
             self.assertNotIn(old["ticket"], self.desk.drafts)
 
     def test_large_surface(self):
-        spec = pico_panel.validate(
+        spec = panel_controls.validate(
             "十二键发声", {**GRAPH, "actions": ["note" + str(i) for i in range(60, 72)]}
         )
-        panel = pico_panel.layout(spec)
-        graph = panel_native.graph(panel, catalog(panel))
+        panel = layout(spec)
+        graph = graph_for(panel, catalog(panel))
         self.assertEqual(graph["nets"], 25)
         design = board_study.compose(graph)
         self.assertEqual(len(design["pages"]), 7)
@@ -605,30 +651,29 @@ class Product(TestCase):
 
     def test_portable_grid_preserves_actions_and_reopens_old_layouts(self):
         graph = {**GRAPH, "actions": [*GRAPH["actions"], "snare"], "grid_rows": 0}
-        automatic = pico_panel.validate("随身音效器，使用大按键", graph)
-        panel = pico_panel.layout(automatic)
+        automatic = panel_controls.validate("随身音效器，使用大按键", graph)
+        panel = layout(automatic)
         self.assertEqual(automatic["grid_rows"], 3)
         self.assertEqual([k["action"] for k in panel["keys"]], graph["actions"])
-        legacy = pico_panel.layout(
-            {k: v for k, v in automatic.items() if k != "grid_rows"}
-        )
+        legacy = layout({k: v for k, v in automatic.items() if k != "grid_rows"})
         self.assertEqual(legacy["width"], 190)
         self.assertLess(panel["width"], legacy["width"])
         self.assertEqual(panel_case.shapes(panel)["base"][0][0][0][3:5], [147.2, 97.2])
         self.assertEqual(
-            pico_panel.validate("便携面板，双排发声", graph)["grid_rows"], 2
+            panel_controls.validate("便携面板，双排发声", graph)["grid_rows"], 2
         )
         self.assertEqual(
-            pico_panel.validate("便携面板", {**graph, "grid_rows": 2})["grid_rows"], 2
+            panel_controls.validate("便携面板", {**graph, "grid_rows": 2})["grid_rows"],
+            2,
         )
         with self.assertRaises(ValueError):
-            pico_panel.validate("便携面板", {**graph, "grid_rows": True})
+            panel_controls.validate("便携面板", {**graph, "grid_rows": True})
 
     def test_compact_key_grid_clearance(self):
         for count in range(1, 13):
             for pitch in range(20, 27):
-                for rows in pico_panel.grids(count, pitch):
-                    panel = pico_panel.layout(
+                for rows in panel_controls.grids(count, pitch):
+                    panel = layout(
                         {
                             **GRAPH,
                             "actions": ["increment"] * count,

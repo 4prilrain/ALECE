@@ -193,12 +193,6 @@ def main(argv=None):
     commands.add_parser(
         "station-status", help="离线核对环境站版本，绝不重放"
     ).add_argument("root", type=Path)
-    runtime = commands.add_parser(
-        "pico-runtime", help="校验并缓存 Pico 官方运行时，不烧录"
-    )
-    options = runtime.add_mutually_exclusive_group(required=True)
-    options.add_argument("--download", action="store_true")
-    options.add_argument("--file", type=Path)
     ports = commands.add_parser(
         "devices", help="枚举串口；仅显式指定时监听 2 秒，打开串口可能引起复位"
     )
@@ -240,14 +234,10 @@ def main(argv=None):
                 )
             )
             return 0
-        if args.command in ("devices", "pico-runtime"):
-            from . import pico_runtime
+        if args.command == "devices":
+            from .serial_devices import devices
 
-            info = (
-                pico_runtime.prepare(args.file)
-                if args.command == "pico-runtime"
-                else pico_runtime.devices(args.listen)
-            )
+            info = devices(args.listen)
             print(json.dumps(info, indent=2))
             return 0
         if args.command == "knowledge":
