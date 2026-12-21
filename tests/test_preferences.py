@@ -70,12 +70,51 @@ class Preferences(unittest.TestCase):
         self.assertEqual(fresh["power"], [])
         self.assertEqual(fresh["resistors"], [{"model": "0603XYZ", "enabled": False}])
 
+    def test_eight_group_profile_upgrades_once_without_reviving_removed_parts(self):
+        self.desk.configure("standard", None, False, options=self.data)
+        path = self.desk.settings.path
+        saved = json.loads(path.read_text("utf8"))
+        legacy = saved["options"]
+        old_keys = [
+            "power",
+            "resistors",
+            "capacitors",
+            "connectors",
+            "controls",
+            "sensors",
+            "interfaces",
+            "protection",
+        ]
+        old = legacy["components"] = {k: legacy["components"][k] for k in old_keys}
+        old["power"] = []
+        old["interfaces"] = [{"model": "ES8311", "enabled": False}]
+        legacy["controllers"].append({"model": "AO3400A", "enabled": True})
+        path.write_text(json.dumps(saved), "utf8")
+        desk = Desk(self.root)
+        options = desk.settings.public()["options"]
+        groups = options["components"]
+        self.assertEqual({k: groups[k] for k in old}, old)
+        self.assertEqual(
+            groups["audio"], [{"model": "MAX98357AETE+T", "enabled": True}]
+        )
+        self.assertEqual(groups["mosfets"], [{"model": "AO3401A", "enabled": True}])
+        self.assertEqual(groups["memory"], defaults()["components"]["memory"])
+        groups["audio"] = []
+        groups["memory"][0]["enabled"] = False
+        groups["motors"].append({"model": "DRV8880", "enabled": True})
+        desk.configure("standard", None, False, options=options)
+        desk.configure("pro", None, False, options=legacy)
+        self.assertEqual(
+            Desk(self.root).settings.public()["options"]["components"], groups
+        )
+
     def test_invalid_components_rejected_before_save(self):
         groups = self.data["components"]
         for bad in [
             None,
             {},
             {**groups, "other": []},
+            {k: v for k, v in groups.items() if k != "audio"},
             {**groups, "power": groups["sensors"]},
             *(
                 {**groups, "power": [{"model": name, "enabled": True}]}

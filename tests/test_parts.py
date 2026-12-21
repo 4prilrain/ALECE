@@ -162,6 +162,57 @@ class PartsTest(unittest.TestCase):
             self.assertNotIn("calculation", nominal.hints("一阶低通0.16kHz"))
             self.assertFalse(prefs("去耦电容"))
 
+    def test_extended_catalog_by_role(self):
+        prefs = component_preferences.preferences
+        for text, expected in [
+            ("N沟道 MOS 管", "AO3400A"),
+            ("P-MOSFET", "AO3401A"),
+            ("NPN 三极管", "MMBT3904LT1G"),
+            ("PNP", "PMBT3906"),
+            ("双运放", "TLV9002IDR MCP6002T-I/SN"),
+            ("单节锂电池充电", "MCP73831T-2ACI/OT"),
+            ("锂电池充放电", "IP5306"),
+            ("有刷直流电机驱动", "DRV8833PWPR"),
+            ("双极步进电机", "DRV8833PWPR"),
+            ("28BYJ-48 步进电机驱动", "ULN2003ADR"),
+            ("外置 SPI NOR Flash", "W25Q128JVSIQ"),
+            ("I²C EEPROM", "AT24C02C-SSHM-T"),
+            ("LED 数码管驱动", "TM1638"),
+            ("段码液晶", "HT1621B"),
+            ("I2S 功放", "MAX98357AETE+T"),
+            ("音频编解码器", "ES8311"),
+            ("不要NPN三极管，改用PNP三极管", "PMBT3906"),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(list(prefs(text)), expected.split())
+        groups = component_preferences.defaults()
+        groups["audio"][0]["enabled"] = False
+        with component_preferences.use(groups):
+            self.assertFalse(prefs("I²S 功放"))
+            self.assertEqual(
+                component_preferences.disabled("C910544"), "MAX98357AETE+T"
+            )
+
+    def test_extended_catalog_does_not_guess_incompatible_roles(self):
+        for text in (
+            "无刷直流电机驱动",
+            "三相电机驱动",
+            "24V有刷直流电机驱动",
+            "12V双运放",
+            "双声道I2S功放",
+            "2S锂电池充电",
+            "磷酸铁锂电池充放电",
+            "锂电池供电",
+            "OLED 显示文字",
+            "SPI NAND Flash",
+            "大功率MOS管",
+            "不要N沟道MOS管",
+            "不用音频编解码器",
+            "内置Flash",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(component_preferences.preferences(text))
+
     def test_disabled_support_part_blocks_completed_selection(self):
         groups = component_preferences.defaults()
         for row in groups["resistors"]:

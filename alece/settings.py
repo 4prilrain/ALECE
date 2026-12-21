@@ -217,7 +217,7 @@ def validate_options(data, old=None):
                 else component_preferences.defaults(data["controllers"])
             )
         data["components"] = component_preferences.normalize(
-            data["components"], data["controllers"]
+            data["components"], data["controllers"], old["components"] if old else None
         )
     except ValueError as exc:
         raise ConfigError(str(exc)) from None

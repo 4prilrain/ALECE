@@ -1,16 +1,18 @@
 # 器件优选：通用器件的入选依据
 
-原有 5 款主控由用户指定，沿用原设置。本页只评估新增的 24 款通用器件。**不以 ALECE 旧工程、布局模板、模拟测试或历史查库结果作为入选证据。**
+原有 5 款主控由用户指定，沿用原设置。本页评估两批共 40 款通用器件（24 + 16），加上主控，默认共 17 类、45 项。**不以 ALECE 旧工程、布局模板、模拟测试或历史查库结果作为入选证据。**
 
 ## 怎样筛选
 
-1. 先按 DIY 常见用途划分角色，比较能满足该角色的具体订货型号。核对立创商城的品牌、型号、封装、商品编号和现货。优先有较大备货、适合常规装配的器件。本批通用料现货均超过 10 万，专用芯片均超过 5 千；这是本次采样结果，不是长期承诺。
+1. 先按 DIY 常见用途划分角色，比较能满足该角色的具体订货型号。核对立创商城的品牌、型号、封装、商品编号和现货。优先有较大备货、适合常规装配的器件。首批通用料现货均超过 10 万，专用芯片均超过 5 千；第二批 16 项现货为 6,972 至 1,171,848 件。这是采样结果，不是长期承诺或硬性门槛。
 2. 按能用于复核的资料种类判断资料是否充足，不把重复转载或搜索条数当作独立证据。每项至少有商品规格和一项外部设计参考。电源、总线和保护器件优先查数据手册、评估板和应用电路；传感器还看驱动、示例和公开板图；阻容和连接器看精确料号的 BOM 及尺寸、额定值。
 3. 下表把公开 BOM、作者实物记录与厂商测试分开。**BOM** 只说明项目列出该料号；**实物** 表示作者有实物或演示记录，不保证实装批次与 BOM 完全相同；**板级** 表示有该芯片的成品板资料，不证明使用了相同包装后缀或商城编号。厂商测试说明只适用于对应评估板。均不代表 ALECE 已做实物验证。
 
 ## 采购快照及案例
 
 2026-12-22（北京时间）读取立创商城商品详情的 `stockNumber`，单位为件；不含在途、合作库存和单独的 SMT 库存。点击编号重新核对。数字仅为文档快照，程序不会把它作为实时库存发送给模型。
+
+### 第一批：基础器件（24 项）
 
 | 类别 / 作用 | 厂商型号 | 立创商城 | 现货快照 | 可复核的外部资料与边界 |
 |---|---|---|---:|---|
@@ -43,8 +45,36 @@
 [robot]: https://oshwhub.com/eda_cprquqpow/xiao-bu-ji-qi-ren
 [usb]: https://oshwhub.com/article/esp32-minimum-system-board-project-changchunguanghuaxueyuan
 
+### 第二批：开关、模拟、电池、驱动及外设（16 项）
+
+同日（2026-12-22，北京时间）按上述口径采样。下表列出可直接复查的设计资料；商品页可另查对应封装和规格书。**系列案例**只支持这一类器件的应用方式，不能确认后缀、封装或引脚相同。
+
+| 类别 / 作用 | 厂商型号 | 立创商城 | 现货快照 | 可复核的外部资料与边界 |
+| --- | --- | --- | ---: | --- |
+| MOS 管 · N 沟道 | AO3400A | [C20917](https://item.szlcsc.com/21629.html) | 694,041 | [紫外线检测板 BOM Q2][uv] 与[开关电路 Q2][switch]。按实际栅压核对导通电阻，不能按阈值电压判断完全导通 |
+| MOS 管 · P 沟道 | AO3401A | [C15127](https://item.szlcsc.com/15801.html) | 1,171,848 | [同板 BOM Q1][uv] 与[高边开关 Q1][switch]。检查栅源电压、关断电平和体二极管方向 |
+| 三极管 · NPN | MMBT3904LT1G | [C81464](https://item.szlcsc.com/82615.html) | 1,005,474 | [TI PMP30440 BOM Q3](https://www.ti.com/lit/df/tidrxv8/tidrxv8.pdf)，对应 onsemi 订货号。小信号用途，需核算基极电流 |
+| 三极管 · PNP | PMBT3906 | [C8670](https://item.szlcsc.com/9169.html) | 67,927 | [NXP AN10174 图 5 电路与图 6 实测](https://www.nxp.com/docs/en/application-note/AN10174.pdf#page=3) 列出 PMBT3906。商城选 Nexperia，应用电路不证明采购渠道 |
+| 双运放 · 低压信号调理 | TLV9002IDR | [C398360](https://item.szlcsc.com/380590.html) | 44,307 | [TI 规格和模型](https://www.ti.com/product/TLV9002)、[温度采样参考设计 §2.2.5](https://www.ti.com/lit/ug/tidueg8a/tidueg8a.pdf#page=7)。适合慢信号，先核对闭环带宽和失调 |
+| 双运放 · 通用低功耗 | MCP6002T-I/SN | [C7377](https://item.szlcsc.com/7854.html) | 98,077 | [Microchip 产品资料](https://www.microchip.com/en-us/product/mcp6002)、[mTouch 演示板](https://ww1.microchip.com/downloads/en/DeviceDoc/41407A.pdf#page=28)。轨到轨不代表带载输出无压差 |
+| 锂电池 · 单节线性充电 | MCP73831T-2ACI/OT | [C424093](https://item.szlcsc.com/417116.html) | 14,801 | [SparkFun 充电板及原理图](https://www.sparkfun.com/sparkfun-lipo-charger-basic-micro-usb.html)。本型号为 4.2 V 终止电压；需核对电芯、充电电流、温升与独立保护，不能替代电源路径管理 |
+| 锂电池 · 充电与升压 | IP5306 | [C181692](https://item.szlcsc.com/193089.html) | 25,802 | [18650 灯电路](https://oshwhub.com/583703056a/ip5306-li-dian-chi-chong-fang-dian-ban)、[M5Stack Basic 板级资料](https://docs.m5stack.com/en/core/Basic)。后者为定制 I²C 版，不能套用寄存器；低功耗设备先验证轻载关断 |
+| 电机 · 双 H 桥 | DRV8833PWPR | [C50506](https://item.szlcsc.com/51516.html) | 31,699 | [TI DRV8833EVM 评估板与用户指南](https://www.ti.com/tool/DRV8833EVM)。有刷直流或双极步进；按堵转电流、限流及裸焊盘散热复核 |
+| 电机 · 单极步进 | ULN2003ADR | [C7512](https://item.szlcsc.com/7989.html) | 238,673 | [TI 资料](https://www.ti.com/product/ULN2003A)、[喵伴旋转底座电路及实物演示](https://oshwhub.com/esp-college/esp-echoear-base)。七路下拉阵列，注意压降和续流，不能替代双 H 桥 |
+| 存储器 · SPI NOR | W25Q128JVSIQ | [C97521](https://item.szlcsc.com/98729.html) | 12,691 | [对应 C97521 的方案板设计](https://oshwhub.com/micespring/w25q128-spi-nor-flash-module)。128 Mbit 即 16 MiB，SOIC-8 宽 208 mil；另核对启动兼容性 |
+| 存储器 · I²C EEPROM | AT24C02C-SSHM-T | [C6203](https://item.szlcsc.com/6669.html) | 122,192 | [Microchip 产品资料](https://www.microchip.com/en-us/product/at24c02c)、[微雪 Open429I-C §2.9 读写例程](https://files.waveshare.com/upload/7/73/Open429I-C-HAL-Libraries-UserManual-EN.pdf#page=13)（AT24C02 系列）。容量 256 字节，检查页边界和写入寿命 |
+| 显示驱动 · LED 数码管 | TM1638 | [C19187](https://item.szlcsc.com/19892.html) | 9,111 | [TM1638plus 模块接线及示例](https://github.com/gavinlyonsrepo/TM1638plus)。可扫描按键，核对模块段位映射、供电与逻辑电平 |
+| 显示驱动 · 段码 LCD | HT1621B | [C7532](https://item.szlcsc.com/8009.html) | 6,972 | [HT1621 系列六位液晶模块及驱动示例](https://github.com/valerionew/ht1621-7-seg)。按具体玻璃核对 COM、SEG、偏压和占空比；两种显示驱动均不是屏模组 |
+| 音频 · I²S 扬声器功放 | MAX98357AETE+T | [C910544](https://item.szlcsc.com/978950.html) | 16,066 | [Adafruit 模块原理图及 PCB](https://learn.adafruit.com/adafruit-max98357-i2s-class-d-mono-amp/downloads)、[播放器实物案例](https://learn.adafruit.com/ambient-machine/the-ambient-machine-circuit)。单片单声道，桥接输出负端不能接地 |
+| 音频 · 单声道编解码 | ES8311 | [C962342](https://item.szlcsc.com/1044199.html) | 37,197 | [乐鑫 ESP32-S3-Korvo-2 V3.1 板级资料](https://docs.espressif.com/projects/esp-board-manager/en/latest/references/boards/esp32_s3_korvo_2_3.html)。核对时钟、模拟前端及输出负载，驱动扬声器需另配功放 |
+
+[uv]: https://oshwhub.com/course-examples/project_ehneibfk
+[switch]: https://oshwhub.com/eda_spkvxhvf/project_wpkftqhv
+
 ## 取舍与后续复核
 
+- 同一型号 W25Q128JVSIQ 的 [C113767](https://item.szlcsc.com/115003.html) 本次现货为零，采用 C97521。NPN 比较了 [先科 MMBT3904](https://item.szlcsc.com/85272.html)（61,230 件）与 onsemi C81464，后者备货更多且有完整订货号的厂商参考 BOM。
+- [BQ24074RGTR](https://item.szlcsc.com/55331.html) 本次为 3,730 件，未设为通用默认项。有电源路径、多串电池、其他化学体系或特殊终止电压需求时应另行选型，不能用本批充电器件直接代替。偏好匹配只按需求文字初筛，不是电气校验。
 - [AP2112K-3.3TRG1](https://item.szlcsc.com/52131.html) 与 [AHT20 该商品](https://item.szlcsc.com/515997.html) 本次商城现货字段为零，不列为默认项。这不代表所有渠道缺货、芯片停产或不能手选。
 - 100 nF 比较了同为 0603、50 V 的 [C14663](https://item.szlcsc.com/15331.html)（4,100 件）和 C1591（332,263 件），按本批商城备货优先选后者。商城库存和贴片基础库不是同一指标。若以贴片成本为首要目标，应重新核算。
 - 表中电阻为 0603、±1%、100 mW；电容为 0603，必须结合直流偏压、温度、容差及厂商稳定性条件复核有效容量。封装相同不意味着可直接替换。新设计先满足电气、机械与制造要求，再在满足条件的器件中考虑偏好。
