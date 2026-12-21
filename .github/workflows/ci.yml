@@ -80,7 +80,7 @@ jobs:
             if ($LASTEXITCODE) { throw "UI check failed: $suite" }
             Write-Host '::endgroup::'
           }
-      - run: python -m pip install pyinstaller==6.22.3
+      - run: python -m pip install pyinstaller==6.22.3 pywebview==6.2.1
       # Only the Gerber/Excellon readers, not the CLI or web server.
       - run: python -m pip install --no-deps gerbonara==1.6.3
       - name: Build, extract and self-test the Windows executable

@@ -22,6 +22,8 @@ def build():
     if target.exists():
         raise SystemExit(f"Not overwriting {target}")
     pyinstaller = distribution("pyinstaller")
+    webview = distribution("pywebview")
+    webview_license = next(f for f in webview.files if f.name == "LICENSE")
     cam = distribution("gerbonara")
     apache = next(
         f for f in distribution("packaging").files if f.name == "LICENSE.APACHE"
@@ -40,6 +42,7 @@ def build():
                 "LICENSE-easyeda-agent.txt",
             ),
             (Path(sys.base_prefix) / "LICENSE.txt", "LICENSE-Python.txt"),
+            (webview_license.locate(), "LICENSE-pywebview.txt"),
             (notice.locate(), "LICENSE-PyInstaller.txt"),
             (apache.locate(), "LICENSE-Gerbonara.txt"),
         ]:

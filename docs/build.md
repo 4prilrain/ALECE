@@ -30,7 +30,7 @@ foreach ($suite in 'workbench','modes','preferences','guidance','parts','interfa
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
+.\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3 pywebview==6.2.1
 .\.venv\Scripts\python.exe -m pip install --no-deps gerbonara==1.6.3
 .\.venv\Scripts\python.exe -X utf8 tools/build_windows.py
 ```

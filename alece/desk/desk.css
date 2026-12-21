@@ -3187,3 +3187,25 @@ dialog.measure-dialog {
 .native-preview img { display:block; width:100%; cursor:zoom-in; }
 .native-preview img.enlarged { width:200%; max-width:none; cursor:zoom-out; }
 @media(max-width:680px){.report.idea.native-view {width:100%;padding:12px;}}
+
+#window-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-left: 1px solid #ffffff52;
+  padding-left: 8px;
+  margin-left: 4px;
+  gap: 3px;
+}
+#window-controls .icon { color: inherit; width: 36px; }
+#window-controls [data-window="close"]:hover { background: #c42b1c; }
+.window-maximized .resize-edge { display: none; }
+.resize-edge { position: fixed; z-index: 1000; width: 8px; height: 8px; }
+.edge-w, .edge-e { top: 0; height: 100%; width: 4px; cursor: ew-resize; }
+.edge-n, .edge-s { left: 0; width: 100%; height: 4px; cursor: ns-resize; }
+.edge-w, .edge-nw, .edge-sw { left: 0; }
+.edge-e, .edge-ne, .edge-se { right: 0; }
+.edge-n, .edge-nw, .edge-ne { top: 0; }
+.edge-s, .edge-sw, .edge-se { bottom: 0; }
+.edge-nw, .edge-se { cursor: nwse-resize; }
+.edge-ne, .edge-sw { cursor: nesw-resize; }

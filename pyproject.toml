@@ -10,7 +10,7 @@ readme = "README.md"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "third_party/easyeda-agent/skills/easyeda-agent/LICENSE"]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pywebview==6.2.1; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
 delivery = ["gerbonara==1.6.3", "pyserial==3.5"]

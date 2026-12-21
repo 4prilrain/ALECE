@@ -1203,3 +1203,35 @@ refresh(true).catch((e) => notice(e.message));
 setInterval(() => {
   if (env) call("ping").catch(() => notice("工作台已断开连接，请重新打开。"));
 }, 60000);
+
+window.addEventListener("pywebviewready", () => {
+  const frame = window.pywebview.api.frame;
+  if (!frame) return;
+  const controls = $("#window-controls");
+  const toggle = $('[data-window="toggle"]');
+  controls.hidden = false;
+  controls.onclick = (event) => {
+    const button = event.target.closest("button");
+    if (button) frame(button.dataset.window);
+  };
+  $(".topbar").ondblclick = (event) => {
+    if (!event.target.closest("button")) frame("toggle");
+  };
+  async function syncFrame() {
+    const full = await frame("state");
+    document.body.classList.toggle("window-maximized", full);
+    toggle.title = full ? "还原" : "最大化";
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.querySelector("path").setAttribute("d", full ? "M4 8h12v12H4z M8 8V4h12v12h-4" : "M5 5h14v14H5z");
+  }
+  window.addEventListener("resize", syncFrame);
+  syncFrame();
+  ["w", "e", "n", "nw", "ne", "s", "sw", "se"].forEach((edge, i) => {
+    const grip = document.createElement("div");
+    grip.className = `resize-edge edge-${edge}`;
+    grip.onmousedown = (event) => {
+      if (event.button === 0) frame(i + 1);
+    };
+    document.body.append(grip);
+  });
+});

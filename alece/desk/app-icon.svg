@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="ALECE">
+  <title>ALECE</title>
+  <path fill="none" stroke="#FF762F" stroke-width="21" stroke-linecap="round" stroke-linejoin="round" d="M13 105 55.5 25Q64 9 72.5 25L109.5 94Q115.4 105 103 105H69"/>
+  <path fill="none" stroke="#FBF8ED" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" d="M31 72H51"/>
+  <circle fill="none" cx="64" cy="72" r="10.5" stroke="#FBF8ED" stroke-width="9.5"/>
+</svg>

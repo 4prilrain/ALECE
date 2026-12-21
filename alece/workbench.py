@@ -2985,19 +2985,62 @@ class LocalApp(ThreadingHTTPServer):
 def launch(runs):
     root = health.settings_root(runs)
     with LocalApp(runs, root) as app:
-        edge = (
-            Path(os.environ.get("ProgramFiles(x86)", ""))
-            / "Microsoft/Edge/Application/msedge.exe"
-        )
-        if edge.is_absolute() and edge.is_file():
-            subprocess.Popen(
-                [str(edge), "--app=" + app.url, "--window-size=1320,870"],
-                env={
-                    k: v
-                    for k, v in os.environ.items()
-                    if not k.upper().endswith("_API_KEY")
-                },
-            )
-        elif not webbrowser.open(app.url):
+        if os.name == "nt":
+            try:
+                import webview
+            except ImportError:
+                pass  # Source checkout without desktop dependencies.
+            else:
+                _desktop(app, webview)
+                return
+        if not webbrowser.open(app.url):
             raise RuntimeError("Browser unavailable")
         app.run()
+
+
+def _desktop(app, webview):
+    from ctypes import c_void_p, windll
+
+    webview.settings["ALLOW_DOWNLOADS"] = True
+    webview.settings["DRAG_REGION_SELECTOR"] = ".topbar .spacer, .topbar .brand, #crumb"
+    window = webview.create_window(
+        "ALECE",
+        app.url,
+        width=1320,
+        height=870,
+        min_size=(760, 520),
+        frameless=True,
+        easy_drag=False,
+        background_color="#006833",
+    )
+
+    def frame(command):
+        hwnd = c_void_p(window.native.Handle.ToInt64())
+        user = windll.user32
+        maximized = bool(user.IsZoomed(hwnd))
+        if command == "toggle":
+            if maximized:
+                window.restore()
+            else:
+                from System.Windows.Forms import Screen
+
+                form = window.native
+                form.MaximizedBounds = Screen.FromHandle(form.Handle).WorkingArea
+                window.maximize()
+        elif command == "minimize":
+            window.minimize()
+        elif command == "close":
+            window.destroy()
+        elif isinstance(command, int) and 1 <= command <= 8 and not maximized:
+            # WM_SYSCOMMAND / SC_SIZE with a WMSZ edge or corner.
+            user.PostMessageW(hwnd, 0x0112, 0xF000 + command, 0)
+        return maximized
+
+    window.expose(frame)
+    worker = threading.Thread(target=app.serve_forever, daemon=True)
+    worker.start()
+    try:
+        webview.start(gui="edgechromium", icon=str(ASSETS / "alece.ico"))
+    finally:
+        app.shutdown()
+        worker.join()
