@@ -13,6 +13,7 @@ from alece import (
     board_study,
     component_preferences,
     controllers,
+    panel_case,
     panel_firmware,
     panel_native,
     pico_panel,
@@ -21,7 +22,7 @@ from alece import (
 )
 from tests.model_fixtures import response
 
-TEXT = "我想用手指敲出架子鼓的声音。；补充：在宿舍，室友都睡了，鼓声只能我听见。；补充：那就做个口袋鼓机，按键大点，插上耳机别外放。"
+TEXT = "制作一个桌面音效面板，敲击大按键演奏不同音色，只用有线耳机收听。"
 PLAN = {
     "blocks": [
         {
@@ -601,3 +602,47 @@ class Product(TestCase):
         self.assertEqual(len(design["pages"]), 7)
         self.assertEqual(len(design["parts"]), 24)
         self.assertEqual(len(design["mounts"]), 6)
+
+    def test_portable_grid_preserves_actions_and_reopens_old_layouts(self):
+        graph = {**GRAPH, "actions": [*GRAPH["actions"], "snare"], "grid_rows": 0}
+        automatic = pico_panel.validate("随身音效器，使用大按键", graph)
+        panel = pico_panel.layout(automatic)
+        self.assertEqual(automatic["grid_rows"], 3)
+        self.assertEqual([k["action"] for k in panel["keys"]], graph["actions"])
+        legacy = pico_panel.layout(
+            {k: v for k, v in automatic.items() if k != "grid_rows"}
+        )
+        self.assertEqual(legacy["width"], 190)
+        self.assertLess(panel["width"], legacy["width"])
+        self.assertEqual(panel_case.shapes(panel)["base"][0][0][0][3:5], [147.2, 97.2])
+        self.assertEqual(
+            pico_panel.validate("便携面板，双排发声", graph)["grid_rows"], 2
+        )
+        self.assertEqual(
+            pico_panel.validate("便携面板", {**graph, "grid_rows": 2})["grid_rows"], 2
+        )
+        with self.assertRaises(ValueError):
+            pico_panel.validate("便携面板", {**graph, "grid_rows": True})
+
+    def test_compact_key_grid_clearance(self):
+        for count in range(1, 13):
+            for pitch in range(20, 27):
+                for rows in pico_panel.grids(count, pitch):
+                    panel = pico_panel.layout(
+                        {
+                            **GRAPH,
+                            "actions": ["increment"] * count,
+                            "audio": False,
+                            "pitch_mm": pitch,
+                            "grid_rows": rows,
+                        }
+                    )
+                    self.assertEqual(len({k["y"] for k in panel["keys"]}), rows)
+                    self.assertEqual(
+                        len({(k["x"], k["y"]) for k in panel["keys"]}), count
+                    )
+                    for k in panel["keys"]:
+                        self.assertGreaterEqual(
+                            min(k["y"], panel["height"] - k["y"]), pitch / 2 + 10
+                        )
+                    self.assertEqual(panel["keys"][0]["x"], 70 + pitch / 2)

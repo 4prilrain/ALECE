@@ -955,6 +955,7 @@ class Desk:
                 "hardware",
                 "initial_hardware",
                 "panel",
+                "case_mm",
                 "gap",
             )
             if k in card

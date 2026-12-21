@@ -247,16 +247,19 @@ async function externalStep() {
     finally { if (pick.isConnected && !pick.hidden) { pick.disabled = false; $("#rememberModels").disabled = false; selects.forEach(s=>s.disabled=false); forget.disabled = chosen().length !== 1; } }
   };
 }
-function hardwareLines(h) {
+function hardwareLines(h, panel = null) {
   const identity = env.settings?.controller_defaults?.[h.mpn];
   const part = identity ? `${h.mpn} · ${identity[2]} · ${identity[4]} · ${identity[5]}（优选绑定，需查库核对）` : `${h.mpn} · ${h.family}`;
-  return [`主控：${part}`, `供电：${h.power}`, `音频：${h.audio === 'none' ? '无' : h.audio}`, `固件：${h.firmware}`, `连接方案：${h.topology}`, `选型理由：${h.reason}`, `备选与取舍：${h.alternative}`];
+  const lines = [`主控：${part}`, `供电：${h.power}`, `音频：${h.audio === 'none' ? '无' : h.audio}`, `固件：${h.firmware}`];
+  // Architecture prose predates the action graph and may describe a different layout.
+  if (panel) return [...lines, `实体按键：${panel.keys.length} 键，${new Set(panel.keys.map(k => k.y)).size} 排`];
+  return [...lines, `连接方案：${h.topology}`, `选型理由：${h.reason}`, `备选与取舍：${h.alternative}`];
 }
 function hardwareView(d) {
   if (!d.hardware) return '';
   const original = d.initial_hardware;
   const comparison = original ? `<p>整机设计采用 ${esc(d.hardware.mpn)}。独立选型 ${esc(original.mpn)} 未用于绘制。</p><details><summary>查看原方案和取舍</summary><ul>${hardwareLines(original).map(v => `<li>${esc(v)}</li>`).join('')}</ul></details>` : '';
-  return `<section class="payload">${comparison}<b>硬件选型 · 模型建议</b><ul>${hardwareLines(d.hardware).map(v => `<li>${esc(v)}</li>`).join('')}</ul>
+  return `<section class="payload">${comparison}<b>${d.product ? '本次实现' : '硬件选型 · 模型建议'}</b><ul>${hardwareLines(d.hardware, d.panel).map(v => `<li>${esc(v)}</li>`).join('')}</ul>
   ${d.product ? '' : '<p class="caution">尚未匹配整机执行器。可继续核对器件与接线，不会改用另一款主控。电路初版不含可用固件与配套外壳。</p>'}</section>`;
 }
 function systemCanvas(d) {
@@ -343,7 +346,7 @@ function downloadBrief() {
     "", "待核对", b.insight, b.ask, b.why, "", "建议验收", ...b.checks.map(s => "- " + s)].join("\r\n");
   const details = plan ? ["", "功能与接口建议（非接线表）", ...plan.blocks.map(x =>
     `${x.name}：${x.incoming} → ${x.outgoing}`)] : [];
-  if (draft.hardware) details.push("", "硬件选型 · 模型建议", ...hardwareLines(draft.hardware));
+  if (draft.hardware) details.push("", draft.panel ? "本次实现" : "硬件选型 · 模型建议", ...hardwareLines(draft.hardware, draft.panel));
   const ext = draft.external;
   if (ext) details.push("", "自购与装配（不计入贴片采购）", ...externalLines(ext), ext.note,
     ...(ext.size_mm ? [`预留区 ${ext.size_mm.join(" × ")} mm`] : []),
@@ -398,10 +401,13 @@ function productCanvas(d) {
   const dial={tempo:'节拍速度，按下开关节拍器',volume:'音量',arrows:'方向键',counter:'计数',none:'无'}[spec.dial];
   const cap=Number(p.cap_mm ?? 16);
   const keys=p.keys.map(k=>`<rect x="${Number(k.x)-cap/2}" y="${Number(k.y)-cap/2}" width="${cap}" height="${cap}" rx="2" fill="#e2eee9"/><text x="${Number(k.x)}" y="${Number(k.y)+1}" text-anchor="middle" font-size="3" fill="#162f35">${esc(labels[k.action] || k.action)}</text>`).join('');
-  return `<div class="report idea native-view" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2><p>${esc(spec.rationale)}</p>${externalView(d)}
+  const display = !p.screen ? '无' : spec.counter ? '计数' : spec.dial === 'tempo' ? '节拍速度' : spec.dial === 'volume' ? '音量' : '按键序号';
+  return `<div class="report idea native-view" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2>${externalView(d)}
   <svg viewBox="0 0 ${Number(p.width)} ${Number(p.height)}" width="100%" role="img" aria-label="面板布局示意"><rect width="100%" height="100%" fill="#244146" rx="4"/><g fill="#fcce8c"><text x="12" y="6" font-size="4">USB</text>${p.audio?'<text x="32" y="6" font-size="4">耳机</text>':''}${p.dial?`<circle cx="${Number(p.dial[0])}" cy="${Number(p.dial[1])}" r="7"/>`:''}${p.screen?`<text x="36" y="57" font-size="5">${spec.dial==='tempo'?Number(spec.tempo)+' BPM':'显示屏'}</text>`:''}</g>${keys}</svg>
   <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm · 键面 ${cap} × ${cap} mm</p>
-  ${hardwareView(d)}<p>${d.hardware ? esc(d.hardware.mpn) : "历史交互方案"}${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
+  ${d.case_mm ? `<p>外壳长宽 ${d.case_mm.map(Number).join(' × ')} mm，不含插头和线缆。实际携带空间待确认。</p>` : ''}
+  ${hardwareView(d)}<p>${d.hardware ? esc(d.hardware.mpn) : "历史交互方案"}${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)} · 显示：${display}</p>
+  <details><summary>查看模型的设计取舍（以面板图为准）</summary><p>${esc(spec.rationale)}</p></details>
   <p>嘉立创 EDA 专业版原生工程 · 独立重开核对引脚与布局后生成对应程序、外壳和装配说明。</p>
   <p>${d.audit ? `原生回读：${Number(d.audit.nets)} 个网络、${Number(d.audit.ratlines)} 条飞线、ERC ${Number(d.audit.erc)}、DRC ${Number(d.audit.drc)}。${esc(d.message)}` : p.mx && !freecadHint() ? "生成时先检查定位板和键帽行程包络；实际自购模型请在生成后匹配。" : casePreview()}</p>
   ${deliveryChecks(d)}

@@ -23,7 +23,9 @@ const assert = require('node:assert/strict');
     await p.press('#words','Enter');
     await p.waitForSelector(host?'#start:enabled':'#start:disabled');
     assert.match(await p.textContent('#idea'), /136 BPM/);
-    assert.match(await p.textContent('#idea'), /耳机别外放/);
+    assert.ok((await p.textContent('#idea')).includes(process.env.INPUT_TEXT));
+    assert.match(await p.innerText('#idea'), /8 键，2 排/);
+    assert.match(await p.innerText('#idea'), /外壳长宽 171.2 × 79.2 mm/);
     if (!host) {
       assert.match(await p.textContent('#idea'), /未找到嘉立创 EDA/);
       assert.equal(await p.locator('#next [data-act=folder]').count(), 0);

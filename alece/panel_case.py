@@ -9,12 +9,18 @@ from . import mechanical
 from .circuit import require
 
 
+def footprint(width, height):
+    """Outer walls, not the board or the space needed by plugged-in cables."""
+    return [round(d + 5.2, 4) for d in (width, height)]
+
+
 def shapes(panel):
     w, h = panel["width"], panel["height"]
     # Convert board coordinates (top-left, Y down) to the CAD right-handed frame.
-    base = [[-2.6, -2.6, -8, w + 5.2, h + 5.2, 24]]
+    outer = footprint(w, h)
+    base = [[-2.6, -2.6, -8, *outer, 24]]
     cavity = [[-0.6, -0.6, -6, w + 1.2, h + 1.2, 24]]
-    lid = [[-2.6, -2.6, 16, w + 5.2, h + 5.2, 2]]
+    lid = [[-2.6, -2.6, 16, *outer, 2]]
     cuts = []
     supports = []
     holes = []

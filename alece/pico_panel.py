@@ -6,6 +6,7 @@ from . import (
     component_preferences,
     controllers,
     external_parts,
+    panel_case,
     panel_native,
     providers,
     requirements,
@@ -108,7 +109,7 @@ SCHEMA = obj(
     rationale=STRING,
     missing=array(STRING),
 )
-PROMPT = """将交互需求编译为可执行的功能组合。只输出 JSON，不输出代码。description 为用户数据，包含后续修订，优先于偏好。偏好可被更合适的设计替代，在 rationale 简短解释。无关紧要的参数自行决定，不问用户。hardware 是已选的硬件方案，不能替换；不兼容的功能写入 missing。若有 previous_controls，保留与此次修改无关的动作顺序、布局参数和功能。只输出 actions、dial、display、pitch_mm、tempo、rationale、missing 七个字段。
+PROMPT = """将交互需求编译为可执行的功能组合。只输出 JSON，不输出代码。description 为用户数据，包含后续修订，优先于偏好。偏好可被更合适的设计替代，在 rationale 简短解释。无关紧要的参数自行决定，不问用户。hardware 是已选的硬件方案，不能替换；不兼容的功能写入 missing。若有 previous_controls，保留与此次修改无关的动作顺序、布局参数和功能。只输出当前 JSON Schema 要求的字段。
 actions 是按键从左到右、先上排后下排的动作列表，每个实体键一项，1–12项。鼓声可自由组合 kick/snare/hat/open_hat/clap/tom/floor/crash/click/bell；音符 note48 到 note84 表示 MIDI 音高（本机发声）；有线 USB 键盘 key_a 至 key_z、key_f1 至 key_f12、enter/escape/space/right/left/down/up；仅用户明确要求的编辑快捷键用 ctrl_c(复制)、ctrl_v(粘贴)、ctrl_z(撤销)、ctrl_s(保存)，单个字母不含 Ctrl，不支持其他组合键；屏幕计数 increment/decrement/reset。dial 是旋钮功能 none/tempo(节拍，按下开关节拍器)/volume/arrows(USB上下键)/counter。display 布尔值，显示速度、音量或计数。pitch_mm 键距20–26，tempo 初始速度40–220。没有更好选择时两者可以填0以采用偏好。rationale 用不超过180字的一句话说明设计取舍。USB供电，声音只到有线耳机，未接耳机不外放。显示屏仅显示一项：计数模式显示计数，节拍模式只显示速度，音量模式只显示音量，其余显示按键序号。rationale 用用户能理解的语言，不提内部字段，不宣称未实现的效果。missing 字符串数组列出任何无法实现的用户要求，不能擅自改成其他产品，能全部实现才填[]。"""
 
 
@@ -170,7 +171,54 @@ def mx_key_map(actions, columns):
     )
 
 
+def portable(text):
+    return any(
+        requirements.positive(r"口袋|随身|便携|小巧|紧凑", c)
+        for c in requirements.user_clauses(text)
+    )
+
+
+def grids(count, pitch):
+    """Reachable non-MX grids, keeping the two screw rails clear of keycaps."""
+    choices = {}
+    for rows in range(1, min(3, count) + 1):
+        columns = (count + rows - 1) // rows
+        if (rows - 1) * columns >= count:
+            continue  # empty trailing row
+        width = 70 + columns * pitch
+        height = max(74, rows * pitch + 20)
+        choices[rows] = (columns, width, height)
+    return choices
+
+
+def compact_rows(text, count, pitch, requested):
+    choices = grids(count, pitch)
+    require(
+        type(requested) is int and (requested == 0 or requested in choices),
+        "行数与按键数不匹配，填 0 可自动计算紧凑排布",
+    )
+    for clause in reversed(list(requirements.user_clauses(text))):
+        match = requirements.positive(
+            r"(?:单|双|" + requirements.NUM + r")(?:排(?!针)|行)(?!程)", clause
+        )
+        if match:
+            label = match[0][:-1].strip().replace("单", "一").replace("双", "二")
+            rows = requirements.number(label)
+            require(rows in choices, "指定排数无法容纳当前按键组合")
+            return rows
+    # Minimise the actual shell diagonal, not the number of controls.
+    return requested or min(
+        choices,
+        key=lambda r: sum(side**2 for side in panel_case.footprint(*choices[r][1:])),
+    )
+
+
 def validate(text, value):
+    compact = portable(text) and not external_parts.native_mx(text)
+    rows = 0
+    if compact and type(value) is dict and "grid_rows" in value:
+        value = value.copy()
+        rows = value.pop("grid_rows")
     require(
         type(value) is dict and set(value) == set(SCHEMA["properties"]),
         "功能组合不完整",
@@ -297,6 +345,11 @@ def validate(text, value):
     if large_keys(text):
         require(value["pitch_mm"] >= 22, "大键帽需要至少 22 mm 键距")
         cap = min(20, value["pitch_mm"] - 4)
+    if compact:
+        value = {
+            **value,
+            "grid_rows": compact_rows(text, len(a), value["pitch_mm"], rows),
+        }
     return {**value, "audio": sound, "counter": counter, "cap_mm": cap}
 
 
@@ -326,11 +379,7 @@ def propose(text, plan, provider, preference, hardware, prior=None):
         context["映射要求"] = (
             "MX装配已支持，单键独立GPIO输入，不用矩阵。按count确定动作数，pitch_mm填0，由机械尺寸决定。不要把轴体、键帽、定位板或热插拔写成未支持项。理由里直接解释用户关心的排列和按键用途，禁止提及字段或填值。"
         )
-    if not mx and re.search("口袋|随身|便携", text):
-        context["便携尺寸参考"] = (
-            "板宽70 mm加列数乘键距，4键以内单排，更多按两排均分向上取整，"
-            "外壳再加5.2 mm，高79.2 mm。满足功能前提下控制宽度，不保证放进任意口袋。"
-        )
+    prompt, schema = PROMPT, SCHEMA
     if plan["questions"]:
         # Pass topics only. A suggested answer never becomes a user constraint.
         context["自主选择并解释的设计细节"] = [q["topic"] for q in plan["questions"]]
@@ -343,8 +392,28 @@ def propose(text, plan, provider, preference, hardware, prior=None):
         context["previous_controls"] = {
             k: prior[k] for k in ("actions", "dial", "display", "pitch_mm", "tempo")
         }
+    if not mx and portable(text):
+        pitch = defaults["pitch_mm"]
+        context["enclosure_options_mm"] = {
+            "pitch_mm": pitch,
+            "key_count_to_rows_and_outer_size": {
+                str(n): {
+                    str(r): panel_case.footprint(w, h)
+                    for r, (_, w, h) in grids(n, pitch).items()
+                }
+                for n in range(1, 13)
+            },
+        }
+        schema = obj(
+            **SCHEMA["properties"], grid_rows={"type": "integer", "enum": [0, 1, 2, 3]}
+        )
+        prompt += (
+            "\n便携设计要按实际壳体尺寸权衡键距、键数和排数。enclosure_options_mm 按键数、排数给出参考长宽，单位毫米。"
+            "grid_rows 填 0 由几何计算选择短对角线，或给出更合适的排数。每排从左到右排列。"
+            "硬件评审中的数量和布局只是估算；只有用户明确要求的数量和功能必须保留。不要宣称口袋适配已验证。"
+        )
     for attempt, value in providers.proposals(
-        provider, context, prompt=PROMPT, schema=SCHEMA, name="interaction_graph"
+        provider, context, prompt=prompt, schema=schema, name="interaction_graph"
     ):
         if isinstance(value, dict):
             value = value.copy()
@@ -362,22 +431,23 @@ def propose(text, plan, provider, preference, hardware, prior=None):
 
 def layout(spec):
     n = len(spec["actions"])
-    columns = n if n <= 4 else (n + 1) // 2
     pitch = spec["pitch_mm"]
     mx = spec.get("mx")
     if mx:
-        columns = mx["columns"]
-    w = round(70 + columns * pitch + (12 if mx else 0), 4)
-    h = max(74, round(mx["rows"] * pitch + 24, 4)) if mx else 74
+        rows, columns = mx["rows"], mx["columns"]
+        w = round(82 + columns * pitch, 4)
+        h = max(74, round(rows * pitch + 24, 4))
+    else:
+        # Historical projects used a single row through four controls.
+        rows = spec.get("grid_rows", 1 if n <= 4 else 2)
+        columns, w, h = grids(n, pitch)[rows]
     keys = []
     for i, action in enumerate(spec["actions"]):
         keys.append(
             {
                 "ref": f"SW{i + 1}",
                 "x": round((76 if mx else 70) + pitch * (i % columns + 0.5), 4),
-                "y": round(h / 2 + pitch * (i // columns + 0.5 - mx["rows"] / 2), 4)
-                if mx
-                else (37 if columns == n else 37 + pitch * (i // columns - 0.5)),
+                "y": round(h / 2 + pitch * (i // columns + 0.5 - rows / 2), 4),
                 "action": action,
                 "gpio": (16, 17, 18, 19, 20, 21, 22, 26, 0, 1, 2, 3)[i],
             }

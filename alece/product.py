@@ -55,13 +55,15 @@ def proposal(text, plan, provider, spacing, hardware, prior=None):
         spec["audio"] == (hardware["audio"].casefold() != "none"),
         "功能与选定的音频路径冲突",
     )
+    panel = driver.layout(spec)
     return {
         "kind": "product",
         "state": "confirm",
         "description": text,
         "hardware": hardware,
         "product": spec,
-        "panel": driver.layout(spec),
+        "panel": panel,
+        "case_mm": panel_case.footprint(panel["width"], panel["height"]),
         "message": "已组合按键、输出和控制方式。可直接补充修改，或生成电路、程序与外壳。",
     }
 
@@ -235,11 +237,11 @@ def build(dest, card, update, allow_step):
     spec = card["product"]
     require(spec["audio"] == (hardware["audio"].casefold() != "none"), "音频架构不符")
     panel = card["panel"]
+    inputs = {k: spec[k] for k in pico_panel.SCHEMA["properties"]}
+    if "grid_rows" in spec:
+        inputs["grid_rows"] = spec["grid_rows"]
     require(
-        spec
-        == pico_panel.validate(
-            card["description"], {k: spec[k] for k in pico_panel.SCHEMA["properties"]}
-        ),
+        spec == pico_panel.validate(card["description"], inputs),
         "功能组合有变化",
     )
     require(panel == pico_panel.layout(spec), "布局已变化")
@@ -613,6 +615,9 @@ def result(root, expected=None):
         "hardware": card.get("hardware"),
         "initial_hardware": card.get("initial_hardware"),
         "panel": card["panel"],
+        "case_mm": panel_case.footprint(
+            card["panel"]["width"], card["panel"]["height"]
+        ),
         "audit": audit,
         "layout": native["layout"],
         "pages": native["pages"],
