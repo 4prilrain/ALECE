@@ -1,0 +1,68 @@
+"""Deterministic language and geometry checks. No provider or model replies."""
+
+import unittest
+
+from alece import interaction, panel_case, requirements
+
+
+class InteractionConstraints(unittest.TestCase):
+    def test_key_names_are_not_counts(self):
+        for phrase in (
+            "4个大按键分别发送F5、F6、F7、F8键码",
+            "四键输入，最后一个是F12键",
+        ):
+            counts = [c.value for c in requirements.claims(phrase) if c.kind == "count"]
+            self.assertEqual(counts, [4])
+        self.assertEqual(list(requirements.quantities("F8键")), [])
+
+    def test_speaker_exclusion_is_not_silence(self):
+        facts = requirements.claims("用耳机听声音，不要喇叭")
+        self.assertEqual([c.label for c in facts if c.kind == "avoid"], ["外放"])
+        speaker = requirements.AVOID["外放"]
+        self.assertFalse(requirements.positive(speaker, "无外放喇叭"))
+        self.assertTrue(requirements.positive(speaker, "低音量外放"))
+        self.assertEqual(requirements.claims("不要发声")[0].label, "声音")
+
+    def test_effect_not_wiring(self):
+        self.assertTrue(interaction.direct_use("手指敲一下发声"))
+        self.assertTrue(interaction.direct_use("按一下按钮就计数"))
+        self.assertFalse(interaction.direct_use("只做键盘接口的接线"))
+        self.assertFalse(interaction.direct_use("做个键盘转接板"))
+        self.assertFalse(interaction.direct_use("按键控制灯，不要发声"))
+
+    def test_key_binding_constraints(self):
+        with self.assertRaisesRegex(ValueError, "Ctrl"):
+            interaction.check_shortcuts("电脑快捷键复制", ["key_c"])
+        with self.assertRaisesRegex(ValueError, "顺序"):
+            interaction.check_shortcuts("依次发送F5和F6", ["key_f6", "key_f5"])
+        with self.assertRaisesRegex(ValueError, "擅自增加"):
+            interaction.check_shortcuts("字母C", ["ctrl_c"])
+        for word, action in interaction.EDIT.items():
+            interaction.check_shortcuts("电脑快捷键" + word, [action])
+            self.assertEqual(
+                interaction.HID[action], interaction.HID["key_" + action[-1]]
+            )
+
+    def test_key_faces_have_clearance_and_retention(self):
+        self.assertTrue(interaction.large_keys("按键大点"))
+        self.assertFalse(interaction.large_keys("不要大键帽"))
+        for size in (16, 18, 19, 20):
+            geometry = panel_case.shapes(
+                {
+                    "width": 100,
+                    "height": 70,
+                    "mounts": [],
+                    "keys": [{"x": 50, "y": 35}],
+                    "cap_mm": size,
+                    "screen": None,
+                    "dial": None,
+                    "usb": None,
+                    "audio": None,
+                }
+            )
+            opening = geometry["lid"][0][1][0]
+            flange, face = geometry["cap"][0][0][1:]
+            self.assertEqual(face[3:5], [size, size])
+            self.assertAlmostEqual(opening[3] - size, 0.7)
+            self.assertGreater(flange[3], opening[3])
+            self.assertLess(flange[3], size + 4)

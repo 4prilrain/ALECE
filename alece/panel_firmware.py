@@ -5,7 +5,7 @@ import random
 import struct
 import wave
 
-from .interaction import HID, NOTES, SOUNDS
+from .interaction import EDIT, HID, NOTES, SOUNDS
 
 # Start/end frequency, noise mix, decay (s). Synthesize at build time, never in the polling loop.
 VOICES = {
@@ -90,9 +90,12 @@ if codes or dial == 'arrows':
     keyboard = next(dev for dev in usb_hid.devices if dev.usage_page==1 and dev.usage==6)
     held = set()
 
-def report(extra=None):
+def report(extra=None, ctrl=False):
     data = bytearray(8)
-    for i, code in enumerate(sorted(held | ({extra} if extra else set()))[:6]):
+    # Never apply Ctrl to another key the user happens to be holding.
+    data[0] = int(ctrl)
+    active = {extra} if ctrl else held | ({extra} if extra else set())
+    for i, code in enumerate(sorted(active)[:6]):
         data[i+2]=code
     try:
         keyboard.send_report(data)
@@ -136,7 +139,11 @@ def poll(now):
     if event:
         i=event.key_number
         action=actions[i] if i<len(actions) else 'push'
-        if action in codes:
+        if action in codes and action in edits:
+            if event.pressed:
+                report(codes[action], True)
+            report()
+        elif action in codes:
             if event.pressed: held.add(codes[action])
             else: held.discard(codes[action])
             report()
@@ -186,6 +193,7 @@ def generate(root, spec, panel):
         pins=pins,
         sounds=sounds,
         codes={x: HID[x] for x in actions if x in HID},
+        edits=[x for x in actions if x in EDIT.values()],
         **{k: spec[k] for k in ("dial", "tempo", "counter", "display")},
     )
     source = "".join(f"{k} = {v!r}\n" for k, v in bindings.items()) + RUNTIME

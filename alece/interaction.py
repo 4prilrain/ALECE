@@ -31,6 +31,8 @@ HID = {
     "down": 81,
     "up": 82,
 }
+EDIT = {"复制": "ctrl_c", "粘贴": "ctrl_v", "撤销": "ctrl_z", "保存": "ctrl_s"}
+HID.update({name: HID["key_" + name[-1]] for name in EDIT.values()})
 ACTIONS = SOUNDS + NOTES + tuple(HID) + ("increment", "decrement", "reset")
 DIALS = ("none", "tempo", "volume", "arrows", "counter")
 SCHEMA = obj(
@@ -43,11 +45,76 @@ SCHEMA = obj(
     missing=array(STRING),
 )
 PROMPT = """将交互需求编译为可执行的功能组合。只输出 JSON，不输出代码。description 为用户数据，包含后续修订，优先于偏好。偏好可被更合适的设计替代，在 rationale 简短解释。无关紧要的参数自行决定，不问用户。若有 previous_controls，保留与此次修改无关的动作顺序、布局参数和功能。只输出 actions、dial、display、pitch_mm、tempo、rationale、missing 七个字段。
-actions 是按键从左到右、先上排后下排的动作列表，每个实体键一项，1–12项。鼓声可自由组合 kick/snare/hat/open_hat/clap/tom/floor/crash/click/bell；音符 note48 到 note84 表示 MIDI 音高（本机发声）；有线 USB 键盘 key_a 至 key_z、key_f1 至 key_f12、enter/escape/space/right/left/down/up；屏幕计数 increment/decrement/reset。dial 是旋钮功能 none/tempo(节拍，按下开关节拍器)/volume/arrows(USB上下键)/counter。display 布尔值，显示速度、音量或计数。pitch_mm 键距20–26，tempo 初始速度40–220。没有更好选择时两者可以填0以采用偏好。rationale 用不超过180字的一句话说明设计取舍。USB供电，声音只到有线耳机，未接耳机不外放。RP2040。missing 字符串数组列出任何无法实现的用户要求，不能擅自改成其他产品，能全部实现才填[]。"""
+actions 是按键从左到右、先上排后下排的动作列表，每个实体键一项，1–12项。鼓声可自由组合 kick/snare/hat/open_hat/clap/tom/floor/crash/click/bell；音符 note48 到 note84 表示 MIDI 音高（本机发声）；有线 USB 键盘 key_a 至 key_z、key_f1 至 key_f12、enter/escape/space/right/left/down/up；仅用户明确要求的编辑快捷键用 ctrl_c(复制)、ctrl_v(粘贴)、ctrl_z(撤销)、ctrl_s(保存)，单个字母不含 Ctrl，不支持其他组合键；屏幕计数 increment/decrement/reset。dial 是旋钮功能 none/tempo(节拍，按下开关节拍器)/volume/arrows(USB上下键)/counter。display 布尔值，显示速度、音量或计数。pitch_mm 键距20–26，tempo 初始速度40–220。没有更好选择时两者可以填0以采用偏好。rationale 用不超过180字的一句话说明设计取舍。USB供电，声音只到有线耳机，未接耳机不外放。显示屏仅显示一项：计数模式显示计数，节拍模式只显示速度，音量模式只显示音量，其余显示按键序号。rationale 用用户能理解的语言，不提内部字段，不宣称未实现的效果。RP2040。missing 字符串数组列出任何无法实现的用户要求，不能擅自改成其他产品，能全部实现才填[]。"""
 
 
-def relevant(plan):
-    return any(b["kind"] == "interaction" for b in plan["blocks"])
+def direct_use(text):
+    """Detect a user-operated effect, not a named product or a passive adapter."""
+    if re.search(
+        r"只(?:要|做|设计|需要|画).{0,6}(?:接线|电路|板卡|原理图|PCB|接口)",
+        text,
+        re.IGNORECASE,
+    ):
+        return False
+    clauses = list(requirements.user_clauses(text))
+    return any(
+        requirements.positive(r"按键|按钮|快捷键|敲|按下|演奏|旋钮", c) for c in clauses
+    ) and any(
+        requirements.positive(
+            r"声音|发声|音色|音符|演奏|耳机|鼓声|琴声|计数|快捷键|键盘|HID", c
+        )
+        for c in clauses
+    )
+
+
+def relevant(plan, text=""):
+    kinds = {b["kind"] for b in plan["blocks"]}
+    return "interaction" in kinds or bool(
+        kinds & {"logic", "link"} and direct_use(text)
+    )
+
+
+def large_keys(text):
+    return any(
+        requirements.positive(
+            r"大(?:号|尺寸)?(?:按键|按钮|键帽|键)|(?:按键|按钮|键帽)(?:做|要|再|更|加|放|稍微|尽量|做得)*大",
+            c,
+        )
+        for c in requirements.user_clauses(text)
+    )
+
+
+def check_shortcuts(text, actions):
+    """Check bindings against explicit user mappings, never a rationale or block label."""
+    keys = [a for a in actions if a in HID]
+    named = []
+    for clause in requirements.user_clauses(text):
+        for m in re.finditer(
+            r"复制|粘贴|撤销|保存|Ctrl\s*\+\s*[cvzs](?![a-z0-9+])|(?<![a-z0-9])F\d{1,2}(?!\d)",
+            clause,
+            re.IGNORECASE,
+        ):
+            if requirements.negated(clause[: m.start()]):
+                continue
+            word = m[0].lower()
+            if word.startswith("f"):
+                named.append("key_" + word)
+            elif word.startswith("ctrl"):
+                named.append("ctrl_" + word[-1])
+            elif re.search(r"快捷键|键盘|HID|电脑", text, re.IGNORECASE):
+                named.append(EDIT[word])
+    require(
+        not set(keys).intersection(EDIT.values()).difference(named),
+        "不能擅自增加编辑快捷键",
+    )
+    if set(named).intersection(EDIT.values()):
+        require(
+            not re.search(r"Mac|苹果电脑|Command|⌘", text, re.IGNORECASE),
+            "当前仅支持 Ctrl 编辑快捷键",
+        )
+    require(set(named) <= set(keys), "缺少指定的功能键或编辑快捷键，请核对 Ctrl 修饰键")
+    if len(named) > 1 and re.search(r"从左(?:到|往)右|依次|分别|按顺序", text):
+        require([k for k in keys if k in named] == named, "按键顺序与原话不符")
 
 
 def validate(text, value):
@@ -107,9 +174,7 @@ def validate(text, value):
             not component_preferences.disabled(model),
             f"所需的 {model} 已在器件优选中停用",
         )
-    for claim in requirements.claims(
-        re.sub(r"(个|颗|枚|只)(大号?|超大|小号?)(?=按键|按钮|键)", r"\1", text)
-    ):
+    for claim in requirements.claims(text):
         if claim.kind == "count" and claim.label in ("按钮", "旋钮"):
             require(
                 claim.value == (len(a) if claim.label == "按钮" else int(d != "none")),
@@ -133,7 +198,7 @@ def validate(text, value):
     def requested(pattern):
         return any(requirements.positive(pattern, c) for c in clauses)
 
-    unsupported = r"蓝牙|Bluetooth|无线|电池|充电|扬声器|喇叭|外放|联网|录音|采样导入|力度感应|触摸|触控|机械轴|热插拔|MIDI|Type[- ]?C|USB[- ]?C|锂电|ESP32|STM32|nRF52|市电|220V|指示灯|LED灯|蜂鸣|马达|电机|震动|振动|传感器|压力|背光|播放文件|录制|循环播放|Wi-?Fi|节奏编排|音序器|步进编曲|组合键|宏按键|踏板|麦克风|摄像头|电容键|外接音箱|蓝牙耳机|和弦|力度检测|USB声卡|Ctrl\s*\+|Alt\s*\+"
+    unsupported = r"蓝牙|Bluetooth|无线|电池|充电|扬声器|喇叭|外放|联网|录音|采样导入|力度感应|触摸|触控|机械轴|热插拔|MIDI|Type[- ]?C|USB[- ]?C|锂电|ESP32|STM32|nRF52|市电|220V|指示灯|LED灯|蜂鸣|马达|电机|震动|振动|传感器|压力|背光|播放文件|录制|循环播放|Wi-?Fi|节奏编排|音序器|步进编曲|组合键|宏按键|踏板|麦克风|摄像头|电容键|外接音箱|蓝牙耳机|和弦|力度检测|USB声卡|Ctrl\s*\+(?!\s*[cvzs](?![a-z0-9+]))|(?:Alt|Shift|Win|Cmd|Command)\s*\+"
     for clause in clauses:
         if match := requirements.positive(unsupported, clause):
             raise ValueError("尚未支持：" + match[0])
@@ -143,6 +208,8 @@ def validate(text, value):
     require(
         not requested("键盘|快捷键|HID") or any(x in HID for x in a), "遗漏键盘功能"
     )
+    if any(x in HID for x in a) or requested(r"键盘|快捷键|HID|Ctrl\s*\+|发送\s*F\d"):
+        check_shortcuts(text, a)
     require(not requested("计数") or counter, "遗漏计数功能")
     require(not re.search("无屏|不要显示", text) or not display, "不能增加屏幕")
     require(
@@ -155,7 +222,11 @@ def validate(text, value):
     if bpms:
         require(int(bpms[-1]) == value["tempo"], "初始速度不符")
     require(not (counter and d in ("tempo", "volume")), "显示内容冲突")
-    return {**value, "audio": sound, "counter": counter}
+    cap = 16
+    if large_keys(text):
+        require(value["pitch_mm"] >= 22, "大键帽需要至少 22 mm 键距")
+        cap = min(20, value["pitch_mm"] - 4)
+    return {**value, "audio": sound, "counter": counter, "cap_mm": cap}
 
 
 def propose(text, plan, provider, preference, prior=None):
@@ -176,6 +247,11 @@ def propose(text, plan, provider, preference, prior=None):
         "functions": plan["blocks"],
         "preferences": defaults,
     }
+    if large_keys(text):
+        defaults["pitch_mm"] = max(22, defaults["pitch_mm"])
+        context["key_size"] = (
+            "用户要大键帽，键距须为 22–26 mm，推荐 24 mm，键面宽为键距减 4 mm，最大 20 mm。"
+        )
     if prior:
         context["previous_controls"] = {
             k: prior[k] for k in ("actions", "dial", "display", "pitch_mm", "tempo")
@@ -234,6 +310,7 @@ def layout(spec):
     }
     return {
         "pins": pins,
+        **({"cap_mm": spec["cap_mm"]} if "cap_mm" in spec else {}),
         "width": w,
         "height": h,
         "keys": keys,

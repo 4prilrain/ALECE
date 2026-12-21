@@ -117,7 +117,7 @@ def guide(spec, panel, solid):
             if solid
             else "case 内有 OpenSCAD 源；渲染导出 STL，或在专业/超能模式配置并授权 FreeCAD 后重新生成。"
         )
-        + f"打印 base 和 lid 各 1 件、cap 共 {len(panel['keys'])} 件。先试打一个键帽。核对装配间隙、按键行程、接口插拔、模块高度及螺柱尺寸。",
+        + f"打印 base 和 lid 各 1 件、cap 共 {len(panel['keys'])} 件。方形键面边长 {panel.get('cap_mm', 16)} mm。先试打一个键帽。核对装配间隙、按键行程、接口插拔、模块高度及螺柱尺寸。",
         f"4. 断电后将键帽从上盖内侧穿出，板放入下壳，接口对准开孔；合盖后从底部用 {len(panel['mounts'])} 颗 M2×14 塑料自攻螺钉固定，确认不压迫元件。复测各操作。",
     ]
     return "\n\n".join(lines) + "\n"

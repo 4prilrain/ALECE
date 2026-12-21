@@ -254,12 +254,13 @@ function downloadBrief() {
 function productCanvas(d) {
   const spec=d.product, p=d.panel;
   if (!spec) return `<div class="report idea"><h2>整机需求还没有全部覆盖</h2><p>${esc(d.text)}</p><p class="caution">${esc(d.message)}</p></div>`;
-  const labels={kick:'底鼓',snare:'军鼓',hat:'闭镲',open_hat:'开镲',clap:'拍手',tom:'嗵鼓',floor:'落地鼓',crash:'吊镲',click:'节拍',bell:'铃声',increment:'加一',decrement:'减一',reset:'归零'};
+  const labels={ctrl_c:'复制',ctrl_v:'粘贴',ctrl_z:'撤销',ctrl_s:'保存',kick:'底鼓',snare:'军鼓',hat:'闭镲',open_hat:'开镲',clap:'拍手',tom:'嗵鼓',floor:'落地鼓',crash:'吊镲',click:'节拍',bell:'铃声',increment:'加一',decrement:'减一',reset:'归零'};
   const dial={tempo:'节拍速度，按下开关节拍器',volume:'音量',arrows:'方向键',counter:'计数',none:'无'}[spec.dial];
-  const keys=p.keys.map(k=>`<rect x="${Number(k.x)-8}" y="${Number(k.y)-8}" width="16" height="16" rx="2" fill="#e2eee9"/><text x="${Number(k.x)}" y="${Number(k.y)+1}" text-anchor="middle" font-size="3" fill="#162f35">${esc(labels[k.action] || k.action)}</text>`).join('');
+  const cap=Number(p.cap_mm ?? 16);
+  const keys=p.keys.map(k=>`<rect x="${Number(k.x)-cap/2}" y="${Number(k.y)-cap/2}" width="${cap}" height="${cap}" rx="2" fill="#e2eee9"/><text x="${Number(k.x)}" y="${Number(k.y)+1}" text-anchor="middle" font-size="3" fill="#162f35">${esc(labels[k.action] || k.action)}</text>`).join('');
   return `<div class="report idea native-view" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2><p>${esc(spec.rationale)}</p>
   <svg viewBox="0 0 ${Number(p.width)} ${Number(p.height)}" width="100%" role="img" aria-label="面板布局示意"><rect width="100%" height="100%" fill="#244146" rx="4"/><g fill="#fcce8c"><text x="12" y="6" font-size="4">USB</text>${p.audio?'<text x="32" y="6" font-size="4">耳机</text>':''}${p.dial?`<circle cx="${Number(p.dial[0])}" cy="${Number(p.dial[1])}" r="7"/>`:''}${p.screen?`<text x="36" y="57" font-size="5">${spec.dial==='tempo'?Number(spec.tempo)+' BPM':'显示屏'}</text>`:''}</g>${keys}</svg>
-  <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm</p>
+  <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm · 键面 ${cap} × ${cap} mm</p>
   <p>Pico H · Micro USB 供电${p.audio?' · 仅有线耳机':''} · 旋钮：${esc(dial)}</p>
   <p>嘉立创 EDA 专业版原生工程 · 独立重开核对引脚与布局后生成 CircuitPython 程序、外壳和装配说明。</p>
   <p>${d.audit ? `原生回读：${Number(d.audit.nets)} 个网络、${Number(d.audit.ratlines)} 条飞线、ERC ${Number(d.audit.erc)}、DRC ${Number(d.audit.drc)}。${esc(d.message)}${d.audit.solid?'STEP 和 STL 已回读。':'外壳为 OpenSCAD 源文件。'}`:'外壳默认输出 OpenSCAD，专业或超能模式授权并配置 FreeCAD 可同时生成 STEP 和 STL。'}</p>

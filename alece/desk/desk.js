@@ -595,7 +595,7 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
   lock(true);
   const run =
     workMode === "super"
-      ? beginPilot(!thread && !detail && !answer && !replies && !recheck && !base)
+      ? beginPilot(!productSource && !thread && !detail && !answer && !replies && !recheck && !base)
       : null;
   let dispatch = false;
   const started = Date.now();

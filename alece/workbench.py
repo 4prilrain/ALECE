@@ -674,10 +674,10 @@ class Desk:
                     card = self._word_card(text)
                     corrections.append("规划格式有误，已丢弃回复，改用原话单独设计")
                 plan = card.get("architecture", {}).get("plan")
+                interactive = plan and interaction.relevant(plan, text)
                 if (
                     src is None
-                    and plan
-                    and interaction.relevant(plan)
+                    and interactive
                     and not plan["questions"]
                     and not alignment(card)["blocked"]
                 ):
@@ -695,7 +695,7 @@ class Desk:
                     and card.get("architecture")
                     and card["state"] == "concept"
                     and not alignment(card)["blocked"]
-                    and not (plan and interaction.relevant(plan))
+                    and not interactive
                     and not study_for(card)
                     and not io_trial.offer(card)
                     and not measurement.options(card)

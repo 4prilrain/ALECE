@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 from unicodedata import normalize
 
-from . import modes, nominal, providers, requirements, synthesis
+from . import interaction, modes, nominal, providers, requirements, synthesis
 from .circuit import fields, require
 from .intent import clean
 from .synthesis import STRING, array, entries, obj
@@ -539,6 +539,17 @@ def design(
             prompt += (
                 "blocks 数组仅放其余功能，不要合并或重复上述功能。总计不超过8个功能。"
             )
+    interactive = source is None and interaction.direct_use(text)
+    if interactive:
+        prompt += (
+            "\n交互用途已给出时，输入到效果的映射用 interaction（不是 logic 或 link）。"
+            "可选的体验差异留给后续功能设计，questions 输出 []。未指定的键数、音色、"
+            "操作区域、布局与供电由设计者选择，不能作为问题，也不擅自要求力度检测。"
+            "要求仅本人听见就用有线耳机，低音量外放仍违反要求。"
+            "仅在用途未明、明确条件冲突、安全条件缺失或有 deferred_questions 时保留问题。"
+        )
+        if "按钮" in totals:
+            prompt += f"\n请在交互模块 incoming 明写‘{totals['按钮']}个按钮’及每个按钮的动作，不能只列举名称。"
     # One targeted retry from user facts, never from the rejected model answer.
     # Explicitly deferred choices and ambiguous quantities still require a human.
     for attempt in range(2):
@@ -568,7 +579,12 @@ def design(
         pending = outline(text, provider, plan)
         if not pending:
             break
-        if work_mode != "super" or attempt or revise or deferred:
+        # Local interaction planning may repair a missed explicit input once.
+        # Never add a remote request or retry an unresolved user question.
+        repair_local = (
+            interactive and not plan["questions"] and providers.uses_grammar(provider)
+        )
+        if (work_mode != "super" and not repair_local) or attempt or revise or deferred:
             return pending
         issues = review(text, plan)["issues"]
         if not issues or any(x["state"] not in ("conflict", "missing") for x in issues):

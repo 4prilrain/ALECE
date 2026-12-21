@@ -23,9 +23,12 @@ def shapes(panel):
         holes.append([x, h - y, -9, 1.15, 9])
         lid.append([x, h - y, 0, 2.6, 16.1])
         cuts.append([x, h - y, -1, 0.85, 16])
+    width = panel.get("cap_mm", 16)
+    opening = width + 0.7  # 0.35 mm of sliding clearance on each side
+    flange = width + 2.4
     for key in panel["keys"]:
         x, y = key["x"], h - key["y"]
-        cuts.append([x - 8.35, y - 8.35, 15, 16.7, 16.7, 4])
+        cuts.append([x - opening / 2, y - opening / 2, 15, opening, opening, 4])
     if panel["screen"]:
         x, y = panel["screen"]
         cuts.append([x - 13, h - y - 21, 15, 26, 15, 4])
@@ -43,8 +46,8 @@ def shapes(panel):
             (
                 [
                     [0, 0, 0, 2, 10.3],
-                    [-9.2, -9.2, 10.2, 18.4, 18.4, 1.4],
-                    [-8, -8, 11.5, 16, 16, 4],
+                    [-flange / 2, -flange / 2, 10.2, flange, flange, 1.4],
+                    [-width / 2, -width / 2, 11.5, width, width, 4],
                 ],
                 [],
             )

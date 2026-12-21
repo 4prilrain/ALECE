@@ -47,7 +47,8 @@ AVOID = {
     "联网": r"联网|上网|连接互联网|接入网络|云端|云服务器",
     "蓝牙": r"蓝牙|Bluetooth",
     "蜂鸣器": r"蜂鸣器|蜂鸣片",
-    "声音": r"发出声音|发声|响铃|出声|声音|提示音|蜂鸣声|扬声器|喇叭|音响",
+    "声音": r"发出声音|发声|响铃|出声|声音|提示音|蜂鸣声",
+    "外放": r"外放(?:扬声器|喇叭|音响)?|扬声器|喇叭|音响",
     "按钮": OBJECTS["按钮"],
 }
 EFFECTS = {
@@ -67,7 +68,7 @@ EFFECTS = {
 DIGITS = "零一二三四五六七八九"
 NUM = r"(?<![第.\d零一二两三四五六七八九十百])([1-9]\d{0,3}|[一二两三四五六七八九]?十[一二三四五六七八九]?|[一二两三四五六七八九])\s*"
 COUNTS = {
-    "按钮": r"(?:个|颗|枚|只|路)?(?:独立的?|实体|机械|物理|常开|图案|独立式){0,3}(?:按钮|按键|轻触开关|键(?!盘|启动|开关|操作|切换|控制|复位|播放))",
+    "按钮": r"(?:个|颗|枚|只|路)?(?:独立的?|实体|机械|物理|常开|图案|独立式|大号?|超大|小号?){0,3}(?:按钮|按键|轻触开关|键(?!盘|启动|开关|操作|切换|控制|复位|播放))",
     "旋钮": r"(?:个|颗|只)?(?:独立的?)?(?:旋钮|旋转编码器)",
     "指示灯": r"(?:个|颗|盏|只)?(?:独立的?)?(?:LED(?:灯)?|指示灯|小灯|灯珠)",
     "输出": r"路(?:独立的?)?(?:信号)?输出",
@@ -130,6 +131,13 @@ def quantities(part):
         return
     for label, noun in COUNTS.items():
         for match in re.finditer(NUM + noun, part, re.IGNORECASE):
+            # “F8键” and “F8键码” identify one function key, not eight buttons.
+            if (
+                label == "按钮"
+                and re.search(r"[Ff]$", part[: match.start()])
+                and match[1].isdigit()
+            ):
+                continue
             if not negated(part[: match.start()]):
                 yield Claim("count", label, quote, number(match[1]))
 
