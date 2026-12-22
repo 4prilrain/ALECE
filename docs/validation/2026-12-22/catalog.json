@@ -1,0 +1,4358 @@
+[
+  {
+    "batch": "lookup-20261222T082613Z-de600589",
+    "mpn": "0603WAF1001T5E",
+    "code": "C21190",
+    "maker": "UNI-ROYAL(厚声)",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "1kΩ",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082613Z-de600589",
+    "mpn": "0603WAF1002T5E",
+    "code": "C25804",
+    "maker": "UNI-ROYAL(厚声)",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "10kΩ",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082613Z-de600589",
+    "mpn": "0603WAF1003T5E",
+    "code": "C25803",
+    "maker": "UNI-ROYAL(厚声)",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "100kΩ",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082613Z-de600589",
+    "mpn": "0603WAF1501T5E",
+    "code": "C22843",
+    "maker": "UNI-ROYAL(厚声)",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "1.5kΩ",
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082613Z-de600589",
+    "mpn": "0603WAF270JT5E",
+    "code": "C25190",
+    "maker": "UNI-ROYAL(厚声)",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "27Ω",
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082613Z-de600589",
+    "mpn": "0603WAF3300T5E",
+    "code": "C23138",
+    "maker": "UNI-ROYAL(厚声)",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "330Ω",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082613Z-de600589",
+    "mpn": "0603WAF4701T5E",
+    "code": "C23162",
+    "maker": "UNI-ROYAL(厚声)",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "4.7kΩ",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082613Z-de600589",
+    "mpn": "0603WAF5101T5E",
+    "code": "C23186",
+    "maker": "UNI-ROYAL(厚声)",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "5.1kΩ",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082628Z-aacddaec",
+    "mpn": "1TS002A-2400-5000",
+    "code": "C318818",
+    "maker": "HYP(鸿源精密)",
+    "package": "插件,3.5x6mm",
+    "pins": [
+      [
+        "A",
+        "A"
+      ],
+      [
+        "B",
+        "B"
+      ]
+    ],
+    "pads": 2,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082628Z-aacddaec",
+    "mpn": "AD7606C-16BSTZ",
+    "code": "C5371769",
+    "maker": "ADI(亚德诺)",
+    "package": "LQFP-64(10x10)",
+    "pins": [
+      [
+        "1",
+        "AVCC"
+      ],
+      [
+        "2",
+        "AGND"
+      ],
+      [
+        "3",
+        "0S0"
+      ],
+      [
+        "4",
+        "0S1"
+      ],
+      [
+        "5",
+        "0S2"
+      ],
+      [
+        "6",
+        "PAR#/SER_SEL"
+      ],
+      [
+        "7",
+        "STBY#"
+      ],
+      [
+        "8",
+        "RANGE"
+      ],
+      [
+        "9",
+        "CONVST"
+      ],
+      [
+        "10",
+        "WR#"
+      ],
+      [
+        "11",
+        "RESET"
+      ],
+      [
+        "12",
+        "RD#/SCLK"
+      ],
+      [
+        "13",
+        "CS#"
+      ],
+      [
+        "14",
+        "BUSY"
+      ],
+      [
+        "15",
+        "FRSTDATA"
+      ],
+      [
+        "16",
+        "DB0"
+      ],
+      [
+        "17",
+        "DB1"
+      ],
+      [
+        "18",
+        "DB2"
+      ],
+      [
+        "19",
+        "DB3/DOUTE"
+      ],
+      [
+        "20",
+        "DB4/DOUTF"
+      ],
+      [
+        "21",
+        "DB5/DOUTG"
+      ],
+      [
+        "22",
+        "DB6/DOUTH"
+      ],
+      [
+        "23",
+        "VDRIVE"
+      ],
+      [
+        "24",
+        "DB7/DOUTA"
+      ],
+      [
+        "25",
+        "DB8/DOUTB"
+      ],
+      [
+        "26",
+        "AGND"
+      ],
+      [
+        "27",
+        "DB9/DOUTC"
+      ],
+      [
+        "28",
+        "DB10/DOUTD"
+      ],
+      [
+        "29",
+        "DB11/SDI"
+      ],
+      [
+        "30",
+        "DB12"
+      ],
+      [
+        "31",
+        "DB13"
+      ],
+      [
+        "32",
+        "DB14"
+      ],
+      [
+        "33",
+        "DB15"
+      ],
+      [
+        "34",
+        "REF_SELECT"
+      ],
+      [
+        "35",
+        "AGND"
+      ],
+      [
+        "36",
+        "REGCAP"
+      ],
+      [
+        "37",
+        "AVCC"
+      ],
+      [
+        "38",
+        "AVCC"
+      ],
+      [
+        "39",
+        "REGCAP"
+      ],
+      [
+        "40",
+        "AGND"
+      ],
+      [
+        "41",
+        "AGND"
+      ],
+      [
+        "42",
+        "REFIN/REFOUT"
+      ],
+      [
+        "43",
+        "REFGND"
+      ],
+      [
+        "44",
+        "REFCAPA"
+      ],
+      [
+        "45",
+        "REFCAPB"
+      ],
+      [
+        "46",
+        "REFGND"
+      ],
+      [
+        "47",
+        "AGND"
+      ],
+      [
+        "48",
+        "AVCC"
+      ],
+      [
+        "49",
+        "V1+"
+      ],
+      [
+        "50",
+        "V1-"
+      ],
+      [
+        "51",
+        "V2+"
+      ],
+      [
+        "52",
+        "V2-"
+      ],
+      [
+        "53",
+        "V3+"
+      ],
+      [
+        "54",
+        "V3-"
+      ],
+      [
+        "55",
+        "V4+"
+      ],
+      [
+        "56",
+        "V4-"
+      ],
+      [
+        "57",
+        "V5+"
+      ],
+      [
+        "58",
+        "V5-"
+      ],
+      [
+        "59",
+        "V6+"
+      ],
+      [
+        "60",
+        "V6-"
+      ],
+      [
+        "61",
+        "V7+"
+      ],
+      [
+        "62",
+        "V7-"
+      ],
+      [
+        "63",
+        "V8+"
+      ],
+      [
+        "64",
+        "V8-"
+      ]
+    ],
+    "pads": 64,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": false,
+    "differences": [
+      "3 脚：库名 0S0，手册 OS0",
+      "4 脚：库名 0S1，手册 OS1",
+      "5 脚：库名 0S2，手册 OS2"
+    ]
+  },
+  {
+    "batch": "lookup-20261222T082628Z-aacddaec",
+    "mpn": "ADS131M08IPBS",
+    "code": "C2685451",
+    "maker": "TI(德州仪器)",
+    "package": "TQFP-32(5x5)",
+    "pins": [
+      [
+        "1",
+        "AIN2P"
+      ],
+      [
+        "2",
+        "AIN2N"
+      ],
+      [
+        "3",
+        "AIN3N"
+      ],
+      [
+        "4",
+        "AIN3P"
+      ],
+      [
+        "5",
+        "AIN4P"
+      ],
+      [
+        "6",
+        "AIN4N"
+      ],
+      [
+        "7",
+        "AIN5N"
+      ],
+      [
+        "8",
+        "AIN5P"
+      ],
+      [
+        "9",
+        "AIN6P"
+      ],
+      [
+        "10",
+        "AIN6N"
+      ],
+      [
+        "11",
+        "AIN7N"
+      ],
+      [
+        "12",
+        "AIN7P"
+      ],
+      [
+        "13",
+        "AGND"
+      ],
+      [
+        "14",
+        "REFIN"
+      ],
+      [
+        "15",
+        "AVDD"
+      ],
+      [
+        "16",
+        "SYNC#/RESET#"
+      ],
+      [
+        "17",
+        "CS#"
+      ],
+      [
+        "18",
+        "DRDY#"
+      ],
+      [
+        "19",
+        "SCLK"
+      ],
+      [
+        "20",
+        "DOUT"
+      ],
+      [
+        "21",
+        "DIN"
+      ],
+      [
+        "22",
+        "XTAL2"
+      ],
+      [
+        "23",
+        "STAL1/CLKIN"
+      ],
+      [
+        "24",
+        "CAP"
+      ],
+      [
+        "25",
+        "DGND"
+      ],
+      [
+        "26",
+        "DVDD"
+      ],
+      [
+        "27",
+        "NC"
+      ],
+      [
+        "28",
+        "AGND"
+      ],
+      [
+        "29",
+        "AIN0P"
+      ],
+      [
+        "30",
+        "AIN0N"
+      ],
+      [
+        "31",
+        "AIN1N"
+      ],
+      [
+        "32",
+        "AIN1P"
+      ]
+    ],
+    "pads": 32,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082628Z-aacddaec",
+    "mpn": "AMS1117-3.3",
+    "code": "C2891839",
+    "maker": "YONGYUTAI(永裕泰)",
+    "package": "SOT-223",
+    "pins": [
+      [
+        "1",
+        "ADJ(GND)"
+      ],
+      [
+        "2",
+        "VOUT"
+      ],
+      [
+        "3",
+        "VIN"
+      ],
+      [
+        "4",
+        "VOUT"
+      ]
+    ],
+    "pads": 4,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082628Z-aacddaec",
+    "mpn": "AO3400A",
+    "code": "C20917",
+    "maker": "AOS",
+    "package": "SOT-23",
+    "pins": [
+      [
+        "3",
+        "D"
+      ],
+      [
+        "1",
+        "G"
+      ],
+      [
+        "2",
+        "S"
+      ]
+    ],
+    "pads": 3,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082628Z-aacddaec",
+    "mpn": "AO3401A",
+    "code": "C5224202",
+    "maker": "ElecSuper(静芯)",
+    "package": "SOT-23-3L",
+    "pins": [
+      [
+        "2",
+        "S"
+      ],
+      [
+        "1",
+        "G"
+      ],
+      [
+        "3",
+        "D"
+      ]
+    ],
+    "pads": 3,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082628Z-aacddaec",
+    "mpn": "AT24C02C-SSHM-T",
+    "code": "C6203",
+    "maker": "MICROCHIP(美国微芯)",
+    "package": "SOIC-8",
+    "pins": [
+      [
+        "1",
+        "A0"
+      ],
+      [
+        "2",
+        "A1"
+      ],
+      [
+        "3",
+        "A2"
+      ],
+      [
+        "4",
+        "GND"
+      ],
+      [
+        "5",
+        "SDA"
+      ],
+      [
+        "6",
+        "SCL"
+      ],
+      [
+        "7",
+        "WP"
+      ],
+      [
+        "8",
+        "VCC"
+      ]
+    ],
+    "pads": 8,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082628Z-aacddaec",
+    "mpn": "B-2100S05P-A110",
+    "code": "C124379",
+    "maker": "Ckmtw(灿科盟)",
+    "package": "插件,P=2.54mm",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "2",
+        "2"
+      ],
+      [
+        "3",
+        "3"
+      ],
+      [
+        "4",
+        "4"
+      ],
+      [
+        "5",
+        "5"
+      ]
+    ],
+    "pads": 5,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082643Z-6e82f290",
+    "mpn": "BH1750FVI-TR",
+    "code": "C78960",
+    "maker": "ROHM(罗姆)",
+    "package": "WSOF-6",
+    "pins": [
+      [
+        "1",
+        "VCC"
+      ],
+      [
+        "2",
+        "ADDR"
+      ],
+      [
+        "3",
+        "GND"
+      ],
+      [
+        "4",
+        "SDA"
+      ],
+      [
+        "5",
+        "DVI"
+      ],
+      [
+        "6",
+        "SCL"
+      ],
+      [
+        "7",
+        "EP"
+      ]
+    ],
+    "pads": 7,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082643Z-6e82f290",
+    "mpn": "BME280",
+    "code": "C92489",
+    "maker": "Bosch(博世)",
+    "package": "LGA-8(2.5x2.5)",
+    "pins": [
+      [
+        "1",
+        "GND"
+      ],
+      [
+        "2",
+        "CSB"
+      ],
+      [
+        "3",
+        "SDI"
+      ],
+      [
+        "4",
+        "SCK"
+      ],
+      [
+        "5",
+        "SDO"
+      ],
+      [
+        "6",
+        "VDDIO"
+      ],
+      [
+        "7",
+        "GND"
+      ],
+      [
+        "8",
+        "VDD"
+      ]
+    ],
+    "pads": 8,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082643Z-6e82f290",
+    "mpn": "CH340C",
+    "code": "C84681",
+    "maker": "WCH(沁恒)",
+    "package": "SOP-16",
+    "pins": [
+      [
+        "1",
+        "GND"
+      ],
+      [
+        "2",
+        "TXD"
+      ],
+      [
+        "3",
+        "RXD"
+      ],
+      [
+        "4",
+        "V3"
+      ],
+      [
+        "5",
+        "D+"
+      ],
+      [
+        "6",
+        "D-"
+      ],
+      [
+        "7",
+        "NC."
+      ],
+      [
+        "8",
+        "OUT#"
+      ],
+      [
+        "9",
+        "CTS#"
+      ],
+      [
+        "10",
+        "DSR#"
+      ],
+      [
+        "11",
+        "RI#"
+      ],
+      [
+        "12",
+        "DCD#"
+      ],
+      [
+        "13",
+        "DTR#"
+      ],
+      [
+        "14",
+        "RTS#"
+      ],
+      [
+        "15",
+        "R232"
+      ],
+      [
+        "16",
+        "VCC"
+      ]
+    ],
+    "pads": 16,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082643Z-6e82f290",
+    "mpn": "CL10A105KO8NNNC",
+    "code": "C1592",
+    "maker": "SAMSUNG(三星)",
+    "package": "0603",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "2",
+        "2"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "1uF",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082643Z-6e82f290",
+    "mpn": "CL10A106KP8NNNC",
+    "code": "C19702",
+    "maker": "SAMSUNG(三星)",
+    "package": "0603",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "2",
+        "2"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "10uF",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082643Z-6e82f290",
+    "mpn": "CL10A475KP8NNNC",
+    "code": "C1705",
+    "maker": "SAMSUNG(三星)",
+    "package": "0603",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "2",
+        "2"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "4.7uF",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082643Z-6e82f290",
+    "mpn": "CL10B104KB8NNNC",
+    "code": "C1591",
+    "maker": "SAMSUNG(三星)",
+    "package": "0603",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "2",
+        "2"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "100nF",
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082643Z-6e82f290",
+    "mpn": "CL10C150JB8NNNC",
+    "code": "C1644",
+    "maker": "SAMSUNG(三星)",
+    "package": "0603",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "2",
+        "2"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "15pF",
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082659Z-88f3f069",
+    "mpn": "DRV8833PWPR",
+    "code": "C50506",
+    "maker": "TI(德州仪器)",
+    "package": "TSSOP-16-EP",
+    "pins": [
+      [
+        "1",
+        "nSleep"
+      ],
+      [
+        "2",
+        "AOUT1"
+      ],
+      [
+        "3",
+        "AISEN"
+      ],
+      [
+        "4",
+        "AOUT2"
+      ],
+      [
+        "5",
+        "BOUT2"
+      ],
+      [
+        "6",
+        "BISEN"
+      ],
+      [
+        "7",
+        "BOUT1"
+      ],
+      [
+        "8",
+        "nFault"
+      ],
+      [
+        "9",
+        "BIN1"
+      ],
+      [
+        "10",
+        "BIN2"
+      ],
+      [
+        "11",
+        "VCP"
+      ],
+      [
+        "12",
+        "VM"
+      ],
+      [
+        "13",
+        "GND"
+      ],
+      [
+        "14",
+        "VINT"
+      ],
+      [
+        "15",
+        "AIN2"
+      ],
+      [
+        "16",
+        "AIN1"
+      ],
+      [
+        "17",
+        "GND"
+      ]
+    ],
+    "pads": 17,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082659Z-88f3f069",
+    "mpn": "ES8311",
+    "code": "C962342",
+    "maker": "Everest-semi(顺芯)",
+    "package": "QFN-20-EP(3x3)",
+    "pins": [
+      [
+        "1",
+        "CCLK"
+      ],
+      [
+        "2",
+        "MCLK"
+      ],
+      [
+        "3",
+        "PVDD"
+      ],
+      [
+        "4",
+        "DVDD"
+      ],
+      [
+        "5",
+        "DGND"
+      ],
+      [
+        "6",
+        "SCLK/DMIC_SCL"
+      ],
+      [
+        "7",
+        "ASDOUT"
+      ],
+      [
+        "8",
+        "LRCK"
+      ],
+      [
+        "9",
+        "DSDIN"
+      ],
+      [
+        "10",
+        "AGND"
+      ],
+      [
+        "11",
+        "AVDD"
+      ],
+      [
+        "12",
+        "OUTP"
+      ],
+      [
+        "13",
+        "OUTN"
+      ],
+      [
+        "14",
+        "DACVREF"
+      ],
+      [
+        "15",
+        "ADCVREF"
+      ],
+      [
+        "16",
+        "VMID"
+      ],
+      [
+        "17",
+        "MIC1N"
+      ],
+      [
+        "18",
+        "MIC1P/DMIC_SDA"
+      ],
+      [
+        "19",
+        "CDATA"
+      ],
+      [
+        "20",
+        "CE"
+      ],
+      [
+        "21",
+        "EP"
+      ]
+    ],
+    "pads": 21,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082659Z-88f3f069",
+    "mpn": "ES8388",
+    "code": "C365736",
+    "maker": "Everest-semi(顺芯)",
+    "package": "QFN-28-EP(4x4)",
+    "pins": [
+      [
+        "1",
+        "MCLK"
+      ],
+      [
+        "2",
+        "DVDD"
+      ],
+      [
+        "3",
+        "PVDD"
+      ],
+      [
+        "4",
+        "DGND"
+      ],
+      [
+        "5",
+        "SCLK"
+      ],
+      [
+        "6",
+        "DSDIN"
+      ],
+      [
+        "7",
+        "LRCK"
+      ],
+      [
+        "8",
+        "ASDOUT"
+      ],
+      [
+        "9",
+        "NC"
+      ],
+      [
+        "10",
+        "VREF"
+      ],
+      [
+        "11",
+        "ROUT1"
+      ],
+      [
+        "12",
+        "LOUT1"
+      ],
+      [
+        "13",
+        "HPGND"
+      ],
+      [
+        "14",
+        "ROUT2"
+      ],
+      [
+        "15",
+        "LOUT2"
+      ],
+      [
+        "16",
+        "HPVDD"
+      ],
+      [
+        "17",
+        "AVDD"
+      ],
+      [
+        "18",
+        "AGND"
+      ],
+      [
+        "19",
+        "ADCVREF"
+      ],
+      [
+        "20",
+        "VMID"
+      ],
+      [
+        "21",
+        "RIN2"
+      ],
+      [
+        "22",
+        "LIN2"
+      ],
+      [
+        "23",
+        "RIN1"
+      ],
+      [
+        "24",
+        "LIN1"
+      ],
+      [
+        "25",
+        "NC"
+      ],
+      [
+        "26",
+        "CE"
+      ],
+      [
+        "27",
+        "CDATA"
+      ],
+      [
+        "28",
+        "CCLK"
+      ],
+      [
+        "29",
+        "EP"
+      ]
+    ],
+    "pads": 29,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082659Z-88f3f069",
+    "mpn": "ESP32-C3-MINI-1-H4X",
+    "code": "C41349510",
+    "maker": "ESPRESSIF(乐鑫)",
+    "package": "SMD,16.6x13.2mm",
+    "pins": [
+      [
+        "53",
+        "GND"
+      ],
+      [
+        "52",
+        "GND"
+      ],
+      [
+        "51",
+        "GND"
+      ],
+      [
+        "50",
+        "GND"
+      ],
+      [
+        "49",
+        "GND"
+      ],
+      [
+        "48",
+        "GND"
+      ],
+      [
+        "47",
+        "GND"
+      ],
+      [
+        "46",
+        "GND"
+      ],
+      [
+        "45",
+        "GND"
+      ],
+      [
+        "44",
+        "GND"
+      ],
+      [
+        "43",
+        "GND"
+      ],
+      [
+        "42",
+        "GND"
+      ],
+      [
+        "41",
+        "GND"
+      ],
+      [
+        "40",
+        "GND"
+      ],
+      [
+        "39",
+        "GND"
+      ],
+      [
+        "38",
+        "GND"
+      ],
+      [
+        "37",
+        "GND"
+      ],
+      [
+        "36",
+        "GND"
+      ],
+      [
+        "35",
+        "NC"
+      ],
+      [
+        "34",
+        "NC"
+      ],
+      [
+        "33",
+        "NC"
+      ],
+      [
+        "32",
+        "NC"
+      ],
+      [
+        "31",
+        "TXD0"
+      ],
+      [
+        "30",
+        "RXD0"
+      ],
+      [
+        "29",
+        "NC"
+      ],
+      [
+        "28",
+        "NC"
+      ],
+      [
+        "27",
+        "IO19"
+      ],
+      [
+        "26",
+        "IO18"
+      ],
+      [
+        "25",
+        "NC"
+      ],
+      [
+        "24",
+        "NC"
+      ],
+      [
+        "23",
+        "IO9"
+      ],
+      [
+        "22",
+        "IO8"
+      ],
+      [
+        "21",
+        "IO7"
+      ],
+      [
+        "20",
+        "IO6"
+      ],
+      [
+        "19",
+        "IO5"
+      ],
+      [
+        "18",
+        "IO4"
+      ],
+      [
+        "17",
+        "NC"
+      ],
+      [
+        "16",
+        "IO10"
+      ],
+      [
+        "15",
+        "NC"
+      ],
+      [
+        "14",
+        "GND"
+      ],
+      [
+        "13",
+        "IO1"
+      ],
+      [
+        "12",
+        "IO0"
+      ],
+      [
+        "11",
+        "GND"
+      ],
+      [
+        "10",
+        "NC"
+      ],
+      [
+        "9",
+        "NC"
+      ],
+      [
+        "8",
+        "EN"
+      ],
+      [
+        "7",
+        "NC"
+      ],
+      [
+        "6",
+        "IO3"
+      ],
+      [
+        "5",
+        "IO2"
+      ],
+      [
+        "4",
+        "NC"
+      ],
+      [
+        "3",
+        "3V3"
+      ],
+      [
+        "2",
+        "GND"
+      ],
+      [
+        "1",
+        "GND"
+      ]
+    ],
+    "pads": 61,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082659Z-88f3f069",
+    "mpn": "ESP32-S3-WROOM-1-N16R8",
+    "code": "C2913202",
+    "maker": "ESPRESSIF(乐鑫)",
+    "package": "SMD,25.5x18mm",
+    "pins": [
+      [
+        "1",
+        "GND"
+      ],
+      [
+        "2",
+        "3V3"
+      ],
+      [
+        "3",
+        "EN"
+      ],
+      [
+        "4",
+        "IO4"
+      ],
+      [
+        "5",
+        "IO5"
+      ],
+      [
+        "6",
+        "IO6"
+      ],
+      [
+        "7",
+        "IO7"
+      ],
+      [
+        "8",
+        "IO15"
+      ],
+      [
+        "9",
+        "IO16"
+      ],
+      [
+        "10",
+        "IO17"
+      ],
+      [
+        "11",
+        "IO18"
+      ],
+      [
+        "12",
+        "IO8"
+      ],
+      [
+        "13",
+        "IO19"
+      ],
+      [
+        "14",
+        "IO20"
+      ],
+      [
+        "15",
+        "IO3"
+      ],
+      [
+        "16",
+        "IO46"
+      ],
+      [
+        "17",
+        "IO9"
+      ],
+      [
+        "18",
+        "IO10"
+      ],
+      [
+        "19",
+        "IO11"
+      ],
+      [
+        "20",
+        "IO12"
+      ],
+      [
+        "21",
+        "IO13"
+      ],
+      [
+        "22",
+        "IO14"
+      ],
+      [
+        "23",
+        "IO21"
+      ],
+      [
+        "24",
+        "IO47"
+      ],
+      [
+        "25",
+        "IO48"
+      ],
+      [
+        "26",
+        "IO45"
+      ],
+      [
+        "27",
+        "IO0"
+      ],
+      [
+        "28",
+        "IO35"
+      ],
+      [
+        "29",
+        "IO36"
+      ],
+      [
+        "30",
+        "IO37"
+      ],
+      [
+        "31",
+        "IO38"
+      ],
+      [
+        "32",
+        "IO39"
+      ],
+      [
+        "33",
+        "IO40"
+      ],
+      [
+        "34",
+        "IO41"
+      ],
+      [
+        "35",
+        "IO42"
+      ],
+      [
+        "36",
+        "RXD0"
+      ],
+      [
+        "37",
+        "TXD0"
+      ],
+      [
+        "38",
+        "IO2"
+      ],
+      [
+        "39",
+        "IO1"
+      ],
+      [
+        "40",
+        "GND"
+      ],
+      [
+        "41",
+        "GND"
+      ]
+    ],
+    "pads": 49,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082659Z-88f3f069",
+    "mpn": "ESP32-WROOM-32E-N4",
+    "code": "C701341",
+    "maker": "ESPRESSIF(乐鑫)",
+    "package": "SMD,25.5x18mm",
+    "pins": [
+      [
+        "1",
+        "GND"
+      ],
+      [
+        "2",
+        "3V3"
+      ],
+      [
+        "3",
+        "EN"
+      ],
+      [
+        "4",
+        "SENSOR_VP"
+      ],
+      [
+        "5",
+        "SENSOR_VN"
+      ],
+      [
+        "6",
+        "IO34"
+      ],
+      [
+        "7",
+        "IO35"
+      ],
+      [
+        "8",
+        "IO32"
+      ],
+      [
+        "9",
+        "IO33"
+      ],
+      [
+        "10",
+        "IO25"
+      ],
+      [
+        "11",
+        "IO26"
+      ],
+      [
+        "12",
+        "IO27"
+      ],
+      [
+        "13",
+        "IO14"
+      ],
+      [
+        "14",
+        "IO12"
+      ],
+      [
+        "15",
+        "GND"
+      ],
+      [
+        "16",
+        "IO13"
+      ],
+      [
+        "17",
+        "NC"
+      ],
+      [
+        "18",
+        "NC"
+      ],
+      [
+        "19",
+        "NC"
+      ],
+      [
+        "20",
+        "NC"
+      ],
+      [
+        "21",
+        "NC"
+      ],
+      [
+        "22",
+        "NC"
+      ],
+      [
+        "23",
+        "IO15"
+      ],
+      [
+        "24",
+        "IO2"
+      ],
+      [
+        "25",
+        "IO0"
+      ],
+      [
+        "26",
+        "IO4"
+      ],
+      [
+        "27",
+        "IO16"
+      ],
+      [
+        "28",
+        "IO17"
+      ],
+      [
+        "29",
+        "IO5"
+      ],
+      [
+        "30",
+        "IO18"
+      ],
+      [
+        "31",
+        "IO19"
+      ],
+      [
+        "32",
+        "NC"
+      ],
+      [
+        "33",
+        "IO21"
+      ],
+      [
+        "34",
+        "RXD0"
+      ],
+      [
+        "35",
+        "TXD0"
+      ],
+      [
+        "36",
+        "IO22"
+      ],
+      [
+        "37",
+        "IO23"
+      ],
+      [
+        "38",
+        "GND"
+      ],
+      [
+        "39",
+        "GND"
+      ]
+    ],
+    "pads": 47,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082659Z-88f3f069",
+    "mpn": "GL5528",
+    "code": "C125627",
+    "maker": "森霸",
+    "package": "插件,P=3mm",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082659Z-88f3f069",
+    "mpn": "HT1621B",
+    "code": "C7532",
+    "maker": "HOLTEK(合泰/盛群)",
+    "package": "LQFP-48(7x7)",
+    "pins": [
+      [
+        "1",
+        "CS#"
+      ],
+      [
+        "2",
+        "RD#"
+      ],
+      [
+        "3",
+        "WR#"
+      ],
+      [
+        "4",
+        "DATA"
+      ],
+      [
+        "5",
+        "VSS"
+      ],
+      [
+        "6",
+        "OSCO"
+      ],
+      [
+        "7",
+        "OSCI"
+      ],
+      [
+        "8",
+        "VLCD"
+      ],
+      [
+        "9",
+        "VDD"
+      ],
+      [
+        "10",
+        "IRQ#"
+      ],
+      [
+        "11",
+        "BZ"
+      ],
+      [
+        "12",
+        "BZ#"
+      ],
+      [
+        "13",
+        "COM0"
+      ],
+      [
+        "14",
+        "COM1"
+      ],
+      [
+        "15",
+        "COM2"
+      ],
+      [
+        "16",
+        "COM3"
+      ],
+      [
+        "17",
+        "SEG31"
+      ],
+      [
+        "18",
+        "SEG30"
+      ],
+      [
+        "19",
+        "SEG29"
+      ],
+      [
+        "20",
+        "SEG27"
+      ],
+      [
+        "21",
+        "SEG28"
+      ],
+      [
+        "22",
+        "SEG26"
+      ],
+      [
+        "23",
+        "SEG25"
+      ],
+      [
+        "24",
+        "SEG24"
+      ],
+      [
+        "25",
+        "SEG23"
+      ],
+      [
+        "26",
+        "SEG22"
+      ],
+      [
+        "27",
+        "SEG21"
+      ],
+      [
+        "28",
+        "SEG20"
+      ],
+      [
+        "29",
+        "SEG19"
+      ],
+      [
+        "30",
+        "SEG18"
+      ],
+      [
+        "31",
+        "SEG17"
+      ],
+      [
+        "32",
+        "SEG16"
+      ],
+      [
+        "33",
+        "SEG15"
+      ],
+      [
+        "34",
+        "SEG14"
+      ],
+      [
+        "35",
+        "SEG13"
+      ],
+      [
+        "36",
+        "SEG12"
+      ],
+      [
+        "37",
+        "SEG11"
+      ],
+      [
+        "38",
+        "SEG10"
+      ],
+      [
+        "39",
+        "SEG9"
+      ],
+      [
+        "40",
+        "SEG8"
+      ],
+      [
+        "41",
+        "SEG7"
+      ],
+      [
+        "42",
+        "SEG6"
+      ],
+      [
+        "43",
+        "SEG5"
+      ],
+      [
+        "44",
+        "SEG4"
+      ],
+      [
+        "45",
+        "SEG3"
+      ],
+      [
+        "46",
+        "SEG2"
+      ],
+      [
+        "47",
+        "SEG1"
+      ],
+      [
+        "48",
+        "SEG0"
+      ]
+    ],
+    "pads": 48,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082715Z-b7e38366",
+    "mpn": "INA226AIDGSR",
+    "code": "C49851",
+    "maker": "TI(德州仪器)",
+    "package": "VSSOP-10",
+    "pins": [
+      [
+        "1",
+        "A1"
+      ],
+      [
+        "2",
+        "A0"
+      ],
+      [
+        "3",
+        "Alert"
+      ],
+      [
+        "4",
+        "SDA"
+      ],
+      [
+        "5",
+        "SCL"
+      ],
+      [
+        "6",
+        "VS+"
+      ],
+      [
+        "7",
+        "GND"
+      ],
+      [
+        "8",
+        "VBUS"
+      ],
+      [
+        "9",
+        "VIN-"
+      ],
+      [
+        "10",
+        "VIN+"
+      ]
+    ],
+    "pads": 10,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": false,
+    "differences": [
+      "6 脚：库名 VS+，手册 VS",
+      "9 脚：库名 VIN-，手册 IN-",
+      "10 脚：库名 VIN+，手册 IN+"
+    ]
+  },
+  {
+    "batch": "lookup-20261222T082715Z-b7e38366",
+    "mpn": "IP5306",
+    "code": "C181692",
+    "maker": "INJOINIC(英集芯)",
+    "package": "ESOP-8",
+    "pins": [
+      [
+        "1",
+        "VIN"
+      ],
+      [
+        "2",
+        "LED1"
+      ],
+      [
+        "3",
+        "LED2"
+      ],
+      [
+        "4",
+        "LED3"
+      ],
+      [
+        "5",
+        "KEY"
+      ],
+      [
+        "6",
+        "BAT"
+      ],
+      [
+        "7",
+        "SW"
+      ],
+      [
+        "8",
+        "VOUT"
+      ],
+      [
+        "9",
+        "EP"
+      ]
+    ],
+    "pads": 9,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082715Z-b7e38366",
+    "mpn": "KT-0603R",
+    "code": "C2286",
+    "maker": "KENTO",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "K"
+      ],
+      [
+        "1",
+        "A"
+      ]
+    ],
+    "pads": 2,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082715Z-b7e38366",
+    "mpn": "LSM6DS3TR-C",
+    "code": "C967633",
+    "maker": "ST(意法半导体)",
+    "package": "LGA-14(2.5x3)",
+    "pins": [
+      [
+        "1",
+        "SDO/SA0"
+      ],
+      [
+        "2",
+        "SDx"
+      ],
+      [
+        "3",
+        "SCx"
+      ],
+      [
+        "4",
+        "INT1"
+      ],
+      [
+        "5",
+        "VDDIO"
+      ],
+      [
+        "6",
+        "GND"
+      ],
+      [
+        "7",
+        "GND"
+      ],
+      [
+        "8",
+        "VDD"
+      ],
+      [
+        "9",
+        "INT2"
+      ],
+      [
+        "10",
+        "NC"
+      ],
+      [
+        "11",
+        "NC"
+      ],
+      [
+        "12",
+        "CS"
+      ],
+      [
+        "13",
+        "SCL"
+      ],
+      [
+        "14",
+        "SDA"
+      ]
+    ],
+    "pads": 14,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082715Z-b7e38366",
+    "mpn": "MAX98357AETE+T",
+    "code": "C910544",
+    "maker": "ADI(亚德诺)/MAXIM(美信)",
+    "package": "TQFN-16-EP(3x3)",
+    "pins": [
+      [
+        "1",
+        "DIN"
+      ],
+      [
+        "2",
+        "GAIN_SLOT"
+      ],
+      [
+        "3",
+        "GND"
+      ],
+      [
+        "4",
+        "SD_MODE#"
+      ],
+      [
+        "5",
+        "N.C."
+      ],
+      [
+        "6",
+        "N.C."
+      ],
+      [
+        "7",
+        "VDD"
+      ],
+      [
+        "8",
+        "VDD"
+      ],
+      [
+        "9",
+        "OUTP"
+      ],
+      [
+        "10",
+        "OUTN"
+      ],
+      [
+        "11",
+        "GND"
+      ],
+      [
+        "12",
+        "N.C."
+      ],
+      [
+        "13",
+        "N.C."
+      ],
+      [
+        "14",
+        "LRCLK"
+      ],
+      [
+        "15",
+        "GND"
+      ],
+      [
+        "16",
+        "BCLK"
+      ],
+      [
+        "17",
+        "EP"
+      ]
+    ],
+    "pads": 17,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082715Z-b7e38366",
+    "mpn": "MCP6002T-I/SN",
+    "code": "C7377",
+    "maker": "MICROCHIP(美国微芯)",
+    "package": "SOIC-8",
+    "pins": [
+      [
+        "1",
+        "OUTA"
+      ],
+      [
+        "2",
+        "-INA"
+      ],
+      [
+        "3",
+        "+INA"
+      ],
+      [
+        "4",
+        "-VSS"
+      ],
+      [
+        "5",
+        "+INB"
+      ],
+      [
+        "6",
+        "-INB"
+      ],
+      [
+        "7",
+        "OUTB"
+      ],
+      [
+        "8",
+        "VDD"
+      ]
+    ],
+    "pads": 8,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082715Z-b7e38366",
+    "mpn": "MCP73831T-2ACI/OT",
+    "code": "C424093",
+    "maker": "MICROCHIP(美国微芯)",
+    "package": "SOT-23-5",
+    "pins": [
+      [
+        "1",
+        "STAT"
+      ],
+      [
+        "2",
+        "VSS"
+      ],
+      [
+        "3",
+        "VBAT"
+      ],
+      [
+        "4",
+        "VDD"
+      ],
+      [
+        "5",
+        "PROG"
+      ]
+    ],
+    "pads": 5,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082715Z-b7e38366",
+    "mpn": "ME6211C33M5G-N",
+    "code": "C82942",
+    "maker": "MICRONE(南京微盟)",
+    "package": "SOT-23-5",
+    "pins": [
+      [
+        "1",
+        "VIN"
+      ],
+      [
+        "2",
+        "VSS"
+      ],
+      [
+        "3",
+        "CE"
+      ],
+      [
+        "4",
+        "NC"
+      ],
+      [
+        "5",
+        "VOUT"
+      ]
+    ],
+    "pads": 5,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082729Z-256d0058",
+    "mpn": "MMBT3904LT1G",
+    "code": "C81464",
+    "maker": "onsemi(安森美)",
+    "package": "SOT-23",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "3",
+        "3"
+      ],
+      [
+        "2",
+        "2"
+      ]
+    ],
+    "pads": 3,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082729Z-256d0058",
+    "mpn": "NRF52840-QIAA-F-R7",
+    "code": "C3606858",
+    "maker": "NORDIC",
+    "package": "QFN-73(7x7)",
+    "pins": [
+      [
+        "A8",
+        "P0.31/AIN7"
+      ],
+      [
+        "A10",
+        "P0.29/AIN5"
+      ],
+      [
+        "A12",
+        "P0.02/AIN0"
+      ],
+      [
+        "A14",
+        "P1.15"
+      ],
+      [
+        "A16",
+        "P1.13"
+      ],
+      [
+        "A18",
+        "DEC2"
+      ],
+      [
+        "A20",
+        "P1.10"
+      ],
+      [
+        "A22",
+        "VDD"
+      ],
+      [
+        "A23",
+        "XC2"
+      ],
+      [
+        "B1",
+        "VDD"
+      ],
+      [
+        "B3",
+        "DCC"
+      ],
+      [
+        "B5",
+        "DEC4"
+      ],
+      [
+        "B7",
+        "VSS"
+      ],
+      [
+        "B9",
+        "P0.30/AIN6"
+      ],
+      [
+        "B11",
+        "P0.28/AIN4"
+      ],
+      [
+        "B13",
+        "P0.03/AIN1"
+      ],
+      [
+        "B15",
+        "P1.14"
+      ],
+      [
+        "B17",
+        "P1.12"
+      ],
+      [
+        "B19",
+        "P1.11"
+      ],
+      [
+        "B24",
+        "XC1"
+      ],
+      [
+        "C1",
+        "DEC1"
+      ],
+      [
+        "D2",
+        "P0.00/XL1"
+      ],
+      [
+        "D23",
+        "DEC3"
+      ],
+      [
+        "E24",
+        "DEC6"
+      ],
+      [
+        "F2",
+        "P0.01/XL2"
+      ],
+      [
+        "F23",
+        "VSS_PA"
+      ],
+      [
+        "G1",
+        "P0.26"
+      ],
+      [
+        "H2",
+        "P0.27"
+      ],
+      [
+        "H23",
+        "ANT"
+      ],
+      [
+        "J1",
+        "P0.04/AIN2"
+      ],
+      [
+        "J24",
+        "P0.10/NFC2"
+      ],
+      [
+        "K2",
+        "P0.05/AIN3"
+      ],
+      [
+        "L1",
+        "P0.06"
+      ],
+      [
+        "L24",
+        "P0.09/NFC1"
+      ],
+      [
+        "M2",
+        "P0.07/TRACECLK"
+      ],
+      [
+        "N1",
+        "P0.08"
+      ],
+      [
+        "N24",
+        "DEC5"
+      ],
+      [
+        "P2",
+        "P1.08"
+      ],
+      [
+        "P23",
+        "P1.07"
+      ],
+      [
+        "R1",
+        "P1.09/TRACEDATA3"
+      ],
+      [
+        "R24",
+        "P1.06"
+      ],
+      [
+        "T2",
+        "P0.11"
+      ],
+      [
+        "T23",
+        "P1.05"
+      ],
+      [
+        "U1",
+        "P0.12/TRACEDATA1"
+      ],
+      [
+        "U24",
+        "P1.04"
+      ],
+      [
+        "V23",
+        "P1.03"
+      ],
+      [
+        "W1",
+        "VDD"
+      ],
+      [
+        "W24",
+        "P1.02"
+      ],
+      [
+        "Y2",
+        "VDDH"
+      ],
+      [
+        "Y23",
+        "P1.01"
+      ],
+      [
+        "AA24",
+        "SWDCLK"
+      ],
+      [
+        "AB2",
+        "DCCH"
+      ],
+      [
+        "AC5",
+        "DECUSB"
+      ],
+      [
+        "AC9",
+        "P0.14"
+      ],
+      [
+        "AC11",
+        "P0.16"
+      ],
+      [
+        "AC13",
+        "P0.18/nRESET"
+      ],
+      [
+        "AC15",
+        "P0.19"
+      ],
+      [
+        "AC17",
+        "P0.21"
+      ],
+      [
+        "AC19",
+        "P0.23"
+      ],
+      [
+        "AC21",
+        "P0.25"
+      ],
+      [
+        "AC24",
+        "SWDIO"
+      ],
+      [
+        "AD2",
+        "VBUS"
+      ],
+      [
+        "AD4",
+        "D-"
+      ],
+      [
+        "AD6",
+        "D+"
+      ],
+      [
+        "AD8",
+        "P0.13"
+      ],
+      [
+        "AD10",
+        "P0.15"
+      ],
+      [
+        "AD12",
+        "P0.17"
+      ],
+      [
+        "AD14",
+        "VDD"
+      ],
+      [
+        "AD16",
+        "P0.20"
+      ],
+      [
+        "AD18",
+        "P0.22"
+      ],
+      [
+        "AD20",
+        "P0.24"
+      ],
+      [
+        "AD22",
+        "P1.00/TRACEDATA0"
+      ],
+      [
+        "AD23",
+        "VDD"
+      ],
+      [
+        "0",
+        "EP"
+      ]
+    ],
+    "pads": 74,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082729Z-256d0058",
+    "mpn": "OPT3001DNPR",
+    "code": "C90462",
+    "maker": "TI(德州仪器)",
+    "package": "USON-6-EP(2.1x2.1)",
+    "pins": [
+      [
+        "1",
+        "VDD"
+      ],
+      [
+        "2",
+        "ADDR"
+      ],
+      [
+        "3",
+        "GND"
+      ],
+      [
+        "4",
+        "SCL"
+      ],
+      [
+        "5",
+        "INT"
+      ],
+      [
+        "6",
+        "SDA"
+      ],
+      [
+        "7",
+        "EP"
+      ]
+    ],
+    "pads": 7,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082729Z-256d0058",
+    "mpn": "PESD5V0S1BL",
+    "code": "C2912556",
+    "maker": "TECH PUBLIC(台舟)",
+    "package": "DFN1006-2(0402)",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "2",
+        "2"
+      ]
+    ],
+    "pads": 2,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082729Z-256d0058",
+    "mpn": "PJ-320A",
+    "code": "C2884926",
+    "maker": "XKB Connection(中国星坤)",
+    "package": "插件",
+    "pins": [
+      [
+        "5",
+        "5"
+      ],
+      [
+        "2",
+        "2"
+      ],
+      [
+        "4",
+        "4"
+      ],
+      [
+        "3",
+        "3"
+      ]
+    ],
+    "pads": 4,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082729Z-256d0058",
+    "mpn": "PJ-320A-4P",
+    "code": "C50176629",
+    "maker": "CAX(创都)",
+    "package": "插件",
+    "pins": [
+      [
+        "3",
+        "3"
+      ],
+      [
+        "4",
+        "4"
+      ],
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 4,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082729Z-256d0058",
+    "mpn": "PMBT3906,215",
+    "code": "C8670",
+    "maker": "Nexperia(安世)",
+    "package": "SOT-23",
+    "pins": [
+      [
+        "1",
+        "B"
+      ],
+      [
+        "3",
+        "C"
+      ],
+      [
+        "2",
+        "E"
+      ]
+    ],
+    "pads": 3,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082729Z-256d0058",
+    "mpn": "PZ254V-11-04P",
+    "code": "C2691448",
+    "maker": "XFCN(兴飞)",
+    "package": "插件,P=2.54mm",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "2",
+        "2"
+      ],
+      [
+        "3",
+        "3"
+      ],
+      [
+        "4",
+        "4"
+      ]
+    ],
+    "pads": 4,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082746Z-30319c7b",
+    "mpn": "RP2040",
+    "code": "C2040",
+    "maker": "Raspberry Pi(树莓派)",
+    "package": "LQFN-56(7x7)",
+    "pins": [
+      [
+        "9",
+        "GPIO7"
+      ],
+      [
+        "8",
+        "GPIO6"
+      ],
+      [
+        "7",
+        "GPIO5"
+      ],
+      [
+        "6",
+        "GPIO4"
+      ],
+      [
+        "57",
+        "GND"
+      ],
+      [
+        "56",
+        "QSPI_SS"
+      ],
+      [
+        "55",
+        "QSPI_SD1"
+      ],
+      [
+        "54",
+        "QSPI_SD2"
+      ],
+      [
+        "53",
+        "QSPI_SD0"
+      ],
+      [
+        "52",
+        "QSPI_SCLK"
+      ],
+      [
+        "51",
+        "QSPI_SD3"
+      ],
+      [
+        "50",
+        "DVDD"
+      ],
+      [
+        "5",
+        "GPIO3"
+      ],
+      [
+        "49",
+        "IOVDD"
+      ],
+      [
+        "48",
+        "USB_VDD"
+      ],
+      [
+        "47",
+        "USB_DP"
+      ],
+      [
+        "46",
+        "USB_DM"
+      ],
+      [
+        "45",
+        "VREG_VOUT"
+      ],
+      [
+        "44",
+        "VREG_IN"
+      ],
+      [
+        "43",
+        "ADC_AVDD"
+      ],
+      [
+        "42",
+        "IOVDD"
+      ],
+      [
+        "41",
+        "GPIO29_ADC3"
+      ],
+      [
+        "40",
+        "GPIO28_ADC2"
+      ],
+      [
+        "4",
+        "GPIO2"
+      ],
+      [
+        "39",
+        "GPIO27_ADC1"
+      ],
+      [
+        "38",
+        "GPIO26_ADC0"
+      ],
+      [
+        "37",
+        "GPIO25"
+      ],
+      [
+        "36",
+        "GPIO24"
+      ],
+      [
+        "35",
+        "GPIO23"
+      ],
+      [
+        "34",
+        "GPIO22"
+      ],
+      [
+        "33",
+        "IOVDD"
+      ],
+      [
+        "32",
+        "GPIO21"
+      ],
+      [
+        "31",
+        "GPIO20"
+      ],
+      [
+        "30",
+        "GPIO19"
+      ],
+      [
+        "3",
+        "GPIO1"
+      ],
+      [
+        "29",
+        "GPIO18"
+      ],
+      [
+        "28",
+        "GPIO17"
+      ],
+      [
+        "27",
+        "GPIO16"
+      ],
+      [
+        "26",
+        "RUN"
+      ],
+      [
+        "25",
+        "SWD"
+      ],
+      [
+        "24",
+        "SWCLK"
+      ],
+      [
+        "23",
+        "DVDD"
+      ],
+      [
+        "22",
+        "IOVDD"
+      ],
+      [
+        "21",
+        "XOUT"
+      ],
+      [
+        "20",
+        "XIN"
+      ],
+      [
+        "2",
+        "GPIO0"
+      ],
+      [
+        "19",
+        "TESTEN"
+      ],
+      [
+        "18",
+        "GPIO15"
+      ],
+      [
+        "17",
+        "GPIO14"
+      ],
+      [
+        "16",
+        "GPIO13"
+      ],
+      [
+        "15",
+        "GPIO12"
+      ],
+      [
+        "14",
+        "GPIO11"
+      ],
+      [
+        "13",
+        "GPIO10"
+      ],
+      [
+        "12",
+        "GPIO9"
+      ],
+      [
+        "11",
+        "GPIO8"
+      ],
+      [
+        "10",
+        "IOVDD"
+      ],
+      [
+        "1",
+        "IOVDD"
+      ]
+    ],
+    "pads": 57,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082746Z-30319c7b",
+    "mpn": "SN65HVD230DR",
+    "code": "C12084",
+    "maker": "TI(德州仪器)",
+    "package": "SOIC-8",
+    "pins": [
+      [
+        "1",
+        "D"
+      ],
+      [
+        "2",
+        "GND"
+      ],
+      [
+        "3",
+        "VCC"
+      ],
+      [
+        "4",
+        "R"
+      ],
+      [
+        "5",
+        "VREF"
+      ],
+      [
+        "6",
+        "CANL"
+      ],
+      [
+        "7",
+        "CANH"
+      ],
+      [
+        "8",
+        "RS"
+      ]
+    ],
+    "pads": 8,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082746Z-30319c7b",
+    "mpn": "SP3485EN-L/TR",
+    "code": "C8963",
+    "maker": "MaxLinear(迈凌)",
+    "package": "SOIC-8",
+    "pins": [
+      [
+        "1",
+        "RO"
+      ],
+      [
+        "2",
+        "RE#"
+      ],
+      [
+        "3",
+        "DE"
+      ],
+      [
+        "4",
+        "DI"
+      ],
+      [
+        "5",
+        "GND"
+      ],
+      [
+        "6",
+        "A"
+      ],
+      [
+        "7",
+        "B"
+      ],
+      [
+        "8",
+        "VCC"
+      ]
+    ],
+    "pads": 8,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082746Z-30319c7b",
+    "mpn": "SS14",
+    "code": "C2480",
+    "maker": "MDD(辰达半导体)",
+    "package": "SMA(DO-214AC)",
+    "pins": [
+      [
+        "2",
+        "A"
+      ],
+      [
+        "1",
+        "K"
+      ]
+    ],
+    "pads": 2,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082746Z-30319c7b",
+    "mpn": "STM32F103C8T6",
+    "code": "C8734",
+    "maker": "ST(意法半导体)",
+    "package": "LQFP-48(7x7)",
+    "pins": [
+      [
+        "1",
+        "VBAT"
+      ],
+      [
+        "2",
+        "PC13-TAMPER-RTC"
+      ],
+      [
+        "3",
+        "PC14-OSC32_IN"
+      ],
+      [
+        "4",
+        "PC15-OSC32_OUT"
+      ],
+      [
+        "5",
+        "PD0-OSC_IN"
+      ],
+      [
+        "6",
+        "PD1-OSC_OUT"
+      ],
+      [
+        "7",
+        "NRST"
+      ],
+      [
+        "8",
+        "VSSA"
+      ],
+      [
+        "9",
+        "VDDA"
+      ],
+      [
+        "10",
+        "PA0-WKUP"
+      ],
+      [
+        "11",
+        "PA1"
+      ],
+      [
+        "12",
+        "PA2"
+      ],
+      [
+        "13",
+        "PA3"
+      ],
+      [
+        "14",
+        "PA4"
+      ],
+      [
+        "15",
+        "PA5"
+      ],
+      [
+        "16",
+        "PA6"
+      ],
+      [
+        "17",
+        "PA7"
+      ],
+      [
+        "18",
+        "PB0"
+      ],
+      [
+        "19",
+        "PB1"
+      ],
+      [
+        "20",
+        "PB2"
+      ],
+      [
+        "21",
+        "PB10"
+      ],
+      [
+        "22",
+        "PB11"
+      ],
+      [
+        "23",
+        "VSS_1"
+      ],
+      [
+        "24",
+        "VDD_1"
+      ],
+      [
+        "25",
+        "PB12"
+      ],
+      [
+        "26",
+        "PB13"
+      ],
+      [
+        "27",
+        "PB14"
+      ],
+      [
+        "28",
+        "PB15"
+      ],
+      [
+        "29",
+        "PA8"
+      ],
+      [
+        "30",
+        "PA9"
+      ],
+      [
+        "31",
+        "PA10"
+      ],
+      [
+        "32",
+        "PA11"
+      ],
+      [
+        "33",
+        "PA12"
+      ],
+      [
+        "34",
+        "PA13"
+      ],
+      [
+        "35",
+        "VSS_2"
+      ],
+      [
+        "36",
+        "VDD_2"
+      ],
+      [
+        "37",
+        "PA14"
+      ],
+      [
+        "38",
+        "PA15"
+      ],
+      [
+        "39",
+        "PB3"
+      ],
+      [
+        "40",
+        "PB4"
+      ],
+      [
+        "41",
+        "PB5"
+      ],
+      [
+        "42",
+        "PB6"
+      ],
+      [
+        "43",
+        "PB7"
+      ],
+      [
+        "44",
+        "BOOT0"
+      ],
+      [
+        "45",
+        "PB8"
+      ],
+      [
+        "46",
+        "PB9"
+      ],
+      [
+        "47",
+        "VSS_3"
+      ],
+      [
+        "48",
+        "VDD_3"
+      ]
+    ],
+    "pads": 48,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082746Z-30319c7b",
+    "mpn": "TAXM8M4RFDCET2T",
+    "code": "C403948",
+    "maker": "YJX(雅晶鑫)",
+    "package": "SMD3225-4P",
+    "pins": [
+      [
+        "4",
+        "GND"
+      ],
+      [
+        "2",
+        "GND"
+      ],
+      [
+        "1",
+        "OSC1"
+      ],
+      [
+        "3",
+        "OSC2"
+      ]
+    ],
+    "pads": 4,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082746Z-30319c7b",
+    "mpn": "TLV9002IDR",
+    "code": "C398360",
+    "maker": "TI(德州仪器)",
+    "package": "SOIC-8",
+    "pins": [
+      [
+        "4",
+        "V-"
+      ],
+      [
+        "8",
+        "V+"
+      ],
+      [
+        "1",
+        "OUT1"
+      ],
+      [
+        "2",
+        "IN1-"
+      ],
+      [
+        "3",
+        "IN1+"
+      ],
+      [
+        "7",
+        "OUT2"
+      ],
+      [
+        "6",
+        "IN2-"
+      ],
+      [
+        "5",
+        "IN2+"
+      ]
+    ],
+    "pads": 8,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082746Z-30319c7b",
+    "mpn": "TM1638",
+    "code": "C19187",
+    "maker": "TM(天微)",
+    "package": "SOIC-28-300mil",
+    "pins": [
+      [
+        "1",
+        "K1"
+      ],
+      [
+        "2",
+        "K2"
+      ],
+      [
+        "3",
+        "K3"
+      ],
+      [
+        "4",
+        "VDD"
+      ],
+      [
+        "5",
+        "SEG1/K1"
+      ],
+      [
+        "6",
+        "SEG2/K2"
+      ],
+      [
+        "7",
+        "SEG3/K3"
+      ],
+      [
+        "8",
+        "SEG4/K4"
+      ],
+      [
+        "9",
+        "SEG5/K5"
+      ],
+      [
+        "10",
+        "SEG6/K6"
+      ],
+      [
+        "11",
+        "SEG7/K7"
+      ],
+      [
+        "12",
+        "SEG8/K8"
+      ],
+      [
+        "13",
+        "SEG9"
+      ],
+      [
+        "14",
+        "SEG10"
+      ],
+      [
+        "15",
+        "VDD"
+      ],
+      [
+        "16",
+        "GR8"
+      ],
+      [
+        "17",
+        "GR7"
+      ],
+      [
+        "18",
+        "GND"
+      ],
+      [
+        "19",
+        "GR6"
+      ],
+      [
+        "20",
+        "GR5"
+      ],
+      [
+        "21",
+        "GR4"
+      ],
+      [
+        "22",
+        "GR3"
+      ],
+      [
+        "23",
+        "GR2"
+      ],
+      [
+        "24",
+        "GR1"
+      ],
+      [
+        "25",
+        "GND"
+      ],
+      [
+        "26",
+        "DIO"
+      ],
+      [
+        "27",
+        "CLK"
+      ],
+      [
+        "28",
+        "STB"
+      ]
+    ],
+    "pads": 28,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082800Z-49d505c8",
+    "mpn": "TMP102AIDRLR",
+    "code": "C99269",
+    "maker": "TI(德州仪器)",
+    "package": "SOT-563",
+    "pins": [
+      [
+        "1",
+        "SCL"
+      ],
+      [
+        "2",
+        "GND"
+      ],
+      [
+        "3",
+        "ALERT"
+      ],
+      [
+        "4",
+        "ADD0"
+      ],
+      [
+        "5",
+        "V+"
+      ],
+      [
+        "6",
+        "SDA"
+      ]
+    ],
+    "pads": 6,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082800Z-49d505c8",
+    "mpn": "TPS54202DDCR",
+    "code": "C191884",
+    "maker": "TI(德州仪器)",
+    "package": "SOT-23-6",
+    "pins": [
+      [
+        "1",
+        "GND"
+      ],
+      [
+        "2",
+        "SW"
+      ],
+      [
+        "3",
+        "VIN"
+      ],
+      [
+        "4",
+        "FB"
+      ],
+      [
+        "5",
+        "EN"
+      ],
+      [
+        "6",
+        "BOOT"
+      ]
+    ],
+    "pads": 6,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082800Z-49d505c8",
+    "mpn": "TS-1187A-B-A-B",
+    "code": "C318884",
+    "maker": "XKB Connection(中国星坤)",
+    "package": "SMD-4P,5.1x5.1mm",
+    "pins": [
+      [
+        "2",
+        "B"
+      ],
+      [
+        "1",
+        "A"
+      ],
+      [
+        "4",
+        "D"
+      ],
+      [
+        "3",
+        "C"
+      ]
+    ],
+    "pads": 4,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082800Z-49d505c8",
+    "mpn": "TYPE-C-31-M-12",
+    "code": "C165948",
+    "maker": "韩国韩荣",
+    "package": "SMD",
+    "pins": [
+      [
+        "A1B12",
+        "GND"
+      ],
+      [
+        "A4B9",
+        "VBUS"
+      ],
+      [
+        "B8",
+        "SBU2"
+      ],
+      [
+        "A5",
+        "CC1"
+      ],
+      [
+        "B7",
+        "DN2"
+      ],
+      [
+        "A6",
+        "DP1"
+      ],
+      [
+        "A7",
+        "DN1"
+      ],
+      [
+        "B6",
+        "DP2"
+      ],
+      [
+        "A8",
+        "SBU1"
+      ],
+      [
+        "B5",
+        "CC2"
+      ],
+      [
+        "B4A9",
+        "VBUS"
+      ],
+      [
+        "B1A12",
+        "GND"
+      ],
+      [
+        "4",
+        "EH"
+      ],
+      [
+        "3",
+        "EH"
+      ],
+      [
+        "2",
+        "EH"
+      ],
+      [
+        "1",
+        "EH"
+      ]
+    ],
+    "pads": 16,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082800Z-49d505c8",
+    "mpn": "ULN2003ADR",
+    "code": "C7512",
+    "maker": "TI(德州仪器)",
+    "package": "SOIC-16",
+    "pins": [
+      [
+        "1",
+        "1B"
+      ],
+      [
+        "2",
+        "2B"
+      ],
+      [
+        "3",
+        "3B"
+      ],
+      [
+        "4",
+        "4B"
+      ],
+      [
+        "5",
+        "5B"
+      ],
+      [
+        "6",
+        "6B"
+      ],
+      [
+        "7",
+        "7B"
+      ],
+      [
+        "8",
+        "E"
+      ],
+      [
+        "9",
+        "COM"
+      ],
+      [
+        "10",
+        "7C"
+      ],
+      [
+        "11",
+        "6C"
+      ],
+      [
+        "12",
+        "5C"
+      ],
+      [
+        "13",
+        "4C"
+      ],
+      [
+        "14",
+        "3C"
+      ],
+      [
+        "15",
+        "2C"
+      ],
+      [
+        "16",
+        "1C"
+      ]
+    ],
+    "pads": 16,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082800Z-49d505c8",
+    "mpn": "USBLC6-2SC6",
+    "code": "C7519",
+    "maker": "ST(意法半导体)",
+    "package": "SOT-23-6L",
+    "pins": [
+      [
+        "1",
+        "1"
+      ],
+      [
+        "2",
+        "2"
+      ],
+      [
+        "3",
+        "3"
+      ],
+      [
+        "4",
+        "4"
+      ],
+      [
+        "5",
+        "5"
+      ],
+      [
+        "6",
+        "6"
+      ]
+    ],
+    "pads": 6,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082800Z-49d505c8",
+    "mpn": "W25Q128JVSIQ",
+    "code": "C97521",
+    "maker": "Winbond(华邦)",
+    "package": "SOIC-8-208mil",
+    "pins": [
+      [
+        "1",
+        "CS#"
+      ],
+      [
+        "2",
+        "DO"
+      ],
+      [
+        "3",
+        "IO2"
+      ],
+      [
+        "4",
+        "GND"
+      ],
+      [
+        "5",
+        "DI"
+      ],
+      [
+        "6",
+        "CLK"
+      ],
+      [
+        "7",
+        "IO3"
+      ],
+      [
+        "8",
+        "VCC"
+      ]
+    ],
+    "pads": 8,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082800Z-49d505c8",
+    "mpn": "W25Q16JVSSIQ",
+    "code": "C82317",
+    "maker": "Winbond(华邦)",
+    "package": "SOIC-8-208mil",
+    "pins": [
+      [
+        "1",
+        "/CS"
+      ],
+      [
+        "2",
+        "DO/IO1"
+      ],
+      [
+        "3",
+        "IO2"
+      ],
+      [
+        "4",
+        "GND"
+      ],
+      [
+        "5",
+        "DI/IO0"
+      ],
+      [
+        "6",
+        "CLK"
+      ],
+      [
+        "7",
+        "IO3"
+      ],
+      [
+        "8",
+        "VCC"
+      ]
+    ],
+    "pads": 8,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082815Z-fc99b3cd",
+    "mpn": "W25Q64JVSSIQ",
+    "code": "C179171",
+    "maker": "Winbond(华邦)",
+    "package": "SOIC-8-208mil",
+    "pins": [
+      [
+        "1",
+        "CS#"
+      ],
+      [
+        "2",
+        "DO(IO1)"
+      ],
+      [
+        "3",
+        "WP#(IO2)"
+      ],
+      [
+        "4",
+        "GND"
+      ],
+      [
+        "5",
+        "DI(IO0)"
+      ],
+      [
+        "6",
+        "CLK"
+      ],
+      [
+        "7",
+        "HOLD#orRESET#(IO3)"
+      ],
+      [
+        "8",
+        "VCC"
+      ]
+    ],
+    "pads": 8,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082815Z-fc99b3cd",
+    "mpn": "X322512MSB4SI",
+    "code": "C9002",
+    "maker": "YXC(扬兴晶振)",
+    "package": "SMD3225-4P",
+    "pins": [
+      [
+        "3",
+        "OSC2"
+      ],
+      [
+        "1",
+        "OSC1"
+      ],
+      [
+        "2",
+        "GND"
+      ],
+      [
+        "4",
+        "GND"
+      ]
+    ],
+    "pads": 4,
+    "nominal": null,
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T082815Z-fc99b3cd",
+    "mpn": "XC6206P332MR-G",
+    "code": "C5446",
+    "maker": "TOREX(特瑞仕)",
+    "package": "SOT-23-3L",
+    "pins": [
+      [
+        "1",
+        "GND"
+      ],
+      [
+        "3",
+        "Vin"
+      ],
+      [
+        "2",
+        "Vout"
+      ]
+    ],
+    "pads": 3,
+    "nominal": null,
+    "identity_verified": null,
+    "eligible": true,
+    "differences": []
+  },
+  {
+    "batch": "lookup-20261222T083145Z-06fd6a39",
+    "mpn": "0603WAF1000T5E",
+    "code": "C22775",
+    "maker": "UNI-ROYAL(厚声)",
+    "package": "0603",
+    "pins": [
+      [
+        "2",
+        "2"
+      ],
+      [
+        "1",
+        "1"
+      ]
+    ],
+    "pads": 2,
+    "nominal": "100Ω",
+    "identity_verified": true,
+    "eligible": true,
+    "differences": []
+  }
+]
