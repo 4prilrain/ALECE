@@ -28,6 +28,8 @@
 
 [Docs (中文)](docs/index.md) · [Validation](docs/validation/README.md) · [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
+Preview: the [system design draft](docs/system-design.md) uses catalog pin data to propose wiring and check signal paths. It is not an order-ready product.
+
 **ALECE** (Autonomous LCEDA Electronic Circuit Engineer) is a local circuit design assistant for Windows. Start with what the board should do, even if you haven’t chosen a chip or mapped out its pins. ALECE asks about constraints, looks up parts and proposes connections. For supported designs, it creates a native LCEDA Pro project after your approval, then reopens it in a separate session to check what was actually drawn.
 
 ## Quick start

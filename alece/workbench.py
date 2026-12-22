@@ -55,6 +55,7 @@ from . import (
     signal_bank,
     station,
     station_diff,
+    system_design,
 )
 from . import board_study as native_design
 from .eda.client import write
@@ -731,7 +732,7 @@ class Desk:
         try:
             with (
                 self._connection(provider),
-                providers.time_budget(provider, 85),
+                providers.time_budget(provider, 240 if auto_draw else 85),
                 self._track(
                     task, work_mode, local=providers.target_for(provider).local
                 ),
@@ -796,9 +797,10 @@ class Desk:
                                 prior,
                             )
                         else:
-                            # A missing driver is not permission to change the controller
-                            # or to spend a whole-product grant on a partial board.
-                            design_note = f"已保留 {hardware['mpn']} 的设计。它还不能联动生成固件和外壳，尚未写入工程。"
+                            design_note = f"已选 {hardware['mpn']}。可继续查库并设计整机接线、固件接口和装配约束，尚未写入工程。"
+                            if auto_draw and has_eda() and modes.permitted("parts"):
+                                selection = self._system_design(card, provider)
+                                design_note = selection["message"]
                     except (ValueError, RequestLimit):
                         corrections.append("未采用没有通过功能核对的组合")
                         design_note = (
@@ -1236,16 +1238,68 @@ class Desk:
             or not modes.permitted("draw")
         ):
             raise Notice("请检查所选模型以及查库和绘图权限。")
+        card = None
+        if isinstance(source, str):
+            if saved_outline(source):
+                card = self.result(source)
+            else:
+                with self.lock:
+                    card = self.concepts.get(source)
+        system = card and card.get("hardware") and card.get("architecture")
         with (
             self._connection(provider),
-            providers.time_budget(provider, 85),
+            providers.time_budget(provider, 240 if system else 85),
             self._track(
                 None,
                 modes.active.get()["base"],
                 local=providers.target_for(provider).local,
             ),
         ):
+            if system:
+                return self._system_design(card, provider)
             return self._plan_design(source, provider)
+
+    def _system_design(self, card, provider):
+        require_alignment(card)
+        if not has_eda():
+            raise Notice("未找到嘉立创 EDA 专业版 CLI。")
+
+        def lookup(batch):
+            if step := providers.on_request.get():
+                step()
+            with writer(self.projects):
+                return parts.lookup(self.projects.parent / "part-lookups", batch)
+
+        design = {"status": "incomplete", "order_ready": False, "diagnostics": []}
+        try:
+            system_design.synthesize(card, provider, lookup, design)
+        except providers.ProviderError as exc:
+            design["diagnostics"].append("provider:" + exc.reason)
+        except RequestLimit:
+            design["diagnostics"].append("request_limit")
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+        ) as exc:
+            design["diagnostics"].append("inspection:" + type(exc).__name__)
+        message = (
+            f"已核对 {len(design['devices'])} 个器件、{design['nets']} 条网络的连接结构。"
+            if design.get("devices")
+            else "已保留整机方案，器件或接线仍待核实。"
+        ) + "尚未生成 PCB、固件和外壳，不能下单。"
+        # The read-only design is not an executable or signed drawing recipe.
+        outline = architecture.outline(
+            card["description"], card["provider"], card["architecture"]["plan"]
+        )
+        return {
+            "system_design": design,
+            "message": message,
+            "save_key": self._remember({**outline, "hardware": card["hardware"]}),
+        }
 
     def _plan_design(self, source, provider, *, reselect=True):
         # Share the caller's deadline, cancellation callback and request budget.

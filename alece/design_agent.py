@@ -117,14 +117,20 @@ def normalize_names(nets):
         yield {"name": name, "pins": pins}
 
 
-def compile_graph(graph, library):
+def compile_graph(graph, library, *, system=False):
+    max_parts, max_nets, max_pins = (96, 192, 768) if system else (12, 40, 120)
     require(
         type(graph) is dict and set(graph) == {"parts", "nets", "notes"},
         "仅返回 parts、nets 和 notes",
     )
     parts, nets, notes = (graph[k] for k in ("parts", "nets", "notes"))
-    require(type(parts) is list and 2 <= len(parts) <= 12, "需要 2–12 个器件")
-    require(type(nets) is list and 1 <= len(nets) <= 40, "需要 1–40 个网络")
+    require(
+        type(parts) is list and 2 <= len(parts) <= max_parts,
+        f"需要 2–{max_parts} 个器件",
+    )
+    require(
+        type(nets) is list and 1 <= len(nets) <= max_nets, f"需要 1–{max_nets} 个网络"
+    )
     require(
         type(notes) is list
         and 1 <= len(notes) <= 4
@@ -158,14 +164,14 @@ def compile_graph(graph, library):
         devices[ref] = dict(d, ref=ref, pins=dict.fromkeys(labels))
         for pin in labels:
             lookup[ref + "." + pin] = (ref, pin)
-    require(len(lookup) <= 120, "引脚过多，请专注于能接通的主要功能模块")
+    require(len(lookup) <= max_pins, "引脚过多，请专注于能接通的主要功能模块")
     names = set()
     used = {}
     groups = []
     for group in normalize_names(nets):
         name, pins = group["name"], group["pins"]
         names.add(name)
-        require(type(pins) is list and 2 <= len(pins) <= 120, "单点网络：" + name)
+        require(type(pins) is list and 2 <= len(pins) <= max_pins, "单点网络：" + name)
         refs = set()
         rails = set()
         for token in pins:

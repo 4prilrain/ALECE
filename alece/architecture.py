@@ -585,7 +585,9 @@ def design(
             if (
                 deferred
                 or revise
-                or not providers.local_correction(provider, err, attempt)
+                or attempt
+                or not providers.recoverable_output(err)
+                or not (interactive or providers.target_for(provider).local)
             ):
                 raise
             if corrections is not None:
@@ -609,12 +611,14 @@ def design(
         pending = outline(text, provider, plan)
         if not pending:
             break
-        # Local interaction planning may repair a missed explicit input once.
-        # Never add a remote request or retry an unresolved user question.
-        repair_local = (
-            interactive and not plan["questions"] and providers.uses_grammar(provider)
-        )
-        if (work_mode != "super" and not repair_local) or attempt or revise or deferred:
+        # Repair explicit mismatches once within the same request budget.
+        repair_interaction = interactive and not plan["questions"]
+        if (
+            (work_mode != "super" and not repair_interaction)
+            or attempt
+            or revise
+            or deferred
+        ):
             return pending
         issues = review(text, plan)["issues"]
         if not issues or any(x["state"] not in ("conflict", "missing") for x in issues):
