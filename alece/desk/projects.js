@@ -115,7 +115,7 @@ async function designFromOutline() {
     delete draft.design_note;
     if (result.save_key) {delete draft.id; sessionStorage.setItem('version','new');}
     if (proposal) showStudy(proposal, draft.save_key, false);
-    else designProblem(design_note);
+    else if (!result.system_design) designProblem(design_note);
   } catch(e){designProblem(e.message);} finally {lock(false);renderFrame();showCanvas();renderChat();}
 }
 async function prepareStudy(useModel = false, controls = false) {
@@ -255,12 +255,24 @@ function hardwareLines(h, panel = null) {
   if (panel) return [...lines, `实体按键：${panel.keys.length} 键，${new Set(panel.keys.map(k => k.y)).size} 排`];
   return [...lines, `连接方案：${h.topology}`, `选型理由：${h.reason}`, `备选与取舍：${h.alternative}`];
 }
+function systemReview(d) {
+  const design = d.system_design;
+  if (!design) return '';
+  const count = design.catalog?.length || 0;
+  const parts = design.assignments?.map(p => `${p.refs.join('、')} · ${p.mpn} · ${p.reason}`) || [];
+  const lines = Object.entries(design.signals || {}).map(([pin, value]) => `${pin} → ${value.net} · ${value.role}`);
+  const access = Object.entries(design.mechanical || {}).map(([ref, value]) => `${ref} · ${value}`);
+  return `<section class="payload"><b>整机设计底稿</b><p>${esc(d.message)}</p>
+    ${count ? `<details><summary>查库 ${count} 种 · 候选器件与用途</summary><ul>${serialList(parts)}</ul></details>` : ''}
+    ${lines.length ? `<details><summary>固件信号与装配要求</summary><ul>${serialList([...lines, ...access])}</ul></details>` : ''}
+    ${design.issues?.length ? '<p>尚有未解决的设计约束，详见导出的底稿。</p>' : ''}</section>`;
+}
 function hardwareView(d) {
   if (!d.hardware) return '';
   const original = d.initial_hardware;
   const comparison = original ? `<p>整机设计采用 ${esc(d.hardware.mpn)}。独立选型 ${esc(original.mpn)} 未用于绘制。</p><details><summary>查看原方案和取舍</summary><ul>${hardwareLines(original).map(v => `<li>${esc(v)}</li>`).join('')}</ul></details>` : '';
   return `<section class="payload">${comparison}<b>${d.product ? '本次实现' : '硬件选型 · 模型建议'}</b><ul>${hardwareLines(d.hardware, d.panel).map(v => `<li>${esc(v)}</li>`).join('')}</ul>
-  ${d.product ? '' : '<p class="caution">尚未匹配整机执行器。可继续核对器件与接线，不会改用另一款主控。电路初版不含可用固件与配套外壳。</p>'}</section>`;
+  ${d.product || d.system_design ? '' : '<p>可按当前选型核对整机连接、固件信号和装配要求，不会自动替换主控。</p>'}</section>${systemReview(d)}`;
 }
 function systemCanvas(d) {
   if (d.fabrication)
@@ -307,6 +319,7 @@ function systemCanvas(d) {
   ${!d.focus && !d.intake ? btn("downloadBrief", "导出设计底稿 · TXT", "outline") : ""}
   ${d.focus ? `<section class="payload"><b>先核对供电</b>${flow(d.focus.steps)}<p>${esc(d.focus.ask)}</p><p>${esc(d.focus.why)}</p>${btn("downloadBrief", "导出设计底稿 · TXT", "outline")}</section>` : ""}
   ${checkIntent(d)}${d.delivery?.budget ? `<section class="payload"><b>供电核算 · 按你的输入估算</b><p>${esc(d.delivery.budget)}</p><small>以此核算为准，模型草案中的供电数字未经验证。</small></section>` : ""}`;
+  if (d.system_design) return `${heading}</div>`;
   if (d.alignment?.blocked)
     return `${heading}<details class="engineering"><summary>查看待修正的方案</summary>${technical}<ul>${serialList(plan.checks)}</ul></details></div>`;
   if (d.delivery?.partial_only && canBuildInterface(d) && !readyStudy(d))
@@ -347,6 +360,7 @@ function downloadBrief() {
   const details = plan ? ["", "功能与接口建议（非接线表）", ...plan.blocks.map(x =>
     `${x.name}：${x.incoming} → ${x.outgoing}`)] : [];
   if (draft.hardware) details.push("", draft.panel ? "本次实现" : "硬件选型 · 模型建议", ...hardwareLines(draft.hardware, draft.panel));
+  if (draft.system_design) details.push('', '整机设计记录（仅供复核，不是生产文件）', JSON.stringify(draft.system_design, null, 2));
   const ext = draft.external;
   if (ext) details.push("", "自购与装配（不计入贴片采购）", ...externalLines(ext), ext.note,
     ...(ext.size_mm ? [`预留区 ${ext.size_mm.join(" × ")} mm`] : []),
@@ -502,6 +516,8 @@ function projectNext(d) {
       return (base ? systemCanvas(d) : "") + correctionActions(d);
     if (requiresLayout(d)) return (base ? systemCanvas(d) : "") +
       `<div class="actions">${d.save_key ? btn("saveBrief", "保存草案", "primary") : ""}${env.eda && allowed("parts") ? btn("partDialog","查找板上器件","outline") : ""}${btn("edit","修改需求","outline")}</div>`;
+    if (d.system_design) return '<div class="actions">' + btn('downloadBrief','导出整机底稿','primary') + btn('edit','修改需求','outline') + '</div>';
+    if (d.hardware && canDesign(d) && allowed('parts') && allowed('draw')) return '<div class="actions">' + btn('designOutline','开始整机设计','primary') + btn('edit','修改需求','outline') + '</div>';
     const guided = hasGuide(d);
     const study = readyStudy(d);
     const inputs = study?.type === 'placement' && d.delivery.input_option;
@@ -1044,8 +1060,10 @@ function advanceDraft(text) {
     next = measureDialog;
   } else if (draft?.io_trial && !draft.io_trial.problems.length) {
     reply = "先用下方按钮核对接法和用途，再确认绘制。";
+  } else if (draft?.system_design) {
+    reply = draft.message;
   } else if (canDesign(draft) && !draft.parts) {
-    reply = '开始选型、查库和设计接线，随后展示可生成的 PCB 方案。';
+    reply = draft.hardware ? '正在核对整机器件和接线，不会写入工程。' : '开始选型、查库和设计接线，随后展示可生成的 PCB 方案。';
     next = designFromOutline;
   } else if (draft?.architecture?.pending.length) {
     const missing = draft.architecture.pending.slice(0, 3).join("、");

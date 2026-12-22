@@ -259,7 +259,7 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
     return allowed, suggested
 
 
-def lookup(root: Path, items):
+def lookup(root: Path, items, *, system=False):
     """A separate owned, blank session. Preserve the run if the CLI times out."""
     queries = [term(item["mpn"]) for item in items]
     require(1 <= len(queries) <= 8, "检索批次无效。")
@@ -276,7 +276,10 @@ def lookup(root: Path, items):
     with client.session("lookup"):
         # The catalogue and user settings provide lookup keys, never a
         # verified identity. Model suggestions cannot supply a library number.
+        from . import trusted_parts
+
         codes = {
+            **(trusted_parts.identities() if system else {}),
             **component_preferences.custom_codes(),
             **primary_sources.CODES,
             **component_preferences.CODES,

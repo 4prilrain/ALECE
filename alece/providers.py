@@ -195,6 +195,8 @@ def uses_grammar(provider):
 
 
 PLAN_STAGES = {
+    "system_bom",
+    "system_wiring",
     "circuit_plan",
     "circuit_review",
     "system_outline",
@@ -245,6 +247,8 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
             # but do not inject extension fields, or increase paid remote limits.
             reserve = (1024 if thinking else 0) if constrained else 2048
             tokens = local_budget(name, text, schema) + reserve
+        if name == "system_wiring":
+            tokens = max(tokens, 6144)
         return {
             "model": target.model,
             "messages": [
@@ -270,7 +274,14 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
             **(
                 {"temperature": 0.2}
                 if disable_thinking
-                and name in ("system_outline", "native_graph", "part_queries")
+                and name
+                in (
+                    "system_outline",
+                    "native_graph",
+                    "part_queries",
+                    "system_bom",
+                    "system_wiring",
+                )
                 else {}
             ),
             "max_tokens": tokens,
@@ -282,7 +293,9 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
         "stream": False,
         "instructions": prompt,
         "input": [{"role": "user", "content": [{"type": "input_text", "text": text}]}],
-        "max_output_tokens": 4096
+        "max_output_tokens": 6144
+        if name == "system_wiring"
+        else 4096
         if name in ("system_outline", "connection_check")
         else 3072
         if circuit
@@ -545,7 +558,11 @@ def request(provider, history, key, *, parse=Decision.parse, **format_options):
             raw,
             parse=parse,
             observed=meta,
-            text_limit=6000 if stage in PLAN_STAGES else 1500,
+            text_limit=24000
+            if stage == "system_wiring"
+            else 6000
+            if stage in PLAN_STAGES
+            else 1500,
         )
         status = "ok"
         return decision, meta

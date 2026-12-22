@@ -1,0 +1,4173 @@
+{
+  "prompts": {
+    "timer": "我想做一个放在书桌上的番茄钟，按一下开始倒计时，时间到了亮红灯，别响。用 USB 供电。",
+    "keys": "我要做一个电脑用的三键快捷键小键盘，插上 USB 就能复制、粘贴和撤销。",
+    "sensor": "做个放在花盆边的小东西，天黑自动亮灯，白天熄灭，按一下可以调亮度，插 USB 供电。",
+    "promo": "我想用手指敲出架子鼓的声音。；补充：在宿舍，室友都睡了，鼓声只能我听见。；补充：那就做个口袋鼓机，按键大点，插上耳机别外放。"
+  },
+  "runs": [
+    {
+      "batch": "matrix1",
+      "run": "mha2hu1n",
+      "case": "timer",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 340,
+          "elapsed_ms": 2703
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "0f12e69584103160d325e9060e202b607f3584716376dd581c674f811902fcc8"
+      },
+      "pending_topics": [
+        "倒计时时长",
+        "红灯保持"
+      ]
+    },
+    {
+      "batch": "matrix1",
+      "run": "90uz2rmv",
+      "case": "keys",
+      "stage": "清单未通过",
+      "controller": "RP2040",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "RP2040",
+          "code": "C2040",
+          "status": "observed"
+        },
+        {
+          "mpn": "W25Q128JVSIQ",
+          "code": "C97521",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF2701T5E",
+          "code": "C13167",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "XC6206P332MR-G",
+          "code": "C5446",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "ABM8-12.000MHZ-B2-T3",
+          "code": "C7209296",
+          "status": "no_geometry"
+        }
+      ],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1037,
+          "output_tokens": 282,
+          "elapsed_ms": 2407
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 801,
+          "output_tokens": 198,
+          "elapsed_ms": 1859
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1340,
+          "output_tokens": 651,
+          "elapsed_ms": 3047
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2057,
+          "output_tokens": 77,
+          "elapsed_ms": 953
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2088,
+          "output_tokens": 85,
+          "elapsed_ms": 969
+        }
+      ],
+      "diagnostics": [
+        "不兼容或未核实型号或引脚：ABM8-12.000MHZ-B2-T",
+        "不兼容或未核实型号或引脚：ABM8-12.000MHZ-B2-T3",
+        "不得再次使用查库失败型号：ABM8-12.000MHZ-B2-T"
+      ],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "f93f154b5b2140b0717e8ba416f3cabc340f56a09f1936d900f53d4b3774f08e",
+        "system.json": "44c5f9587ac45bbbc498a21dfdf2cc7d45ff16ea2bc90ad4ae7d1e09f1c8e33c"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix1",
+      "run": "7rj46ea6",
+      "case": "sensor",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 412,
+          "elapsed_ms": 3344
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "eb5f4dbb01c783a9067a46acef4a53d6ddeef30829e57dc26e52138c0be52b8c"
+      },
+      "pending_topics": [
+        "调光方式",
+        "亮灯范围"
+      ]
+    },
+    {
+      "batch": "matrix2",
+      "run": "j92cdr5n",
+      "case": "keys",
+      "stage": "接线未通过",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1003T5E",
+          "code": "C25803",
+          "status": "observed"
+        },
+        {
+          "mpn": "X322512MSB4SI",
+          "code": "C9002",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1001T5E",
+          "code": "C21190",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        }
+      ],
+      "instances": 33,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1037,
+          "output_tokens": 247,
+          "elapsed_ms": 2094
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 794,
+          "output_tokens": 216,
+          "elapsed_ms": 2593
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1478,
+          "output_tokens": 964,
+          "elapsed_ms": 4766
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2583,
+          "output_tokens": 64,
+          "elapsed_ms": 641
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 3945,
+          "output_tokens": 2166,
+          "elapsed_ms": 8016
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6150,
+          "output_tokens": 1837,
+          "elapsed_ms": 5688
+        }
+      ],
+      "diagnostics": [
+        "不兼容或未核实型号或引脚：PESD5V0S1BL",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：SWDIO:U1.34;SWCLK:U1.37;KEY_COPY_SW:R13.2;KEY_PASTE_SW:R14.2;KEY_UNDO_SW:R15.2",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：KEY_COPY_SW:R13.2;KEY_PASTE_SW:R14.2;KEY_UNDO_SW:R15.2;SWDIO:U1.34;SWCLK:U1.37",
+        "request_limit"
+      ],
+      "gaps": [
+        "三个按键开关本体未在实例中给出，仅定义了 KEY_COPY_SW、KEY_PASTE_SW、KEY_UNDO_SW 网络；需补充具体按键器件并连接至 3.3V 与对应网络。",
+        "SWD 下载接口连接器未在实例中给出，SWDIO/SWCLK 仅连到主控；需补充调试接口器件并连接 VDD_3V3、GND、SWDIO、SWCLK。",
+        "C11、C12 当前实例为 100nF，不适用于 8MHz 晶振负载电容；需按晶振规格改为约 12pF 并重新核对。",
+        "R8 为 10kΩ 上拉至 3.3V，USB 全速 D+ 上拉通常为 1.5kΩ；需确认或更换。",
+        "R9/R10 与 R11/R12 并联在 USB 数据线上，等效串联电阻约 248Ω，可能影响 USB 信号完整性；需按 USB 规范复核或只保留一组。",
+        "D1、D2 两个 USBLC6-2SC6 并联在同一 USB 数据线上，属于重复保护；需确认是否只保留一个。",
+        "USB Type-C 母座仅作为受电端，CC1/CC2 已各接 5.1kΩ 下拉；未使用 SBU 已标 NC。",
+        "未进行原理图/PCB 验证，所有连接需在 EDA 中按实际封装引脚复核。"
+      ],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "e11a3dbf71e0ad97a42146c5dbdcb530d7b2ff236d0049e99a61b065f6170c26",
+        "system.json": "d0494dcefb9550738f6a1c8bce8a5064c0824572f192f1027bdecb9c0c297d7c"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix2",
+      "run": "s4s2ge8s",
+      "case": "timer",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 319,
+          "elapsed_ms": 2485
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "675efff0e8b1d2e3bd337708e3b683b46ecdd27bb61079c80a8a558355c3b675"
+      },
+      "pending_topics": [
+        "倒计时时长",
+        "红灯状态"
+      ]
+    },
+    {
+      "batch": "matrix2",
+      "run": "wsglwyjd",
+      "case": "sensor",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 502,
+          "elapsed_ms": 3875
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "12d2b071c370a7844f26ff9de0194f021282b1f06a4eba84e45194d696e8cc84"
+      },
+      "pending_topics": [
+        "亮度调节方式",
+        "安装方式"
+      ]
+    },
+    {
+      "batch": "matrix2",
+      "run": "njd_4wpa",
+      "case": "promo",
+      "stage": "接线未通过",
+      "controller": "RP2040",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "RP2040",
+          "code": "C2040",
+          "status": "observed"
+        },
+        {
+          "mpn": "W25Q16JVSSIQ",
+          "code": "C82317",
+          "status": "observed"
+        },
+        {
+          "mpn": "X322512MSB4SI",
+          "code": "C9002",
+          "status": "observed"
+        },
+        {
+          "mpn": "ES8388",
+          "code": "C365736",
+          "status": "observed"
+        },
+        {
+          "mpn": "PJ-320A",
+          "code": "C2884926",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF4701T5E",
+          "code": "C23162",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A475KP8NNNC",
+          "code": "C1705",
+          "status": "observed"
+        }
+      ],
+      "instances": 39,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1002,
+          "output_tokens": 218,
+          "elapsed_ms": 2015
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 752,
+          "output_tokens": 288,
+          "elapsed_ms": 2875
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 816,
+          "output_tokens": 236,
+          "elapsed_ms": 2281
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1081,
+          "output_tokens": 265,
+          "elapsed_ms": 2625
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 928,
+          "output_tokens": 182,
+          "elapsed_ms": 1704
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1101,
+          "output_tokens": 242,
+          "elapsed_ms": 2125
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 983,
+          "output_tokens": 184,
+          "elapsed_ms": 1735
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1586,
+          "output_tokens": 749,
+          "elapsed_ms": 3813
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4391,
+          "output_tokens": 2251,
+          "elapsed_ms": 8391
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6994,
+          "output_tokens": 2611,
+          "elapsed_ms": 7985
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 7035,
+          "output_tokens": 2159,
+          "elapsed_ms": 6937
+        }
+      ],
+      "diagnostics": [
+        "U3.DSDIN 缺少独立的主控串行音频信号路径；U3.LRCK 缺少独立的主控串行音频信号路径；U3.SCLK 缺少独立的主控串行音频信号路径；J1无来自主控固件信号的非供电路径；U3无来自主控固件信号的非供电路径",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：I2C_SDA:U3.27;I2C_SCL:U3.28;SWCLK:U1.24",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：I2C_SDA:U3.27;I2C_SCL:U3.28"
+      ],
+      "gaps": [
+        "U3 的 I2C_SDA/I2C_SCL 仍只接 U3.27/U3.28，未接主控；本轮按纠错要求将 U1.24 标为 NC 以消除 SWCLK 单端网络，但 I2C 控制路径仍未实现，需在下一版分配 GPIO 并补上拉。",
+        "U3 的 I2S 信号（I2S_DIN、I2S_LRCK、I2S_SCLK）与 MCLK 尚未连接到 U1 的 GPIO，当前网络表未实现音频合成与耳机输出功能。",
+        "R9-R14 的第二端为 NC，未形成有效串联或上拉/限流路径，需确认是否应接入对应信号或删除。",
+        "U1 的 VREG_IN/VREG_VOUT 连接方式需按 RP2040 数据手册核对，当前 1V1 网络仅由 U1.45 与去耦电容构成，未明确供电路径。",
+        "USB 下载路径仅连接 USB_DP/USB_DM 到 J2，未提供 BOOTSEL 按键或等效启动模式控制，需确认固件下载方式。",
+        "锂电供电与充电管理未实现，当前仅 USB 5V 经 LDO 供电。",
+        "耳机输出串联电阻 R13/R14 未接入 HP_L/HP_R 路径，需修正。",
+        "未验证 ES8388 耳放输出与 3.5mm 插孔的直流偏置及隔直要求。",
+        "所有连接均为设计意图，尚未进行电气规则检查或实物验证。"
+      ],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "6a33708715c56b5d010d0773513c0ec893a343e536111b5603063802814129db",
+        "2.json": "6334801f08a17fd43514c67be7b37b1bb222641a26c667e32a450b3fd7720259",
+        "3.json": "2233cd88ce6bb5d913b3412f5842558f87400b93def9c9dfcb7e716232f6fe53",
+        "system.json": "69d5a0ec7ae4e2bf695694d84355f6106434ecc9f5e76255252143a490588060"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix3",
+      "run": "dxhc4rmn",
+      "case": "timer",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 397,
+          "elapsed_ms": 3093
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "4527d89625ea3b92e0499755cacfa0b9174411a0183965e60cb64e2cadccc5d8"
+      },
+      "pending_topics": [
+        "倒计时时长",
+        "红灯熄灭方式"
+      ]
+    },
+    {
+      "batch": "matrix3",
+      "run": "z3kdhwl2",
+      "case": "sensor",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 489,
+          "elapsed_ms": 3781
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "998593cc8368a1b9d69caa4f395cdfdf2e964d61b4bfff484c398349139497f1"
+      },
+      "pending_topics": [
+        "调光方式",
+        "安装位置"
+      ]
+    },
+    {
+      "batch": "matrix3",
+      "run": "a5sf60ld",
+      "case": "keys",
+      "stage": "有连接结构",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "X322512MSB4SI",
+          "code": "C9002",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1003T5E",
+          "code": "C25803",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF270JT5E",
+          "code": "C25190",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1501T5E",
+          "code": "C22843",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        }
+      ],
+      "instances": 29,
+      "nets": 16,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1037,
+          "output_tokens": 267,
+          "elapsed_ms": 2110
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 819,
+          "output_tokens": 168,
+          "elapsed_ms": 1719
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1697,
+          "output_tokens": 822,
+          "elapsed_ms": 3453
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 3903,
+          "output_tokens": 1823,
+          "elapsed_ms": 6953
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5758,
+          "output_tokens": 1636,
+          "elapsed_ms": 5563
+        }
+      ],
+      "diagnostics": [
+        "SW1无来自主控固件信号的非供电路径；SW2无来自主控固件信号的非供电路径；SW3无来自主控固件信号的非供电路径"
+      ],
+      "gaps": [],
+      "issues": [
+        "SW1/SW2/SW3 已分别通过 KEY_COPY/KEY_PASTE/KEY_UNDO 接入 U1.10/U1.11/U1.12，并各有 10kΩ 上拉至 3V3；固件需将 PA0/PA1/PA2 配置为上拉输入并做消抖。",
+        "当前未设计 SWD 下载接口；需增加 4 针 SWD 接口（3V3、GND、SWDIO、SWCLK）并连接 U1 的 PA13/PA14，或明确使用串口 ISP 下载路径。",
+        "USB D+ 上拉电阻 R8 已改接至 USB_DP_MCU（串联电阻 R6 的 MCU 侧），需按 STM32F103 USB 规范确认上拉位置与阻值。",
+        "USBLC6-2SC6 的引脚映射需按官方数据手册核对，当前按 1/3 为连接器侧、4/6 为 MCU 侧、5 为 VBUS 连接。",
+        "U1 的 PB2/BOOT1 未处理，当前 NC；若需可靠启动模式，应确认 BOOT1 电平。",
+        "未设计 LED 指示，若需要状态指示需增加 GPIO 与限流电阻。",
+        "外壳与按键、USB 接口的装配尺寸尚未验证，需结构打样确认。",
+        "所有网络连接为设计意图，尚未进行电气规则检查与实物验证。"
+      ],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "c5259de444e6b1e902b3e2bcdbb09344b1c19a792853cf2c2ac6920a0ba5f7d0",
+        "system.json": "4aeeec67e412e2c36c2b037447ba3d9e4b4c19babf564ae576a73ce1d5e08032"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix4",
+      "run": "7z336_4g",
+      "case": "timer",
+      "stage": "有连接结构",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "TAXM8M4RFDCET2T",
+          "code": "C403948",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A475KP8NNNC",
+          "code": "C1705",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1001T5E",
+          "code": "C21190",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "KT-0603R",
+          "code": "C2286",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        }
+      ],
+      "instances": 29,
+      "nets": 15,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 356,
+          "elapsed_ms": 2641
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 818,
+          "output_tokens": 165,
+          "elapsed_ms": 1469
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1671,
+          "output_tokens": 1019,
+          "elapsed_ms": 4781
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 3962,
+          "output_tokens": 1520,
+          "elapsed_ms": 7360
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5817,
+          "output_tokens": 335,
+          "elapsed_ms": 2140
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6100,
+          "output_tokens": 1575,
+          "elapsed_ms": 5266
+        }
+      ],
+      "diagnostics": [
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：LED_RED_CTRL:R7.1",
+        "SW1无来自主控固件信号的非供电路径"
+      ],
+      "gaps": [],
+      "issues": [
+        "SW1的KEY_START已补接到U1.10/PA0，主控端与按键端网络名一致；仍需在固件中配置PA0为输入并启用上拉或依赖R6外部上拉。",
+        "SWD下载路径只有U1.34/SWDIO和U1.37/SWCLK网络，未提供独立SWD连接器或测试点；需增加下载接口/测试点并明确3V3、GND、SWDIO、SWCLK的装配位置。",
+        "USB Type-C仅使用VBUS/GND和CC下拉，DP/DN未连接；本设计不进行USB数据通信，需确认仅充电线缆可用。",
+        "未验证ME6211C33M5G-N在USB 5V输入及红灯负载下的热与压差余量；需按实际LED电流和输入电压复核。",
+        "晶体负载电容按15pF选型，但未做PCB寄生电容与起振裕量验证；需在样机确认HSE稳定起振。",
+        "所有去耦电容的物理靠近引脚布局、复位RC和按键RC消抖参数尚未经PCB与样机验证。",
+        "PA1作为红灯输出，需在固件中配置为推挽输出并确认上电默认电平不会误点亮红灯。"
+      ],
+      "repairs": [
+        [
+          "U1.11"
+        ]
+      ],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "2ae7ec43bf61ccaf8ce186fee1f04f434e8d5118f0edcb48784418953eb4cbea",
+        "system.json": "cd401abb36d3568ec6c41d75c5dea70ca89517084a2844c8664b8c9b16b41a6e"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix4",
+      "run": "ok0xdhfd",
+      "case": "sensor",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 679,
+          "elapsed_ms": 4172
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "7218438f7d1333b8f49a491ace2c77f9b7ef1a9bd4d3caed922c5d125ea16507"
+      },
+      "pending_topics": [
+        "亮度调节方式",
+        "亮度记忆"
+      ]
+    },
+    {
+      "batch": "matrix5",
+      "run": "mwwk1zj_",
+      "case": "sensor",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 699,
+          "elapsed_ms": 4266
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "46f99745865d160d45572f7ad11ac562bb0b13833347ae6d6d84e84c30eb74b4"
+      },
+      "pending_topics": [
+        "调光方式",
+        "天黑判定"
+      ]
+    },
+    {
+      "batch": "matrix5",
+      "run": "pj9sfrz2",
+      "case": "promo",
+      "stage": "接线未通过",
+      "controller": "ESP32-S3-WROOM-1-N16R8",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "ESP32-S3-WROOM-1-N16R8",
+          "code": "C2913202",
+          "status": "inconsistent"
+        },
+        {
+          "mpn": "ES8388",
+          "code": "C365736",
+          "status": "observed"
+        },
+        {
+          "mpn": "TAXM8M4RFDCET2T",
+          "code": "C403948",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF4701T5E",
+          "code": "C23162",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "PJ-320A",
+          "code": "C2884926",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF270JT5E",
+          "code": "C25190",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        }
+      ],
+      "instances": 41,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1002,
+          "output_tokens": 170,
+          "elapsed_ms": 1453
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 706,
+          "output_tokens": 231,
+          "elapsed_ms": 2250
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 732,
+          "output_tokens": 230,
+          "elapsed_ms": 1937
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1081,
+          "output_tokens": 197,
+          "elapsed_ms": 1625
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 821,
+          "output_tokens": 259,
+          "elapsed_ms": 2547
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 817,
+          "output_tokens": 173,
+          "elapsed_ms": 1594
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1101,
+          "output_tokens": 375,
+          "elapsed_ms": 2344
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1013,
+          "output_tokens": 192,
+          "elapsed_ms": 1703
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1808,
+          "output_tokens": 958,
+          "elapsed_ms": 4750
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4452,
+          "output_tokens": 2439,
+          "elapsed_ms": 8828
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6938,
+          "output_tokens": 2129,
+          "elapsed_ms": 6953
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 7014,
+          "output_tokens": 2155,
+          "elapsed_ms": 6953
+        }
+      ],
+      "diagnostics": [
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：MCLK:U2.1;BCLK:U2.5;DIN:U2.6;LRCK:U2.7;DOUT:U2.8;ROUT2:U2.14;LOUT2:U2.15;ADCVREF:U2.19",
+        "J2无来自主控固件信号的非供电路径",
+        "J2无来自主控固件信号的非供电路径"
+      ],
+      "gaps": [
+        "J2无来自主控固件信号的非供电路径",
+        "J2的USB_DP/USB_DN仍未接到U1的专用USB引脚；当前ESP32-S3-WROOM-1-N16R8封装标签未列出USB_DP/USB_DN，需按官方数据手册确认GPIO19/GPIO20复用并补齐主控端连接，否则Type-C下载路径仍不完整。",
+        "Y1为8MHz晶体，但ESP32-S3-WROOM-1模组通常使用模组内置时钟，需核对是否应删除Y1/C1/C2或改接至U1的XTAL引脚。",
+        "ES8388的ROUT2/LOUT2已明确标NC，仅使用LOUT1/ROUT1耳机输出；需确认耳机驱动配置与参考设计。",
+        "C12/C13的VREF/VMID滤波值需按ES8388数据手册核对。",
+        "J1的引脚2/3/4/5定义需按PJ-320A实际封装核对，当前按左/右/地分配。",
+        "U3的USBLC6-2SC6引脚连接需按数据手册核对，当前为示意连接。",
+        "未验证ESP32-S3-WROOM-1-N16R8的PSRAM/Flash占脚与可用GPIO，需以官方资料确认。",
+        "外壳按键尺寸、间距与耳机插孔装配尚未验证。"
+      ],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "1d713891c61f2a3769f9833768abaf8338fd076ff4c83590e547149adbd6ddd1",
+        "2.json": "201ddec638104a2336a1a2cff0bf7e75e1e00c2b564e7602599365a2a2cf340c",
+        "3.json": "374edd84cc1bd2bdee1740ef66ef1aa2cc3c0d7d30e76eb1ee9d04c826189651",
+        "system.json": "89cec6296e2e808a766413747c286147d714ca637c442128fdfab7743d8c380f"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix6",
+      "run": "b11jtw_1",
+      "case": "sensor",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 455,
+          "elapsed_ms": 3531
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "7e3d3027db1cd4a9e92f992bd325387914b99478e92164d31c84c1374bfb2ddc"
+      },
+      "pending_topics": [
+        "亮度调节方式",
+        "白天按键行为"
+      ]
+    },
+    {
+      "batch": "matrix7",
+      "run": "n2a3evg8",
+      "case": "sensor",
+      "stage": "接线未通过",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "TAXM8M4RFDCET2T",
+          "code": "C403948",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1001T5E",
+          "code": "C21190",
+          "status": "observed"
+        },
+        {
+          "mpn": "AO3400A",
+          "code": "C20917",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF270JT5E",
+          "code": "C25190",
+          "status": "observed"
+        },
+        {
+          "mpn": "KT-0603R",
+          "code": "C2286",
+          "status": "observed"
+        }
+      ],
+      "instances": 30,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 688,
+          "elapsed_ms": 4141
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 880,
+          "output_tokens": 197,
+          "elapsed_ms": 1437
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1804,
+          "output_tokens": 958,
+          "elapsed_ms": 3687
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1816,
+          "output_tokens": 1040,
+          "elapsed_ms": 4531
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1816,
+          "output_tokens": 914,
+          "elapsed_ms": 3938
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4088,
+          "output_tokens": 1869,
+          "elapsed_ms": 7797
+        }
+      ],
+      "diagnostics": [
+        "须提供1–24种型号",
+        "须提供1–24种型号",
+        "SW1无来自主控固件信号的非供电路径",
+        "request_limit"
+      ],
+      "gaps": [
+        "SW1无来自主控固件信号的非供电路径",
+        "光敏电阻本体未在实例清单中给出，LIGHT_ADC 分压网络缺少光敏电阻位号与型号，需补充光敏电阻并确认其与 R3 的分压连接。",
+        "LED_PWM 网络当前仅连接 U1.16（PA6）与 Q1.1、R9.1，但 U1.16 在连接表中被标为 NC，存在矛盾；需将 U1.16 改为 LED_PWM 并确认 PA6 的 TIM3_CH1 PWM 功能。",
+        "SWD 下载接口未给出连接器位号，SWDIO/SWCLK 仅通过 R7/R8 偏置，实际下载路径缺少物理接口，需补充 SWD 连接器并连接 VDD_3V3、GND、SWDIO、SWCLK。",
+        "按键网络 KEY_SW 未连接到 U1 任何 GPIO，需分配一个主控 GPIO 并更新连接表与 signals。",
+        "U1 的 PB2/BOOT1 引脚（20 脚）未明确处理，建议按启动要求下拉或明确 NC。",
+        "USB Type-C 的 DP/DN 未使用，已标 NC；若后续需要 USB 通信需重新分配。",
+        "LED 支路使用 5V 经 R10 限流，D1 为红色 0603 LED，需确认实际 LED 灯体功率与散热，当前仅板载指示级。",
+        "所有连接为设计意图，尚未进行电气规则检查、PCB 布局验证或实物测试。"
+      ],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "ea020e1709084d29cbcc703212959f95a97d54497dbc8d03914e08963910cb2d",
+        "system.json": "cb742cd37fd41b3a217ba46b866a62d0bc2d29f369f7b7f5a5c3488a3eb47e4f"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix8",
+      "run": "dn5csi51",
+      "case": "sensor",
+      "stage": "接线未通过",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "GL5528",
+          "code": "C125627",
+          "status": "observed"
+        },
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1003T5E",
+          "code": "C25803",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "TAXM8M4RFDCET2T",
+          "code": "C403948",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1001T5E",
+          "code": "C21190",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "AO3400A",
+          "code": "C20917",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        }
+      ],
+      "instances": 29,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 436,
+          "elapsed_ms": 3359
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 863,
+          "output_tokens": 214,
+          "elapsed_ms": 1891
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1825,
+          "output_tokens": 874,
+          "elapsed_ms": 4172
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1845,
+          "output_tokens": 954,
+          "elapsed_ms": 4844
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4265,
+          "output_tokens": 1889,
+          "elapsed_ms": 7859
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6195,
+          "output_tokens": 1599,
+          "elapsed_ms": 5156
+        }
+      ],
+      "diagnostics": [
+        "无匹配的已启用0603规格，请提供完整订货型号",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：LED_DRV:Q1.3;PWM_LED:R6.1;LED_A:R10.2;SWDIO:U1.34;SWCLK:U1.37",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：LED_DRV:Q1.3;PWM_LED:R6.1;LED_A:R10.2;SWDIO:U1.34;SWCLK:U1.37",
+        "request_limit"
+      ],
+      "gaps": [
+        "未提供 LED 灯珠位号与型号，R10 的 LED_A 网络目前仅连接 R10 一端，需补充灯珠器件并连接 LED_A 与 LED_DRV。",
+        "按键 KEY 网络未连接到 U1 任何 GPIO，需指定一个空闲 GPIO 并补充到 U1 与 SW1/C8 的连接。",
+        "PWM_LED 网络未连接到 U1 任何定时器输出引脚，需指定一个支持 PWM 的 GPIO 并补充到 U1 与 R6 的连接。",
+        "SWD 下载接口未提供连接器位号，SWDIO/SWCLK 目前仅连接 U1，需补充调试/下载连接器及 3V3、GND 引脚。",
+        "USB 数据线 USB_DP/USB_DN 已接 U1 的 PA12/PA11，但固件未说明是否使用 USB DFU；若仅用 SWD 下载，需确认 USB 数据线用途或改为 NC。",
+        "U1 的 PB2/BOOT1（20 脚）已接 BOOT0 网络，但 BOOT1 与 BOOT0 功能不同，需核对启动配置；当前 R5 下拉使 BOOT0=0，BOOT1 状态需确认。",
+        "U2 USBLC6-2SC6 的引脚 1/6 与 3/4 连接方式需按官方数据手册核对，当前按直通保护连接，未验证。",
+        "U3 ME6211C33M5G-N 的 CE 引脚接 USB_5V 使能，需确认上电时序与输入电容位置。",
+        "光敏分压 R1/R2 的阻值与阈值未按实际 GL5528 暗阻/亮阻验证，需实测调整。",
+        "未提供 PCB 封装与布局验证，所有连接仅为逻辑网络表，未做电气规则检查。"
+      ],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "c2517910262582d35489c8299a5e44c4c3abed54a0093329074f5a7a4e6d20c9",
+        "system.json": "325caba39a37cb5ac50863d0aee5efb03488ed1335be7e00f4a11ad334bcf1eb"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix9",
+      "run": "jiq_4g2s",
+      "case": "sensor",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 539,
+          "elapsed_ms": 4141
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "03c69e0083f3e85991f5da8cb2ea09f69b07d06a80bebe10c1b178e980aa4ca7"
+      },
+      "pending_topics": [
+        "调光方式",
+        "亮度记忆",
+        "灯珠数量"
+      ]
+    },
+    {
+      "batch": "matrix9",
+      "run": "h5_8nlvn",
+      "case": "keys",
+      "stage": "清单未通过",
+      "controller": "RP2040",
+      "status": "incomplete",
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1037,
+          "output_tokens": 292,
+          "elapsed_ms": 2609
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 836,
+          "output_tokens": 180,
+          "elapsed_ms": 1734
+        },
+        {
+          "stage": "system_bom",
+          "status": "format",
+          "returned": "deepseek-flash",
+          "input_tokens": 2018,
+          "output_tokens": 672,
+          "elapsed_ms": 3375
+        },
+        {
+          "stage": "system_bom",
+          "status": "format",
+          "returned": "deepseek-flash",
+          "input_tokens": 2026,
+          "output_tokens": 754,
+          "elapsed_ms": 3625
+        },
+        {
+          "stage": "system_bom",
+          "status": "format",
+          "returned": "deepseek-flash",
+          "input_tokens": 2026,
+          "output_tokens": 804,
+          "elapsed_ms": 4266
+        }
+      ],
+      "diagnostics": [
+        "输出完整JSON",
+        "输出完整JSON",
+        "输出完整JSON"
+      ],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "1fbafafa4526ba27d3b754bbd6895d139aa740e07f24583df500daad3c4db749",
+        "system.json": "8388280bd118a61018d155fb07175fae1c6e4ecaef5801cd5d0b526fad4bd1d1"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix9",
+      "run": "8m5999n6",
+      "case": "timer",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 402,
+          "elapsed_ms": 3093
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "ace2c169999794e65ea691dc508aaa99e27796acd4d95f27ed1d770631406b0b"
+      },
+      "pending_topics": [
+        "倒计时时长",
+        "结束后的灯"
+      ]
+    },
+    {
+      "batch": "matrix9",
+      "run": "cta6kr96",
+      "case": "promo",
+      "stage": "接线未通过",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "ES8388",
+          "code": "C365736",
+          "status": "observed"
+        },
+        {
+          "mpn": "X322512MSB4SI",
+          "code": "C9002",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "PJ-320A",
+          "code": "C2884926",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF270JT5E",
+          "code": "C25190",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        }
+      ],
+      "instances": 40,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1002,
+          "output_tokens": 201,
+          "elapsed_ms": 1657
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 741,
+          "output_tokens": 227,
+          "elapsed_ms": 2078
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1081,
+          "output_tokens": 238,
+          "elapsed_ms": 2078
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 917,
+          "output_tokens": 218,
+          "elapsed_ms": 2016
+        },
+        {
+          "stage": "system_outline",
+          "status": "schema",
+          "returned": "deepseek-flash",
+          "input_tokens": 1101,
+          "output_tokens": 262,
+          "elapsed_ms": 2328
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1130,
+          "output_tokens": 192,
+          "elapsed_ms": 1719
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 970,
+          "output_tokens": 201,
+          "elapsed_ms": 1844
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1775,
+          "output_tokens": 883,
+          "elapsed_ms": 4313
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4314,
+          "output_tokens": 2110,
+          "elapsed_ms": 8235
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6740,
+          "output_tokens": 1978,
+          "elapsed_ms": 6828
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6722,
+          "output_tokens": 2394,
+          "elapsed_ms": 7297
+        }
+      ],
+      "diagnostics": [
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：MCLK:U2.1;VREF:U2.10;VMID:U2.20;HP_L_AC:C13.2;HP_R_AC:C14.2;SWDIO:U1.34;SWCLK:U1.37",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：MCLK:U2.1;VREF:U2.10;VMID:U2.20;SWDIO:U1.34;SWCLK:U1.37",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：VREF:U2.10;VMID:U2.20;SWDIO:U1.34;SWCLK:U1.37"
+      ],
+      "gaps": [
+        "MCLK 网络已按纠错要求将 U2.1 标为 NC，但 ES8388 在 I2S 从模式下通常需要 MCLK；需确认无 MCLK 工作模式或增加外部时钟源，当前未验证。",
+        "VREF 网络仍仅接 U2.10，需按 ES8388 数据手册补充退耦电容到 GND。",
+        "VMID 网络仍仅接 U2.20，需按 ES8388 数据手册补充退耦电容到 GND。",
+        "SWDIO 与 SWCLK 网络仍仅接 U1.34/U1.37，未引出到调试连接器；实际下载路径尚未形成，需增加 SWD 接口。",
+        "USBLC6-2SC6 全部 NC，当前仅作供电输入；若仅供电可移除。",
+        "BOOT0 同时接 R6 下拉和 U1.20/U1.44，需确认启动模式配置。",
+        "未验证 ES8388 耳机驱动能力与 3.3V 供电下的输出幅度。",
+        "未验证按键消抖参数与固件采样周期匹配。",
+        "未验证 Type-C CC 下拉电阻与供电端兼容性。"
+      ],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "346309d1398c35fecd982d564f0bc1cb49892e3467868be5a2cf2e0da8091848",
+        "2.json": "d37fce1ee85847b66b177ba978756f57f7a68d18ab3d6863c0ded4df256343f4",
+        "3.json": "acfd365f29bdf1eba05bb5ccbb8a8b54cd62d28daa09f3d3800876fc6f434084",
+        "system.json": "e8d34713b6887610ad61d6df4f643a146d6177bec7aafe4c42be92b1d9913f2c"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix10",
+      "run": "c2vxedyu",
+      "case": "sensor",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 528,
+          "elapsed_ms": 4235
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "b374972d30d6036176c7ede8d2eb9b6e079381752ac921b966a7d554af81062f"
+      },
+      "pending_topics": [
+        "调光方式",
+        "白天按键",
+        "灯珠形式"
+      ]
+    },
+    {
+      "batch": "matrix10",
+      "run": "npez9r27",
+      "case": "timer",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 341,
+          "elapsed_ms": 2735
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "750e4cb887441a90566dda0013b4d0226398cf0b48ebf626c551149b44ed409c"
+      },
+      "pending_topics": [
+        "倒计时时长",
+        "结束提示"
+      ]
+    },
+    {
+      "batch": "matrix10",
+      "run": "l07ua00z",
+      "case": "keys",
+      "stage": "有连接结构",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF270JT5E",
+          "code": "C25190",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "X322512MSB4SI",
+          "code": "C9002",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        }
+      ],
+      "instances": 32,
+      "nets": 19,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1037,
+          "output_tokens": 227,
+          "elapsed_ms": 2016
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 760,
+          "output_tokens": 250,
+          "elapsed_ms": 2125
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1984,
+          "output_tokens": 853,
+          "elapsed_ms": 3703
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 3893,
+          "output_tokens": 1968,
+          "elapsed_ms": 7625
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5889,
+          "output_tokens": 1675,
+          "elapsed_ms": 5110
+        }
+      ],
+      "diagnostics": [
+        "SW1无来自主控固件信号的非供电路径；SW2无来自主控固件信号的非供电路径；SW3无来自主控固件信号的非供电路径"
+      ],
+      "gaps": [],
+      "issues": [
+        "未提供 SWD 下载接口连接器位号，当前 SWDIO/SWCLK/NRST/GND/VDD_3V3 仅通过网络名预留，需增加 5 针或 6 针 SWD 连接器并完成接线。",
+        "USBLC6-2SC6 的引脚功能未在资料中明确，当前按典型 USB ESD 保护接法连接，需核对数据手册确认引脚 1/3/4/6 与 D+/D- 的对应关系。",
+        "STM32F103C8T6 的 USB 需要 48MHz 时钟，当前 12MHz 晶振需固件配置 PLL 倍频；需确认固件时钟树和 USB 枚举配置。",
+        "未提供外壳、按键帽和 PCB 机械尺寸，装配开孔与行程需结构设计后验证。",
+        "未进行电气规则检查、信号完整性和 USB 眼图验证，需在 PCB 设计后复核。"
+      ],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "7ffce3a0c9e09ff28fe15c300008ffdf4d3d8d289a434b90dd3d055f74a88bf4",
+        "system.json": "b4acaf1a286c90b977608e28390802d3aa94e32c7a39ea0c4e01c626aafa6cfc"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix11",
+      "run": "izk0kq29",
+      "case": "sensor",
+      "stage": "有连接结构",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "GL5528",
+          "code": "C125627",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "AO3400A",
+          "code": "C20917",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        },
+        {
+          "mpn": "KT-0603R",
+          "code": "C2286",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1003T5E",
+          "code": "C25803",
+          "status": "observed"
+        },
+        {
+          "mpn": "PZ254V-11-04P",
+          "code": "C2691448",
+          "status": "observed"
+        }
+      ],
+      "instances": 22,
+      "nets": 14,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 425,
+          "elapsed_ms": 3625
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 848,
+          "output_tokens": 249,
+          "elapsed_ms": 2125
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2335,
+          "output_tokens": 715,
+          "elapsed_ms": 3609
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 3781,
+          "output_tokens": 1880,
+          "elapsed_ms": 8453
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5742,
+          "output_tokens": 359,
+          "elapsed_ms": 2547
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5945,
+          "output_tokens": 1524,
+          "elapsed_ms": 5234
+        }
+      ],
+      "diagnostics": [
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：KEY_SW:SW1.1,SW1.3;LED_PWM:Q1.1",
+        "固件信号必须引用已连接的唯一主控引脚"
+      ],
+      "gaps": [],
+      "issues": [
+        "U1.20（PB2/BOOT1）已改为 NC，不再与 BOOT0 共用网络；BOOT1 在 STM32F103 中与 PB2 复用，复位采样时需保持低电平，当前未外接下拉，需确认内部下拉或增加独立下拉电阻。",
+        "R1 为光敏电阻 GL5528，R2 为 10kΩ 分压电阻；ADC 输入范围与暗/亮阈值需实测校准，当前未验证。",
+        "LED 由 3.3V 经 R3 330Ω 限流、Q1 低边驱动；灯珠电流与亮度档位需实测，R3 阻值可能需调整。",
+        "USB Type-C 仅使用 CC1/CC2 5.1kΩ 下拉请求 5V，未使用 USB 数据线；J1 的 DP/DN/SBU 已标 NC，需确认外壳与 ESD 防护。",
+        "SWD 下载路径为 J2 的 3.3V/SWDIO/SWCLK/GND，未引出 NRST；若需硬件复位下载需增加排针或测试点。",
+        "去耦电容 C5/C6/C7 均并在 VDD_3V3 与 GND，需按 MCU 各 VDD 引脚就近布置；当前未做 PCB 布局验证。",
+        "所有阻容均按两端独立网络连接，未短接；但最终网表需与 PCB 封装引脚号核对。"
+      ],
+      "repairs": [
+        [
+          "U1.11",
+          "U1.18"
+        ]
+      ],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "903889709cdd9279ec95c017545999c3370679e9ffdc717ff4dc1048c8c43361",
+        "system.json": "009d1445b732b26bdeadea3315e66c44e7e62aac04f4bf2afc83d47a0b805f3f"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix11",
+      "run": "1o5wcdq0",
+      "case": "timer",
+      "stage": "有连接结构",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "TAXM8M4RFDCET2T",
+          "code": "C403948",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "KT-0603R",
+          "code": "C2286",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        }
+      ],
+      "instances": 24,
+      "nets": 14,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 330,
+          "elapsed_ms": 2719
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 806,
+          "output_tokens": 169,
+          "elapsed_ms": 1484
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2052,
+          "output_tokens": 732,
+          "elapsed_ms": 3547
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 3576,
+          "output_tokens": 1388,
+          "elapsed_ms": 5469
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5013,
+          "output_tokens": 1178,
+          "elapsed_ms": 4500
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5058,
+          "output_tokens": 252,
+          "elapsed_ms": 2375
+        }
+      ],
+      "diagnostics": [
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：SWDIO:U1.34;SWCLK:U1.37;BOOT1:R3.1;LED_K:LED1.2;LED_CTRL:R5.1",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：LED_K:LED1.2"
+      ],
+      "gaps": [],
+      "issues": [
+        "SWDIO/SWCLK（U1.34/U1.37）已按纠错要求标NC，但当前没有实际下载路径；需增加SWD调试座或测试点并重新连接，不能仅靠NC满足下载要求。",
+        "BOOT1网络仅连接U1.20与R3，已通过R3下拉到GND，满足启动配置；但未引出测试点。",
+        "LED_K网络仅连接LED1.2，LED1阴极未接GND，LED无法形成回路；需将LED1.2接GND或改为低边驱动。",
+        "LED_CTRL网络仅连接U1.11与R5，已由R5接LED_A形成驱动路径；需确认GPIO高电平驱动电流与330Ω限流匹配。",
+        "USB Type-C数据线未连接，仅用于供电；CC下拉电阻已配置为受电端。",
+        "未验证3.3V稳压器输出电流与LED驱动电流的匹配。",
+        "未验证晶体负载电容与晶体CL的匹配精度。",
+        "未提供复位按键，仅保留RC复位电路。",
+        "未提供固件下载与调试接口的物理连接器，需补充。",
+        "LED_K原仅连接LED1.2，现补接U1.12（PA2）作为低边驱动；需确认固件将PA2配置为推挽输出且低电平有效，并核对330Ω限流与GPIO灌电流能力。",
+        "U1.12（PA2）为通用GPIO，非专用总线引脚，可作LED低边驱动；但需确认未与SWD、USB等复用功能冲突。",
+        "SWD调试/下载接口仍无物理连接器，U1.34/U1.37已标NC，需补充SWD座或测试点。",
+        "BOOT1网络仅连接U1.20与R3，未引出测试点。",
+        "USB Type-C数据线未连接，仅用于供电；CC下拉已配置为受电端。",
+        "未验证3.3V稳压器输出电流与LED驱动电流的匹配。",
+        "未验证晶体负载电容与晶体CL的匹配精度。",
+        "未提供复位按键，仅保留RC复位电路。"
+      ],
+      "repairs": [
+        [
+          "U1.12"
+        ]
+      ],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "9c4bcace75a7640d430687e1fb7762e24f0ca26bfd06a8a9db2c9c124ca5982d",
+        "system.json": "61f23d3d50ca96fa722c18ab9e29311aab5e1cc513a9f9850f6e8b150c531c76"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix12",
+      "run": "lddalcyi",
+      "case": "promo",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1002,
+          "output_tokens": 227,
+          "elapsed_ms": 1812
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 751,
+          "output_tokens": 189,
+          "elapsed_ms": 1968
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1081,
+          "output_tokens": 280,
+          "elapsed_ms": 2625
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 943,
+          "output_tokens": 190,
+          "elapsed_ms": 1797
+        },
+        {
+          "stage": "system_outline",
+          "status": "schema",
+          "returned": "deepseek-flash",
+          "input_tokens": 1101,
+          "output_tokens": 184,
+          "elapsed_ms": 1813
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1130,
+          "output_tokens": 210,
+          "elapsed_ms": 1782
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "4aec11842d58b7f2a91925037dcb56ac48fa05d85ca84655ea227ab943f970e1",
+        "2.json": "f3ca969980f49123f44dd993e120df877a8616f515ec3c4a18bbfe4952fecc6c",
+        "3.json": "f0669d9f36a76bc61b75ddb7272c087947d00fd0b88d6644efd241fd5c3671a2"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix12",
+      "run": "j3apa8by",
+      "case": "keys",
+      "stage": "有连接结构",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "PZ254V-11-04P",
+          "code": "C2691448",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1501T5E",
+          "code": "C22843",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF270JT5E",
+          "code": "C25190",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        }
+      ],
+      "instances": 27,
+      "nets": 18,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1037,
+          "output_tokens": 228,
+          "elapsed_ms": 1968
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 749,
+          "output_tokens": 265,
+          "elapsed_ms": 2579
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2077,
+          "output_tokens": 862,
+          "elapsed_ms": 4313
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4313,
+          "output_tokens": 1706,
+          "elapsed_ms": 8016
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6294,
+          "output_tokens": 1546,
+          "elapsed_ms": 5406
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6129,
+          "output_tokens": 1561,
+          "elapsed_ms": 5328
+        }
+      ],
+      "diagnostics": [
+        "固件信号必须引用已连接的唯一主控引脚",
+        "请连接所有器件或移除孤立器件"
+      ],
+      "gaps": [],
+      "issues": [
+        "R6已改为与R7并联的10kΩ上拉至3V3，避免孤立器件；D+总上拉约1.3kΩ，需在USB枚举时确认主机兼容性。",
+        "USBLC6-2SC6引脚功能按当前连接表使用，仍需以厂商数据手册最终核对1/3/4/6脚I/O映射。",
+        "PA9/PA10等备用串口未引出，已按NC处理；若后续需要串口调试，应增加测试点或排针。",
+        "SWD下载路径已通过J1连接SWDIO/SWCLK/3V3/GND，NRST仅由上拉和滤波电容构成，调试时需通过J1或短接复位。",
+        "Type-C CC1/CC2各接5.1kΩ下拉，符合受电设备配置；若使用C-to-C线缆需确认主机供电能力。",
+        "LDO ME6211C33M5G-N的CE脚接VBUS，需确认其使能电平与输入电压范围满足USB 5V。",
+        "C4为VDDA去耦，当前与数字3V3同网络；本设计无模拟外设，暂可接受。"
+      ],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "1481838209000efee7ab88baf92dcbd95967f6c18a8f4c8b6dacd850032f6c6e",
+        "system.json": "ac92da0ab4e6e3136b0b960be2a7822d7e1a6267feded7d71ee4180a833c8b5d"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix12",
+      "run": "jgm761_3",
+      "case": "timer",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 336,
+          "elapsed_ms": 2609
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "717264c471d1b9f4a816ee162a03dbf1b2c9b3873208cbe43c13a2baa15c2c71"
+      },
+      "pending_topics": [
+        "时长设定",
+        "到时后状态"
+      ]
+    },
+    {
+      "batch": "matrix12",
+      "run": "u4m1hvlm",
+      "case": "sensor",
+      "stage": "接线未通过",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "TAXM8M4RFDCET2T",
+          "code": "C403948",
+          "status": "observed"
+        },
+        {
+          "mpn": "PZ254V-11-04P",
+          "code": "C2691448",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "GL5528",
+          "code": "C125627",
+          "status": "observed"
+        },
+        {
+          "mpn": "AO3400A",
+          "code": "C20917",
+          "status": "observed"
+        },
+        {
+          "mpn": "KT-0603R",
+          "code": "C2286",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1003T5E",
+          "code": "C25803",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        }
+      ],
+      "instances": 24,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 506,
+          "elapsed_ms": 3906
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 872,
+          "output_tokens": 194,
+          "elapsed_ms": 1890
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2264,
+          "output_tokens": 1139,
+          "elapsed_ms": 5563
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 3623,
+          "output_tokens": 81,
+          "elapsed_ms": 875
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5012,
+          "output_tokens": 1496,
+          "elapsed_ms": 7328
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6793,
+          "output_tokens": 1539,
+          "elapsed_ms": 5422
+        }
+      ],
+      "diagnostics": [
+        "不兼容或未核实型号或引脚：AMS1117-3.3",
+        "SW2无来自主控固件信号的非供电路径",
+        "SW2无来自主控固件信号的非供电路径",
+        "request_limit"
+      ],
+      "gaps": [
+        "SW2无来自主控固件信号的非供电路径",
+        "SW2的KEY_IN网络目前仅连接SW2与R5，未连接到U1任何GPIO，因此仍不满足“SW2有来自主控固件信号的非供电路径”；需在下一轮将KEY_IN分配到具体GPIO并同步更新U1网表与signals。",
+        "U1的PWM输出LED_PWM尚未分配到具体GPIO，Q1栅极网络目前仅连接Q1与R3，需在下一轮确定定时器PWM引脚并同步更新U1网表与signals。",
+        "BOOT0（U1.44）当前接GND以从主闪存启动；若需串口下载或改变启动模式，需增加跳线/电阻，当前仅保证SWD下载路径。",
+        "USBLC6-2SC6的引脚功能按通用SOT-23-6保护器件处理，仅连接VBUS与GND；未使用数据线保护通道，需按最终器件数据手册复核引脚定义。",
+        "光敏电阻GL5528与10kΩ分压的ADC量程、暗电流和阈值需实测校准；LED由5V经330Ω限流，实际电流与亮度档位需按灯珠规格验证。",
+        "ME6211C33M5G-N替代AMS1117-3.3，输入输出电容按现有10µF配置；需确认压差、功耗与封装散热满足USB 5V输入条件。",
+        "外壳与安装尺寸、按键行程、USB插拔空间及光敏窗口遮光结构尚未通过结构样机验证。"
+      ],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [
+        {
+          "AMS1117-3.3-YJLTY": "inconsistent",
+          "AMS1117-3.3V": "ambiguous",
+          "AMS1117-3.3-EV": "inconsistent"
+        }
+      ],
+      "sha256": {
+        "1.json": "3a628c325cac7ca161290153da60e4a9bfe9bcc2f30d750fa69bd29d06629f9c",
+        "system.json": "586898dd6332e50e207b90719c9b3a70ad4b8a705e5f0b1cbffba3a0e369a7bb"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix13",
+      "run": "txzhu93d",
+      "case": "promo",
+      "stage": "接线未通过",
+      "controller": "RP2040",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "RP2040",
+          "code": "C2040",
+          "status": "observed"
+        },
+        {
+          "mpn": "W25Q128JVSIQ",
+          "code": "C97521",
+          "status": "observed"
+        },
+        {
+          "mpn": "X322512MSB4SI",
+          "code": "C9002",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "PZ254V-11-04P",
+          "code": "C2691448",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF4701T5E",
+          "code": "C23162",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1001T5E",
+          "code": "C21190",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "ES8311",
+          "code": "C962342",
+          "status": "observed"
+        },
+        {
+          "mpn": "PJ-320A-4P",
+          "code": "C50176629",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        }
+      ],
+      "instances": 55,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1002,
+          "output_tokens": 214,
+          "elapsed_ms": 1984
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 742,
+          "output_tokens": 208,
+          "elapsed_ms": 1984
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 806,
+          "output_tokens": 173,
+          "elapsed_ms": 1766
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1081,
+          "output_tokens": 254,
+          "elapsed_ms": 2265
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 936,
+          "output_tokens": 198,
+          "elapsed_ms": 1906
+        },
+        {
+          "stage": "system_outline",
+          "status": "schema",
+          "returned": "deepseek-flash",
+          "input_tokens": 1101,
+          "output_tokens": 263,
+          "elapsed_ms": 2125
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1130,
+          "output_tokens": 221,
+          "elapsed_ms": 2016
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 973,
+          "output_tokens": 229,
+          "elapsed_ms": 2109
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2156,
+          "output_tokens": 1215,
+          "elapsed_ms": 6563
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2167,
+          "output_tokens": 1249,
+          "elapsed_ms": 6796
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2167,
+          "output_tokens": 1236,
+          "elapsed_ms": 6672
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5713,
+          "output_tokens": 2903,
+          "elapsed_ms": 11172
+        }
+      ],
+      "diagnostics": [
+        "请检查候选说明。",
+        "请检查候选说明。",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：I2C_SCL:U3.1;MCLK:U3.2;I2S_BCLK:U3.6;I2S_LRCK:U3.8;I2S_DIN:U3.9;I2C_SDA:U3.19;RUN:U1.26",
+        "request_limit"
+      ],
+      "gaps": [
+        "RP2040的I2S与I2C信号尚未分配GPIO，当前U1的GPIO11~GPIO25均标NC；需在固件与原理图中确定I2S_MCLK、I2S_BCLK、I2S_LRCK、I2S_DIN、I2C_SDA、I2C_SCL的GPIO并补齐U1与U3连接。",
+        "ES8311的I2C地址配置脚CE当前接GND，需按数据手册确认目标地址；DACVREF/VMID去耦值需按ES8311数据手册核对。",
+        "J2耳机插孔接点定义按原厂图纸核对，当前按1=OUTP、2=OUTN、3=GND、4=NC连接，需确认是否与实物引脚一致。",
+        "USB-C数据线经USBLC6-2SC6后接RP2040，需核对USBLC6引脚映射与USB D+/D-极性；当前按1=DP、3=DM、4=DM、6=DP连接。",
+        "RP2040的VREG_IN接VBUS、VREG_VOUT接3V3，同时外部ME6211也输出3V3；需确认是否允许外部3.3V与内部稳压输出并联，必要时改为仅外部供电或调整VREG配置。",
+        "RUN复位脚当前仅引出到SWD排针，未配置上拉/复位按键；需确认下载器是否驱动RUN，或补充复位上拉。",
+        "按键上拉为10kΩ，敲击响应与抗干扰需实测；如需更快边沿可调整上拉或启用内部上拉。",
+        "ES8311耳机输出为差分OUTP/OUTN，不能当作左右声道；J2按单声道耳机接法处理，需确认耳机插头兼容性。",
+        "ME6211峰值电流与ES8311耳机驱动功耗需实测，确认3.3V轨压降与温升满足要求。"
+      ],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "2f3e64ddd7649d260c2c96c6fea40c66e158a6f926cc04461ebdf1541583bd56",
+        "2.json": "ff8bc44055cb145133916d7237edb9d914ec65e7d3ac8d2a6618f566254f6a8c",
+        "3.json": "4489e3d2ae56f551ec3c995ae7800486bc6faaed16e133b0b32893e0be7d5811",
+        "system.json": "396b2b2f5053d9377739303341c09f609b6c767b58f64b08f93d41c943875e6d"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix13",
+      "run": "fysoh5xr",
+      "case": "timer",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 330,
+          "elapsed_ms": 2563
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "d9237ff9941ffda198cfd6261e4cb6309e77114bfbcedeb5951a57bdda372681"
+      },
+      "pending_topics": [
+        "倒计时时长",
+        "结束后的状态"
+      ]
+    },
+    {
+      "batch": "matrix14",
+      "run": "ctbz43yi",
+      "case": "timer",
+      "stage": "有连接结构",
+      "controller": "ESP32-C3-MINI-1-H4X",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "ESP32-C3-MINI-1-H4X",
+          "code": "C41349510",
+          "status": "inconsistent"
+        },
+        {
+          "mpn": "PZ254V-11-04P",
+          "code": "C2691448",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "KT-0603R",
+          "code": "C2286",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        }
+      ],
+      "instances": 15,
+      "nets": 11,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 359,
+          "elapsed_ms": 2985
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 766,
+          "output_tokens": 221,
+          "elapsed_ms": 1844
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2170,
+          "output_tokens": 580,
+          "elapsed_ms": 2953
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 3739,
+          "output_tokens": 1184,
+          "elapsed_ms": 6094
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4980,
+          "output_tokens": 353,
+          "elapsed_ms": 1937
+        }
+      ],
+      "diagnostics": [
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：KEY_START:SW1.1,SW1.3;LED_RED_DRV:R2.1"
+      ],
+      "gaps": [],
+      "issues": [
+        "当前主控未连接开始按键与红灯驱动GPIO：SW1的KEY_START和R2的LED_RED_DRV尚未落到U1可用GPIO，需在下一版明确分配并补齐。",
+        "ESP32-C3-MINI-1的启动模式脚IO2/IO8/IO9当前标NC；若需可靠进入下载模式，建议增加BOOT按键与上拉/下拉，或确认模组内部默认状态满足要求。",
+        "UART0下载路径仅引出TX/RX/3.3V/GND，未提供自动下载控制；烧录时需手动进入下载模式。",
+        "USB Type-C仅用于5V供电，DP/DN未连接，不能用于USB通信或USB-JTAG下载。",
+        "模组天线区域、板边净空和底部接地焊盘需按ESP32-C3-MINI-1硬件设计指南复核，当前未验证。",
+        "LDO ME6211C33M5G-N的CE脚直接接VBUS_5V，需确认其使能电平与上电时序满足要求。",
+        "按键使用内部上拉，未加外部消抖电容；固件需做软件消抖。",
+        "红灯由GPIO经330Ω限流，需确认所选GPIO驱动能力与LED正向压降匹配。",
+        "U1.12(IO0)与U1.18(IO4)为通用GPIO，未占用UART0等专用总线；需在固件中确认IO0上电启动状态不影响按键检测。",
+        "ESP32-C3-MINI-1的启动模式脚IO2/IO8/IO9仍标NC；若需可靠进入下载模式，建议增加BOOT按键与上拉/下拉，或确认模组内部默认状态满足要求。",
+        "UART0下载路径仅引出TX/RX/3.3V/GND，未提供自动下载控制；烧录时需手动进入下载模式。",
+        "USB Type-C仅用于5V供电，DP/DN未连接，不能用于USB通信或USB-JTAG下载。",
+        "模组天线区域、板边净空和底部接地焊盘需按ESP32-C3-MINI-1硬件设计指南复核，当前未验证。",
+        "LDO ME6211C33M5G-N的CE脚直接接VBUS_5V，需确认其使能电平与上电时序满足要求。",
+        "按键使用内部上拉，未加外部消抖电容；固件需做软件消抖。",
+        "红灯由GPIO经330Ω限流，需确认所选GPIO驱动能力与LED正向压降匹配。"
+      ],
+      "repairs": [
+        [
+          "U1.12",
+          "U1.18"
+        ]
+      ],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "fd66634fc675252072911b1532c840d566d2b981415ba7d1d74a9c739d6ff4a0",
+        "system.json": "e7e9bc79bce0693e45497671207aea563df8ba5db2d9ef8c75f88a27195d2600"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix-final",
+      "run": "pdwdb8j0",
+      "case": "sensor",
+      "stage": "未进入整机",
+      "controller": null,
+      "status": null,
+      "catalog": [],
+      "instances": 0,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 682,
+          "elapsed_ms": 4328
+        }
+      ],
+      "diagnostics": [],
+      "gaps": [],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "0550fd796599aa71846b867c7550633d814e68ca31372cb747e1d18f537b6fbe"
+      },
+      "pending_topics": [
+        "调光方式",
+        "亮度记忆",
+        "灯的位置"
+      ]
+    },
+    {
+      "batch": "matrix-final",
+      "run": "d8b8z9u4",
+      "case": "keys",
+      "stage": "有连接结构",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "X322512MSB4SI",
+          "code": "C9002",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "PZ254V-11-04P",
+          "code": "C2691448",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1501T5E",
+          "code": "C22843",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF270JT5E",
+          "code": "C25190",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        }
+      ],
+      "instances": 27,
+      "nets": 17,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1037,
+          "output_tokens": 282,
+          "elapsed_ms": 2250
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 819,
+          "output_tokens": 291,
+          "elapsed_ms": 2593
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2287,
+          "output_tokens": 663,
+          "elapsed_ms": 2954
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4357,
+          "output_tokens": 1566,
+          "elapsed_ms": 6812
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6240,
+          "output_tokens": 215,
+          "elapsed_ms": 1485
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6352,
+          "output_tokens": 1570,
+          "elapsed_ms": 5031
+        }
+      ],
+      "diagnostics": [
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：KEY_COPY:SW1.1,SW1.3;KEY_PASTE:SW2.1,SW2.3;KEY_UNDO:SW3.1,SW3.3",
+        "固件信号必须引用已连接的唯一主控引脚"
+      ],
+      "gaps": [],
+      "issues": [
+        "BOOT0（U1.44）接GND，仅支持从主Flash启动；当前仅保证SWD下载路径，若需USB DFU需增加BOOT0跳线或按键。",
+        "USB D+上拉R2接3V3，符合STM32F103全速USB设备识别；需确认固件正确配置USB外设与PA11/PA12复用。",
+        "Type-C CC1/CC2各接5.1kΩ下拉，符合Sink请求5V；未使用SBU引脚已标NC。",
+        "USBLC6-2SC6引脚映射按常见SOT-23-6封装假设，需对照厂商数据手册复核1/3/4/6脚与D+/D-连接。",
+        "晶振负载电容15pF与12MHz晶体匹配性需按晶体CL及STM32F103振荡器要求复核。",
+        "外壳、按键帽及USB开孔尺寸未在电气网表中验证，需结构件打样确认。",
+        "未验证USB HID描述符、去抖参数及快捷键映射在目标操作系统上的实际行为。",
+        "三键已统一分配至U1.11/12/13（PA1/PA2/PA3），固件按键引脚定义需与此一致；U1.10（PA0）为NC未使用。"
+      ],
+      "repairs": [
+        [
+          "U1.11",
+          "U1.12",
+          "U1.13"
+        ]
+      ],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "19c71f4310ddb39c5d38fb1772edf036ca3f737dcf9eccd4e2c01c840ad1daa6",
+        "system.json": "873f76b28d056113a91fd845da3e386eb000fb83bb3f5726ec7c2b2204bf6a99"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix-final",
+      "run": "vslzkxgl",
+      "case": "timer",
+      "stage": "接线未通过",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "X322512MSB4SI",
+          "code": "C9002",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "PZ254V-11-04P",
+          "code": "C2691448",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "KT-0603R",
+          "code": "C2286",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        }
+      ],
+      "instances": 23,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 293,
+          "elapsed_ms": 2375
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 768,
+          "output_tokens": 187,
+          "elapsed_ms": 1641
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2107,
+          "output_tokens": 613,
+          "elapsed_ms": 2859
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 3995,
+          "output_tokens": 1806,
+          "elapsed_ms": 7297
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4049,
+          "output_tokens": 1285,
+          "elapsed_ms": 6016
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5554,
+          "output_tokens": 155,
+          "elapsed_ms": 1562
+        }
+      ],
+      "diagnostics": [
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：LED_DRV:R3.1",
+        "SW1无来自主控固件信号的非供电路径"
+      ],
+      "gaps": [
+        "SW1无来自主控固件信号的非供电路径",
+        "当前连接未将SW1按键和D1红灯接到U1任何GPIO，固件无法读取开始按键或驱动红灯；需在允许修改时补充GPIO分配。",
+        "U1的PA0/PA1等GPIO当前全部标NC，与“按键接GPIO、定时到驱动GPIO点亮红灯”的硬件描述不一致。",
+        "J2的USB数据脚DP/DN标NC，仅用于5V供电，不进行USB通信；若后续需要USB枚举需重新分配。",
+        "U2的CE脚接VBUS使能，需确认ME6211C33M5G-N的CE高电平有效且VBUS在USB插入时满足使能阈值。",
+        "未验证STM32F103C8T6在3.3V、12MHz外部晶振下的启动与SWD下载时序，需实板确认。",
+        "按键消抖电容C7与R2构成RC，但按键网络KEY尚未接入主控，消抖参数需结合最终GPIO输入配置复核。",
+        "KEY网络仍仅接SW1/R2/C7，未接入U1任何GPIO；editable中无KEY网络可补端，需在允许修改时新增主控GPIO连接。",
+        "LED_DRV已分配至U1.11(PA1)，该脚为普通GPIO，无专用总线冲突；需固件配置为推挽输出并确认高电平点亮D1的极性。",
+        "U1.11当前在previous中为NC，本次仅补LED_DRV另一端，未改动其他连接。"
+      ],
+      "issues": [],
+      "repairs": [
+        [
+          "U1.11"
+        ]
+      ],
+      "added": [
+        {
+          "mpn": "0603WAF1002T5E",
+          "block": 2,
+          "reason": "BOOT0下拉电阻，确保主Flash启动",
+          "refs": [
+            "R6"
+          ]
+        }
+      ],
+      "candidates": [],
+      "sha256": {
+        "1.json": "eb1ee60b4b321beab4f7f41ab78bcceea3850683fb936a55b5de083bda8bfe45",
+        "system.json": "98c063add69f4fdb20aaedea6119cf90a6c538ea96fd1dc5ad100392e3d6e69d"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix-final",
+      "run": "msoas44s",
+      "case": "promo",
+      "stage": "有连接结构",
+      "controller": "RP2040",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "RP2040",
+          "code": "C2040",
+          "status": "observed"
+        },
+        {
+          "mpn": "W25Q128JVSIQ",
+          "code": "C97521",
+          "status": "observed"
+        },
+        {
+          "mpn": "X322512MSB4SI",
+          "code": "C9002",
+          "status": "observed"
+        },
+        {
+          "mpn": "ES8388",
+          "code": "C365736",
+          "status": "observed"
+        },
+        {
+          "mpn": "PJ-320A",
+          "code": "C2884926",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "PZ254V-11-04P",
+          "code": "C2691448",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1001T5E",
+          "code": "C21190",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF270JT5E",
+          "code": "C25190",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A475KP8NNNC",
+          "code": "C1705",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        }
+      ],
+      "instances": 48,
+      "nets": 45,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1002,
+          "output_tokens": 373,
+          "elapsed_ms": 2907
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 750,
+          "output_tokens": 234,
+          "elapsed_ms": 2218
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1110,
+          "output_tokens": 234,
+          "elapsed_ms": 2094
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 902,
+          "output_tokens": 182,
+          "elapsed_ms": 1828
+        },
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1101,
+          "output_tokens": 269,
+          "elapsed_ms": 2110
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1020,
+          "output_tokens": 279,
+          "elapsed_ms": 2468
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 1033,
+          "output_tokens": 247,
+          "elapsed_ms": 2391
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2507,
+          "output_tokens": 792,
+          "elapsed_ms": 3750
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 5390,
+          "output_tokens": 2647,
+          "elapsed_ms": 10234
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 8528,
+          "output_tokens": 514,
+          "elapsed_ms": 2656
+        }
+      ],
+      "diagnostics": [
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：I2S_MCLK:U3.1;I2S_SCLK:U3.5;I2S_DIN:U3.6;I2S_LRCK:U3.7;I2C_SDA:U3.27;I2C_SCL:U3.28"
+      ],
+      "gaps": [],
+      "issues": [
+        "RP2040的I2S信号未直接连接：当前U1未分配I2S_MCLK/I2S_SCLK/I2S_LRCK/I2S_DIN/I2C_SDA/I2C_SCL，需在下一版补齐主控到ES8388的I2S与I2C网络。",
+        "ES8388的HP输出为单端耳机驱动，J2按HP_L_OUT/HP_R_OUT/GND连接；需核对PJ-320A实际脚位与插入检测脚处理。",
+        "RP2040的VREG_IN/VREG_VOUT、USB_VDD、ADC_AVDD等电源脚在本表中按3V3处理，需按官方硬件设计核对内部稳压器与去耦连接。",
+        "QSPI串联电阻R8-R13为1kΩ，可能影响高速启动时序，建议按RP2040参考设计核对或改为33Ω。",
+        "USB-C CC下拉使用5.1kΩ，符合Sink；USB D+/D-经USBLC6与27Ω串联，需核对USBLC6脚位与差分走线。",
+        "未使用GPIO已标NC；备用串口与调试信号未引出，SWD下载路径经J1存在。",
+        "ES8388的CE脚接地，I2C地址需按数据手册确认；ADC输入脚未使用已标NC。",
+        "供电仅实现USB-C 5V经LDO到3.3V，未实现锂电充电管理；如需要锂电方案需增加充电管理器件。",
+        "I2S_MCLK/I2S_SCLK/I2S_LRCK/I2S_DIN/I2C_SDA/I2C_SCL已按RP2040 GPIO功能分配到U1.11-U1.16；需在固件中配置对应GPIO复用，并核对ES8388的CE脚电平与I2C地址。",
+        "I2C_SDA/I2C_SCL当前未配置上拉电阻，需确认ES8388模块或外部是否已有上拉，否则应增加上拉。",
+        "ES8388的HP输出为单端耳机驱动，J2按HP_L_OUT/HP_R_OUT/GND连接；需核对PJ-320A实际脚位与插入检测脚处理。",
+        "RP2040的VREG_IN/VREG_VOUT、USB_VDD、ADC_AVDD等电源脚在本表中按3V3处理，需按官方硬件设计核对内部稳压器与去耦连接。",
+        "QSPI串联电阻R8-R13为1kΩ，可能影响高速启动时序，建议按RP2040参考设计核对或改为33Ω。",
+        "USB-C CC下拉使用5.1kΩ，符合Sink；USB D+/D-经USBLC6与27Ω串联，需核对USBLC6脚位与差分走线。",
+        "供电仅实现USB-C 5V经LDO到3.3V，未实现锂电充电管理；如需要锂电方案需增加充电管理器件。"
+      ],
+      "repairs": [
+        [
+          "U1.11",
+          "U1.12",
+          "U1.13",
+          "U1.14",
+          "U1.15",
+          "U1.16"
+        ]
+      ],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "2fdee3a84ba1d2d692338194116a616d2d38959591c1b2a273de6c70d8b26d87",
+        "2.json": "7b02e40efb1f4b0cf7371c7ce7c2032e1db6289cce56aa82c5dbb9d422c790c5",
+        "3.json": "8e1a6d84381f6c4ced23128202e8db34ecdf4759968e0e9f5e2c0090d3f4d742",
+        "system.json": "bf4c030cb63359f3bac151af3d6fcb6bde5b1c2b0739eed45f34fd46a22d703c"
+      },
+      "pending_topics": []
+    },
+    {
+      "batch": "matrix-sensor-final",
+      "run": "yelwxeo0",
+      "case": "sensor",
+      "stage": "接线未通过",
+      "controller": "STM32F103C8T6",
+      "status": "incomplete",
+      "catalog": [
+        {
+          "mpn": "GL5528",
+          "code": "C125627",
+          "status": "observed"
+        },
+        {
+          "mpn": "STM32F103C8T6",
+          "code": "C8734",
+          "status": "observed"
+        },
+        {
+          "mpn": "TS-1187A-B-A-B",
+          "code": "C318884",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1002T5E",
+          "code": "C25804",
+          "status": "observed"
+        },
+        {
+          "mpn": "AO3400A",
+          "code": "C20917",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1001T5E",
+          "code": "C21190",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF1003T5E",
+          "code": "C25803",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF3300T5E",
+          "code": "C23138",
+          "status": "observed"
+        },
+        {
+          "mpn": "KT-0603R",
+          "code": "C2286",
+          "status": "observed"
+        },
+        {
+          "mpn": "TYPE-C-31-M-12",
+          "code": "C165948",
+          "status": "observed"
+        },
+        {
+          "mpn": "USBLC6-2SC6",
+          "code": "C7519",
+          "status": "observed"
+        },
+        {
+          "mpn": "ME6211C33M5G-N",
+          "code": "C82942",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF5101T5E",
+          "code": "C23186",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A106KP8NNNC",
+          "code": "C19702",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10B104KB8NNNC",
+          "code": "C1591",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10A105KO8NNNC",
+          "code": "C1592",
+          "status": "observed"
+        },
+        {
+          "mpn": "0603WAF4701T5E",
+          "code": "C23162",
+          "status": "observed"
+        },
+        {
+          "mpn": "PZ254V-11-04P",
+          "code": "C2691448",
+          "status": "observed"
+        },
+        {
+          "mpn": "TAXM8M4RFDCET2T",
+          "code": "C403948",
+          "status": "observed"
+        },
+        {
+          "mpn": "CL10C150JB8NNNC",
+          "code": "C1644",
+          "status": "observed"
+        }
+      ],
+      "instances": 25,
+      "nets": null,
+      "calls": [
+        {
+          "stage": "system_outline",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 913,
+          "output_tokens": 462,
+          "elapsed_ms": 3609
+        },
+        {
+          "stage": "hardware_architecture",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 847,
+          "output_tokens": 203,
+          "elapsed_ms": 1875
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2199,
+          "output_tokens": 817,
+          "elapsed_ms": 3687
+        },
+        {
+          "stage": "system_bom",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 2225,
+          "output_tokens": 823,
+          "elapsed_ms": 3907
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 4789,
+          "output_tokens": 1572,
+          "elapsed_ms": 8437
+        },
+        {
+          "stage": "system_wiring",
+          "status": "ok",
+          "returned": "deepseek-flash",
+          "input_tokens": 6641,
+          "output_tokens": 1561,
+          "elapsed_ms": 5907
+        }
+      ],
+      "diagnostics": [
+        "无匹配的已启用0603规格，请提供完整订货型号：0603:100Ω",
+        "SW1无来自主控固件信号的非供电路径",
+        "以下网络仅接一个器件，补另一端或明确不用的脚标NC：LED_PWM:R3.1;LED_A:R5.2",
+        "request_limit"
+      ],
+      "gaps": [
+        "SW1的KEY_IN网络仍未连接到U1任何GPIO，按键调光功能无法实现；需在U1上分配可用GPIO并补充连接。",
+        "LED_PWM网络仍未连接到U1任何GPIO，Q1栅极驱动信号无来源，无法调光。",
+        "D1改为VBUS到LED_K，但LED_K同时接Q1漏极，D1会经Q1低边开关形成受PWM控制的路径，仍非独立电源指示；需将D1阴极改接GND或独立限流支路。",
+        "U1.10(PA0)接LIGHT_ADC，但光敏分压上臂R1直接接3.3V、下臂为光敏电阻，需确认GL5528暗阻与亮阻范围及ADC阈值，必要时增加固定下臂电阻或校准。",
+        "USB数据线USB_DP/USB_DN经U2保护后未接入U1，当前仅用于供电；若不需要USB通信可接受，但需确认U2引脚方向与USBLC6-2SC6数据线接法。",
+        "Y1为4脚3225晶振，2/4脚接地；C6/C7为15pF负载电容，需按实际晶振CL与PCB寄生电容复核起振裕量。",
+        "J2为1×4排针，需确认线序与SWD调试器一致，且3.3V目标供电方向不会与外部调试器冲突。",
+        "R1为插件光敏电阻，封装与PCB焊盘需按实际插件P=3mm核对。",
+        "未使用GPIO已标NC，但PA9/PA10等备用串口未引出；若后续需要串口调试需改版。",
+        "电源路径未加VBUS保险丝或限流器件，USB供电异常时保护有限。"
+      ],
+      "issues": [],
+      "repairs": [],
+      "added": [],
+      "candidates": [],
+      "sha256": {
+        "1.json": "7a21b6f36a16f48979e8aecc4b24a78cf7aef9441380d084c405a322dd39ca89",
+        "system.json": "00573f96900cad6aa0be595c2d7a1517a4c76bc7754ab595dcd019d103b65c89"
+      },
+      "pending_topics": []
+    }
+  ]
+}

@@ -28,6 +28,8 @@
 
 [文档](docs/index.md) · [硬件验证](docs/validation/README.md) · [评测](benchmarks/README.md) · [更新记录](CHANGELOG.md) · [路线图](ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [隐私](PRIVACY.md) · [安全报告](SECURITY.md)
 
+开发预览：[整机设计底稿](docs/system-design.md)会核对器件身份，支持替代选型和增量补件，可在查库后尝试逐脚接线并检查信号路径，不生成可下单的整机。
+
 **ALECE**（Autonomous LCEDA Electronic Circuit Engineer）是一款在 Windows 上运行的电路设计助手。你只需先说板子要做什么，不必事先选好芯片、列出引脚。ALECE 会和你确认使用条件，查询器件库，拟定接线方案。你确认后，它会为支持的设计创建本地嘉立创 EDA 专业版工程，再重新打开工程，核对实际连接。
 
 ## 快速开始
