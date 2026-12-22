@@ -2,11 +2,11 @@
 
 import re
 
-from . import controllers, modes, requirements
+from . import controllers, modes, requirements, som_catalog
 from .circuit import fields, require
 from .intent import clean
 
-MODULES = frozenset({"ESP32-C3-MINI-1-H4X", "ESP32-S3-WROOM-1-N16R8"})
+MODULES = frozenset(controllers.BUILTINS.keys() & som_catalog.CATALOG.keys())
 CHIPS = frozenset({"STM32F103C8T6", "RP2040", "NRF52840-QIAA-F-R7"})
 GUIDANCE = {
     "som_first": "优先主控模组、SoM 或可装配核心板，可选表外真实型号。只在全部适用模组均与明确硬性要求冲突时回退裸片。便宜、较小、性能过剩、不需要无线、暂时查不到或资料不全均不是不可用证据。",
@@ -41,13 +41,23 @@ def family_hint(model):
     return bool(re.fullmatch(r"ESP32(?:-[CSH]\d)?", model))
 
 
+def catalog_options():
+    return {
+        m: spec.notes()
+        for m, spec in som_catalog.CATALOG.items()
+        if not controllers.disabled(m)
+    }
+
+
 def module_candidates():
     # Custom names are not assumed to be chips, nor silently dropped from review.
-    return {m for m in controllers.preferences() if kind(m) != "chip"}
+    return set(catalog_options()) | {
+        m for m in controllers.preferences() if kind(m) != "chip"
+    }
 
 
 def kind(model):
-    if model in MODULES:
+    if model in som_catalog.CATALOG:
         return "module"
     if model in CHIPS or re.fullmatch(
         r"(?:STM32[A-Z0-9]+|RP(?:2040|2350[AB]?)|NRF52\d{3}(?:-.*)?|ESP32(?:-[CSH]\d)?(?:R\d+)?)(?:TR)?",

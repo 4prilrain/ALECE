@@ -36,7 +36,8 @@ class DesignPreferenceTests(unittest.TestCase):
                 {"model": "ESP32-C3-MINI-1-H4X", "enabled": False},
             ]
         ):
-            self.assertEqual(pref.module_candidates(), {"CUSTOM-CORE"})
+            self.assertIn("CUSTOM-CORE", pref.module_candidates())
+            self.assertNotIn("ESP32-C3-MINI-1-H4X", pref.module_candidates())
         self.assertEqual(
             pref.decision("", {"mpn": "CUSTOM-CORE"}, "module", [])["form"], "module"
         )
@@ -66,7 +67,7 @@ class DesignPreferenceTests(unittest.TestCase):
         chip = {"mpn": "RP2040"}
         notes = [
             {"mpn": m, "constraint": text, "conflict": "模组宽度超过10毫米"}
-            for m in pref.MODULES
+            for m in pref.module_candidates()
         ]
         for bad in (
             [],

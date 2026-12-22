@@ -11,6 +11,7 @@ from . import (
     primary_sources,
     providers,
     requirements,
+    som_catalog,
 )
 from .circuit import fields, require
 from .intent import clean
@@ -67,7 +68,10 @@ def check_audio(text, hardware, extra=""):
 
 def check_usb(text, hardware):
     # Espressif ESP-IDF, ESP32-C3 USB Serial/JTAG Console: fixed function.
-    if not re.match(r"ESP32-C3(?:-|$)", hardware["mpn"]):
+    spec = som_catalog.CATALOG.get(hardware["mpn"])
+    if not re.match(r"ESP32-C3(?:-|$)", hardware["mpn"]) and (
+        not spec or spec.usb == "OTG / HID"
+    ):
         return
     path = hardware["firmware"] + " " + hardware["topology"]
     if re.search(
@@ -85,7 +89,7 @@ def check_usb(text, hardware):
                 and not re.search(r"蓝牙|BLE|无线|Bluetooth", path, re.IGNORECASE)
             )
         ),
-        "ESP32-C3 内建 USB 只支持串口/JTAG，不能作为 USB HID。请选择支持 USB Device 的主控或明确外置 HID 控制器。",
+        f"{hardware['mpn']} 不支持原生 USB HID。请选择支持 USB Device 的主控或明确外置 HID 控制器。",
     )
 
 
@@ -179,6 +183,7 @@ def choose(text, plan, provider, previous=None):
         "functions": plan["blocks"],
         "preferred_controllers": design_preference.candidates(text),
         "design_preference": design_preference.guidance(),
+        "module_specs": design_preference.catalog_options(),
         "enabled_modules": sorted(design_preference.module_candidates()),
         "preferred_parts": component_preferences.preferences(text),
         "disabled": [r["model"] for r in controllers.current() if not r["enabled"]],

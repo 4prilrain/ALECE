@@ -1,11 +1,18 @@
 """ALECE's local source cards. Library codes are lookup keys, not live results."""
 
-from . import board_rules, component_preferences, controllers, layout_rules, measurement
+from . import (
+    board_rules,
+    component_preferences,
+    controllers,
+    layout_rules,
+    measurement,
+    som_catalog,
+)
 from .part_evidence import REFERENCES
 
 WROOM, WROOM_CODE, WROOM_PACKAGE = layout_rules.WROOM
 CODES = {
-    WROOM: WROOM_CODE,
+    **{m: s.code for m, s in som_catalog.CATALOG.items()},
     measurement.MCU[0]: measurement.MCU[1],
     **{sensor.mpn: sensor.code for sensor in measurement.SENSORS},
     "AD7606C-16BSTZ": "C5371769",
@@ -72,19 +79,16 @@ def documents():
         WROOM,
         WROOM_PACKAGE,
     )
+    for model, spec in som_catalog.CATALOG.items():
+        add(
+            "datasheet",
+            f"Espressif · {model} v{spec.revision}",
+            spec.url,
+            spec.notes(),
+            model,
+            spec.package,
+        )
     for mpn, title, url, note in (
-        (
-            "ESP32-C3-MINI-1-H4X",
-            "Espressif · ESP32-C3-MINI-1",
-            "https://documentation.espressif.com/esp32-c3-mini-1_datasheet_en.pdf",
-            "4 MB Flash，PCB 天线；按本模组指南复核板边、天线净空和接地焊盘。",
-        ),
-        (
-            "ESP32-S3-WROOM-1-N16R8",
-            "Espressif · ESP32-S3-WROOM-1",
-            "https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf",
-            "16 MB Flash、8 MB PSRAM，按此变体核对存储器占脚和 PCB 天线净空。",
-        ),
         (
             "RP2040",
             "Raspberry Pi · RP2040",

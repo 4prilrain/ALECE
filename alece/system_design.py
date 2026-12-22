@@ -13,6 +13,7 @@ from . import (
     pin_plan,
     primary_sources,
     providers,
+    som_catalog,
     system_review,
     trusted_parts,
 )
@@ -299,6 +300,8 @@ def synthesize(card, provider, lookup, record):
         "passive_specs": {"0603:" + v: m for m, v in trusted_parts.passive_values()},
         "primary": knowledge.primary_parts(scope + " " + hw["mpn"]),
     }
+    if spec := som_catalog.CATALOG.get(hw["mpn"]):
+        context["module_specs"] = spec.notes()
     excluded = []
     for model in context["preferred"]:
         try:
@@ -349,6 +352,16 @@ def synthesize(card, provider, lookup, record):
                     "主控模组声明与实查裸芯片封装冲突：" + model
                 )
                 evidence["identity_verified"] = False
+            elif (
+                model == hw["mpn"]
+                and hw.get("form") == "module"
+                and evidence.get("part")
+                and evidence["part"]["package"].strip() in ("", "-")
+            ):
+                record["diagnostics"].append("主控模组缺少可核实的封装：" + model)
+                evidence["identity_verified"] = False
+            elif model in som_catalog.CATALOG:
+                evidence["identity_verified"] = som_catalog.matches(model, evidence)
             elif model in locks:
                 evidence["identity_verified"] = trusted_parts.matches(model, evidence)
             cache[model] = evidence
@@ -534,6 +547,11 @@ def wire(record, provider, *, supplement=None, attempts=3):
     hw = record["hardware"]
     cache = {r["mpn"]: r for r in rows}
     lib = design_agent.inventory(rows, system=True)
+    for row in rows:
+        if row["mpn"] in som_catalog.CATALOG:
+            require(
+                som_catalog.matches(row["mpn"], row), "模组身份或焊盘与可信库不一致"
+            )
     codes = hardware_design.controller_codes(hw, lib)
     instances = {
         ref: cache[p["mpn"]]["part"]["code"] for p in items for ref in p["refs"]
@@ -651,6 +669,16 @@ def wire(record, provider, *, supplement=None, attempts=3):
                     raise ValueError("；".join(findings))
                 if graph is None:
                     graph = expand(raw, instances, context["pin_order"])
+            for entry in raw["connections"]:
+                ref = entry["ref"]
+                model = lib[instances[ref]]["mpn"].upper()
+                if spec := som_catalog.CATALOG.get(model):
+                    physical = dict(pair.split("=", 1) for pair in entry["nets"])
+                    findings = som_catalog.check(spec, physical)
+                    record.setdefault("pin_checks", []).append(
+                        {"ref": ref, "issues": findings, "pins": physical}
+                    )
+                    require(not findings, ref + "：" + "；".join(findings))
             result = compile_system(graph, lib, codes, instances)
             review = system_review.trace(result, codes, items, RAILS)
             record["signal_review"] = review

@@ -123,8 +123,8 @@ def role(net):
     token = net.upper()
     if re.fullmatch(r"(SWDIO|SWCLK)(?:_MCU|_R)?", token):
         return token.split("_")[0]
-    if m := re.fullmatch(r"USB_?D([MP+-])(?:_MCU|_R)?", token):
-        return "USB_D" + ("M" if m[1] in "M-" else "P")
+    if m := re.fullmatch(r"USB_?D([MNP+-])(?:_[A-Z0-9_]+)?", token):
+        return "USB_D" + ("M" if m[1] in "MN-" else "P")
     if m := re.fullmatch(r"(?:I2C_)?(SCL|SDA)", token):
         return m[1]
     if re.fullmatch(r"(?:KEY|BTN|BUTTON|SW)[A-Z0-9_]*", token) and not re.search(
