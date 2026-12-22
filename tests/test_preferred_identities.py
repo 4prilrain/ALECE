@@ -46,6 +46,32 @@ class PreferredIdentities(TestCase):
             with self.assertRaises(parts.DisabledPart):
                 parts.propose({"architecture": {"plan": {"blocks": [{}]}}}, q, 0, None)
 
+    def test_revisions_keep_selected_interfaces_not_discarded_alternatives(self):
+        selected = {
+            "family": "RP2040",
+            "mpn": "RP2040",
+            "power": "3.3 V",
+            "audio": "none",
+            "firmware": "C",
+        }
+        previous = dict(
+            selected, alternative="另一块板 SC0917", topology="旧接法", reason="旧理由"
+        )
+        self.assertEqual(hardware_design.previous_choice(previous), selected)
+        self.assertIsNone(hardware_design.previous_choice(dict(previous, mpn="SC0917")))
+        self.assertIsNone(
+            hardware_design.previous_choice(dict(previous, power="Pico H 的接口"))
+        )
+        self.assertEqual(previous["alternative"], "另一块板 SC0917")
+        with self.assertRaisesRegex(ValueError, "已移除"):
+            hardware_design.validate("按键计数", previous)
+        # Old metadata can still be read, but cannot be reused as a new design.
+        self.assertEqual(
+            hardware_design.validate("按键计数", previous, policy=False), previous
+        )
+        for part in ("SC09170", "ESP32-S3-PICO-1-N8R8", "RP2040"):
+            self.assertFalse(controllers.mentions_retired(f"改为{part}模块"))
+
     def test_existing_custom_preferences_cannot_restore_board(self):
         rows = [
             {"model": "SC0917", "enabled": True},

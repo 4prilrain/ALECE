@@ -48,18 +48,20 @@ LIMIT = 32
 _active = ContextVar("controller_preferences", default=None)
 
 
+# The retired assembly is not its bare MCU. Bound text matches on both sides
+# so longer MPNs and unrelated modules are not mistaken for this board.
+_RETIRED = re.compile(
+    r"(?<![A-Z0-9])(?:SC0917|C21351132|(?:RASPBERRY[ _-]?PI[ _-]?)?PICO[ _-]?H)(?![A-Z0-9])",
+    re.IGNORECASE | re.ASCII,
+)
+
+
 def retired(name):
-    # A retired board is not its bare MCU. Match only full ordering identities
-    # and product names, never substrings of unrelated module names.
-    return (
-        isinstance(name, str)
-        and re.fullmatch(
-            r"SC0917|C21351132|(?:RASPBERRY[ _-]?PI[ _-]?)?PICO[ _-]?H",
-            name.strip(),
-            re.IGNORECASE,
-        )
-        is not None
-    )
+    return isinstance(name, str) and _RETIRED.fullmatch(name.strip()) is not None
+
+
+def mentions_retired(text):
+    return isinstance(text, str) and _RETIRED.search(text) is not None
 
 
 def defaults():
