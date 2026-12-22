@@ -195,6 +195,7 @@ def defaults():
             "send": "enter",
             "text": "normal",
             "third_party": True,
+            "design_preference": "som_first",
             "spacing": "balanced",
         },
         "tools": {kind: "" for kind in local_tools.KINDS},
@@ -227,6 +228,10 @@ def validate_options(data, old=None):
     # re-enable an explicit opt-out on a partial update from an old client.
     if isinstance(general, dict):
         general.setdefault(
+            "design_preference",
+            (old or defaults())["general"].get("design_preference", "som_first"),
+        )
+        general.setdefault(
             "spacing", (old or defaults())["general"].get("spacing", "balanced")
         )
     if isinstance(general, dict) and "third_party" not in general:
@@ -239,6 +244,7 @@ def validate_options(data, old=None):
             or general["send"] not in ("enter", "ctrl")
             or general["text"] not in ("normal", "large", "small")
             or general["spacing"] not in ("compact", "balanced", "large")
+            or general["design_preference"] not in modes.DESIGN_PREFERENCES
             or type(general["third_party"]) is not bool
         )
     ):

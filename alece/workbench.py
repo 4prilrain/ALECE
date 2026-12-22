@@ -217,7 +217,13 @@ def design_action(fn):
             knowledge.sources(prefs["options"]["general"]["third_party"]),
         ):
             token = modes.active.set(
-                {**policy, "spacing": prefs["options"]["general"]["spacing"]}
+                {
+                    **policy,
+                    "spacing": prefs["options"]["general"]["spacing"],
+                    "design_preference": prefs["options"]["general"][
+                        "design_preference"
+                    ],
+                }
             )
             try:
                 return fn(*bound.args, **bound.kwargs)

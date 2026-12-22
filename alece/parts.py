@@ -10,6 +10,7 @@ from . import (
     active_devices,
     component_preferences,
     controllers,
+    design_preference,
     external_parts,
     knowledge,
     measurement,
@@ -153,7 +154,8 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
             for i, b in enumerate(blocks, 1)
         ],
         **({"focus": focus} if focus else {}),
-        "preferred_controllers": controllers.preferences(),
+        "preferred_controllers": design_preference.candidates(card["description"]),
+        "design_preference": design_preference.guidance(),
     }
     hardware = card.get("hardware")
     if hardware:
@@ -218,7 +220,7 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
             else ""
         )
         + "external_parts 是用户自备或另购的配套件，保留其功能，不因商城缺货或无编号否决方案。只查需要在板上放置的器件、插座或连接器；键帽等纯机械件不查库，不能用轻触开关替代机械轴。"
-        + "仅在需要板载主控且用户未指定时，按实际功能和资源优先从 preferred_controllers 中选型，不按列表顺序。"
+        + "仅在需要板载主控且用户未指定时，遵守 design_preference，按实际功能和资源优先从 preferred_controllers 中选型，不按列表顺序。"
         + "仅在有对应需求且参数合适时优先按 preferred_components 原样复制完整型号（含 USB 座、稳压、去耦、上拉和 CC 电阻），不要为使用优选而增加功能。用户明确要求和计算结果优先。"
         + "同一系列优先直接使用优选中的完整订货型号，保留容量、封装及包装后缀。不得将芯片当开发板；若不合适可另选并说明原因。无源板和外接主控不加主控。"
         + (
@@ -256,6 +258,19 @@ def propose(card, text, focus, provider, *, for_design=False, attempts=()):
         raise DisabledPart(
             f"建议中包含已停用的器件 {blocked}，尚未查库。请更换方案、在器件优选中启用或手动查库。"
         )
+    if for_design and not hardware:
+        for item in allowed:
+            model = item["mpn"]
+            if design_preference.kind(model) == "chip" and (
+                design_preference.current() == "som_only"
+                or (
+                    design_preference.current() == "som_first"
+                    and not design_preference.explicit_chip(card["description"], model)
+                )
+            ):
+                raise DisabledPart(
+                    "当前设计偏好优先采用主控模组，不能在未核对模组可用性时直接选择裸芯片。"
+                )
     return allowed, suggested
 
 

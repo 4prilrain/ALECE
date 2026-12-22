@@ -251,6 +251,7 @@ function hardwareLines(h, panel = null) {
   const identity = env.settings?.controller_defaults?.[h.mpn];
   const part = identity ? `${h.mpn} · ${identity[2]} · ${identity[4]} · ${identity[5]}（优选绑定，需查库核对）` : `${h.mpn} · ${h.family}`;
   const lines = [`主控：${part}`, `供电：${h.power}`, `音频：${h.audio === 'none' ? '无' : h.audio}`, `固件：${h.firmware}`];
+  if (h.form) lines.splice(1, 0, `主控形态：${h.form === "module" ? "模组 / 核心板" : "裸芯片"}`);
   // Architecture prose predates the action graph and may describe a different layout.
   if (panel) return [...lines, `实体按键：${panel.keys.length} 键，${new Set(panel.keys.map(k => k.y)).size} 排`];
   return [...lines, `连接方案：${h.topology}`, `选型理由：${h.reason}`, `备选与取舍：${h.alternative}`];

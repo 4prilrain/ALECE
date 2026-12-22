@@ -5,6 +5,7 @@ from contextvars import ContextVar
 DEFAULT = "standard"
 CHOICES = ("teach", DEFAULT, "pro", "super")
 MAX_CALLS = 5
+DESIGN_PREFERENCES = ("som_first", "som_only", "balanced")
 active = ContextVar("active_design_policy", default=None)
 
 

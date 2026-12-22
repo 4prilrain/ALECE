@@ -790,6 +790,19 @@ function generalPane() {
       ],
     ],
     [
+      "design_preference",
+      tr("设计偏好", "Design preference"),
+      tr(
+        "新方案优先采用主控模组或核心板。仅当模组无法满足硬性要求时，才考虑裸芯片并说明原因。仅用模组时禁止回退。",
+        "New designs prefer controller modules or core boards. Use a bare chip only if modules cannot meet a hard requirement, with a reason. Modules only prohibits fallback.",
+      ),
+      [
+        ["som_first", tr("SoM 优先（默认）", "SoM first (default)")],
+        ["som_only", tr("仅用模组或核心板", "Modules or core boards only")],
+        ["balanced", tr("自主权衡模组与裸芯片", "Balance modules and bare chips")],
+      ],
+    ],
+    [
       "spacing", tr("实体按键间距偏好", "Button spacing"),
       tr("没有明确要求时供模型参考，可按用途调整。", "A fallback, not a constraint."),
       [["compact", tr("紧凑", "Compact")], ["balanced", tr("适中", "Balanced")], ["large", tr("宽松", "Wide")]],
