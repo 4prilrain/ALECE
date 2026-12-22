@@ -1,0 +1,78 @@
+name: Windows preview release
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Create a draft prerelease for the selected existing tag
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - name: Require an existing preview tag
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -cnotmatch '^refs/tags/dev[0-9]+\.[0-9]+$') { throw 'Select a devM.N tag' }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - run: python tools/release.py check "$env:GITHUB_REF_NAME"
+      - run: python tools/check_public.py
+      - run: python tools/easyeda_index.py
+      - run: python -m unittest discover -s tests -t .
+      - run: python ALECE.pyw --check
+      - run: python -m venv .venv
+      - run: .venv/Scripts/python.exe -m pip install pyinstaller==6.22.3 pywebview==6.2.1
+      - run: .venv/Scripts/python.exe -m pip install --no-deps gerbonara==1.6.3
+      - name: Build ZIP and run extracted ALECE.exe --check
+        run: .venv/Scripts/python.exe tools/build_windows.py
+      - run: .venv/Scripts/python.exe tools/release.py stage "$env:GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-preview
+          path: dist/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: build
+    if: inputs.draft && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: windows-preview
+          path: assets
+      - name: Verify transfer and create draft only
+        working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          base="ALECE-${GITHUB_REF_NAME}-windows-x64"
+          sha256sum --strict --check SHA256SUMS.txt
+          test "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
+            --title "ALECE $GITHUB_REF_NAME" --generate-notes \
+            "$base.zip" "$base.cdx.json" THIRD_PARTY_NOTICES.md SHA256SUMS.txt

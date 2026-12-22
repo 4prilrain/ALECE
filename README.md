@@ -20,6 +20,14 @@
   <a href="README.en.md">English</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/4prilrain/ALECE/actions/workflows/ci.yml"><img src="https://github.com/4prilrain/ALECE/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI (main)"></a>
+  <a href="https://github.com/4prilrain/ALECE/releases"><img src="https://img.shields.io/github/v/release/4prilrain/ALECE" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-17694b" alt="AGPL-3.0-only"></a>
+</p>
+
+[文档](docs/index.md) · [硬件验证](docs/validation/README.md) · [评测](benchmarks/README.md) · [更新记录](CHANGELOG.md) · [路线图](ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [隐私](PRIVACY.md) · [安全报告](SECURITY.md)
+
 **ALECE**（Autonomous LCEDA Electronic Circuit Engineer）是一款在 Windows 上运行的电路设计助手。你只需先说板子要做什么，不必事先选好芯片、列出引脚。ALECE 会和你确认使用条件，查询器件库，拟定接线方案。你确认后，它会为支持的设计创建本地嘉立创 EDA 专业版工程，再重新打开工程，核对实际连接。
 
 ## 快速开始

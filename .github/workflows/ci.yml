@@ -35,13 +35,38 @@ jobs:
       - name: Check public files
         run: python tools/check_public.py
       - if: matrix.python == '3.12'
-        run: python -m pip install ruff==0.17.7
+        run: python -m pip install ruff==0.17.7 mypy==1.18.2 coverage==7.10.7 markdown-it-py==4.3.0
       - if: matrix.python == '3.12'
         run: python -m ruff check .
       - if: matrix.python == '3.12'
         run: python -m ruff format --check .
       - run: python tools/easyeda_index.py
-      - run: python -m unittest discover -s tests -t .
+      - name: Check scoped types
+        if: matrix.python == '3.12'
+        run: python -m mypy --check-untyped-defs alece/modes.py tools/easyeda_index.py tools/check_links.py
+      - name: Check local documentation links
+        if: matrix.python == '3.12'
+        run: python -m unittest tools.check_links_test
+      - if: matrix.python == '3.12'
+        run: python tools/check_links.py
+      - if: matrix.python != '3.12'
+        run: python -m unittest discover -s tests -t .
+      - name: Run unit tests with coverage
+        if: matrix.python == '3.12'
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/.coverage
+        run: |
+          python -m coverage run --source=alece -m unittest discover -s tests -t .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m coverage xml -o "$env:RUNNER_TEMP/coverage.xml"
+      - name: Upload coverage XML
+        if: matrix.python == '3.12'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-python-3.12
+          path: ${{ runner.temp }}/coverage.xml
+          if-no-files-found: error
+          retention-days: 7
       - run: python ALECE.pyw --check
 
   desktop:

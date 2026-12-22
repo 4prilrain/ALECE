@@ -1,0 +1,18 @@
+site_name: ALECE 使用指南
+repo_url: https://github.com/4prilrain/ALECE
+edit_uri: ''
+theme:
+  name: mkdocs
+  locale: zh_CN
+  highlightjs: false
+plugins:
+  - search:
+      separator: '[\s\-]+|(?=[\u4e00-\u9fff])|(?<=[\u4e00-\u9fff])'
+hooks:
+  - tools/docs_hooks.py
+strict: true
+
+markdown_extensions:
+  - toc:
+      slugify: !!python/name:markdown.extensions.toc.slugify_unicode
+use_directory_urls: false

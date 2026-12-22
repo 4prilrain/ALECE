@@ -20,6 +20,14 @@
   <a href="README.md">中文</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/4prilrain/ALECE/actions/workflows/ci.yml"><img src="https://github.com/4prilrain/ALECE/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI (main)"></a>
+  <a href="https://github.com/4prilrain/ALECE/releases"><img src="https://img.shields.io/github/v/release/4prilrain/ALECE" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-17694b" alt="AGPL-3.0-only"></a>
+</p>
+
+[Docs (中文)](docs/index.md) · [Validation](docs/validation/README.md) · [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+
 **ALECE** (Autonomous LCEDA Electronic Circuit Engineer) is a local circuit design assistant for Windows. Start with what the board should do, even if you haven’t chosen a chip or mapped out its pins. ALECE asks about constraints, looks up parts and proposes connections. For supported designs, it creates a native LCEDA Pro project after your approval, then reopens it in a separate session to check what was actually drawn.
 
 ## Quick start

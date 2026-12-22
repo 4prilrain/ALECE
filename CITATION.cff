@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Please cite ALECE and include the exact release tag or commit used."
+title: ALECE
+abstract: "A Windows circuit design assistant for LCEDA Pro."
+type: software
+authors:
+  - name: ALECE contributors
+repository-code: https://github.com/4prilrain/ALECE
+license: AGPL-3.0-only
