@@ -212,12 +212,12 @@ const option = (id, name, active) =>
   `<option value="${esc(id)}" ${id === active ? "selected" : ""}>${esc(name)}</option>`;
 const prefButton = (key, text, cls = "link") =>
   `<button type="button" class="${cls}" data-pref="${key}">${text}</button>`;
-function settings(forDesign = false, page = "models") {
+function settings(forDesign = false, page = "models", initialMode = modeId) {
   hideModes();
   const prefs = env.settings;
   setup = {
     ...structuredClone(prefs.options),
-    mode: modeId,
+    mode: initialMode,
     detected: { ...prefs.detected },
   };
   const tabs = Object.entries(tabNames());
@@ -810,7 +810,7 @@ function generalPane() {
   ];
   const pane = $("#pane-general");
   pane.innerHTML =
-    `<div class="pref-head"><h3>${tr("常规设置", "General")}</h3></div>` +
+    `<div class="pref-head"><h3>${tr("常规设置", "General")}</h3>${$("#welcome") || draft ? "" : `<button id="showWelcome" class="outline">${tr("欢迎引导", "Welcome tour")}</button>`}</div>` +
     controls
       .map(
         ([id, title, hint, options]) =>
@@ -824,6 +824,11 @@ function generalPane() {
     <label class="permission"><span><b>${tr("启用第三方资料", "Use third-party references")}</b>
       <small>${tr("用 easyeda-agent 补充选型与接线提示。厂商手册、设计指南和嘉立创资料始终优先。更改从下次任务生效。", "Use easyeda-agent for extra part and wiring hints. Manufacturer and LCEDA sources take priority. Applies to new tasks.")}</small></span>
       <input type="checkbox" id="general-third-party" data-general="third_party" ${checked(setup.general.third_party)}></label>`;
+  const tour = pane.querySelector("#showWelcome");
+  if (tour) tour.onclick = () => {
+    modal.close();
+    welcome(false);
+  };
   pane.onchange = ({ target }) => {
     if (target.dataset.general)
       setup.general[target.dataset.general] = target.type === "checkbox" ? target.checked : target.value;
@@ -942,7 +947,10 @@ async function applyPrefs(quick = null, remove = null) {
     const languageChanged =
       prefs.options.general.language !== env.settings.options.general.language;
     loadPreferences(prefs);
-    if (!quick) modal.close();
+    if (!quick) {
+      modal.close();
+      $("#welcome")?.remove();
+    }
     if (!redraw) return;
     if (
       changed &&
@@ -966,4 +974,57 @@ async function applyPrefs(quick = null, remove = null) {
   } finally {
     lock(false);
   }
+}
+
+function welcome(firstRun) {
+  const page = document.createElement("section");
+  page.id = "welcome";
+  page.setAttribute("aria-labelledby", "welcomeTitle");
+  const roles = [
+    ["teach", tr("学生 / 初学者", "Student or beginner"), tr("我想看懂电路，边做边学。", "Explain the circuit as we build.")],
+    ["standard", tr("创客 / 爱好者", "Maker or hobbyist"), tr("我想把日常想法做成实物。", "Turn my idea into a working device.")],
+    ["pro", tr("硬件工程师", "Hardware engineer"), tr("我需要核对接口、供电和尺寸。", "Check interfaces, power and dimensions.")],
+    ["super", tr("产品负责人", "Product lead"), tr("我给出目标，让助手规划并复核。", "Plan and review a design from my goals.")],
+  ];
+  page.innerHTML = `<div class="welcome-card">
+    <h1 id="welcomeTitle">${tr("欢迎使用 ALECE", "Welcome to ALECE")}</h1>
+    <p>${tr("选择最符合你的身份，我们会为你匹配工作模式。之后可以随时切换。", "Pick the role that fits you best. You can change modes anytime.")}</p>
+    <fieldset><legend>${tr("你的身份", "Your role")}</legend>
+    <div class="welcome-roles">${roles.map(([id, title, hint]) => `
+      <label><input type="radio" name="welcome-role" value="${id}">${ic(styles[id].icon)}
+        <span><strong>${title}</strong><small>${hint}</small></span></label>`).join("")}</div>
+    </fieldset>
+    <div class="welcome-match" role="status">${tr("选择身份后，在这里查看推荐模式。", "Choose a role to see your recommended mode.")}</div>
+    <h2>${tr("连接模型", "Connect a model")}</h2>
+    <p>${tr("生成方案需要模型。也可以先浏览工作台，稍后在「设置 → 模型接入」中添加。", "A model is needed to generate designs. You can explore first and connect one later in Settings → Models.")}</p>
+    <div class="actions">${firstRun ? "" : `<button id="exitWelcome">${tr("返回工作台", "Back")}</button>`}<span class="spacer"></span>
+      <button id="skipModel" class="outline" disabled>${selected ? tr("沿用当前模型", "Keep current model") : tr("暂时跳过", "Skip for now")}</button>
+      <button id="addModel" class="primary" disabled>${ic("plus")}${tr("添加模型", "Add model")}</button>
+    </div></div>`;
+  $(".workspace").before(page);
+  const add = $("#addModel"), skip = $("#skipModel"), back = $("#exitWelcome");
+  const role = () => page.querySelector(":checked").value;
+  page.onchange = () => {
+    const match = styleFor(role());
+    page.querySelector(".welcome-match").innerHTML = `<b>${match.name}</b> ${match.detail}`;
+    add.disabled = skip.disabled = false;
+  };
+  if (back) back.onclick = () => page.remove();
+  add.onclick = () => {
+    settings(false, "models", role());
+    editModel();
+    $("#remember").checked = true;
+  };
+  skip.onclick = async () => {
+    page.inert = true;
+    try {
+      await applyPrefs(role());
+      page.remove();
+      focusInput();
+    } catch (e) {
+      page.inert = false;
+      notice(e.message);
+    }
+  };
+  page.querySelector("input").focus({ preventScroll: true });
 }

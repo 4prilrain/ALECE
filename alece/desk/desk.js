@@ -897,6 +897,7 @@ async function refresh(first = false) {
     const id = sessionStorage.getItem("version");
     const valid = id && env.items.some((item) => item.id === id);
     await openVersion(valid ? id : null);
+    if (env.first_run && !env.settings.warning) welcome(true);
   } finally {
     lock(false);
   }

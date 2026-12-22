@@ -74,7 +74,7 @@ jobs:
           ALECE_TEST_STATIONS: ${{ runner.temp }}/ui-fixtures/runs/station-13a
         shell: pwsh
         run: |
-          foreach ($suite in 'workbench','modes','preferences','guidance','parts','interface','io','measurement') {
+          foreach ($suite in 'workbench','welcome','modes','preferences','guidance','parts','interface','io','measurement') {
             Write-Host "::group::$suite"
             python -m "tests.check_${suite}_ui"
             if ($LASTEXITCODE) { throw "UI check failed: $suite" }

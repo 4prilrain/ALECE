@@ -3210,3 +3210,49 @@ dialog.measure-dialog {
 .edge-s, .edge-sw, .edge-se { bottom: 0; }
 .edge-nw, .edge-se { cursor: nwse-resize; }
 .edge-ne, .edge-sw { cursor: nesw-resize; }
+
+body:has(#welcome) :is(.workspace, #statusbar, .topbar > button, .topbar > .divider, #crumb) {
+  display: none;
+}
+#welcome {
+  grid-row: 2 / -1;
+  overflow: auto;
+  display: flex;
+  padding: clamp(14px, 4vh, 44px) 16px;
+  background: radial-gradient(#006b3217 1px, transparent 1px) 0 0 / 20px 20px, #f0f5ee;
+}
+.welcome-card {
+  margin: auto;
+  width: min(680px, 100%);
+  padding: clamp(18px, 3vw, 36px);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: #fffefa;
+  box-shadow: 0 12px 46px #173d2d10;
+}
+.welcome-card h1 { font-size: 26px; margin: 0 0 4px; }
+.welcome-card p, .welcome-card small { color: var(--muted); }
+.welcome-card fieldset { margin: 22px 0 12px; padding: 0; border: 0; min-width: 0; }
+.welcome-card legend, .welcome-card h2 { padding: 0; font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+.welcome-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.welcome-roles label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  cursor: pointer;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+.welcome-roles label:hover { border-color: var(--solder); }
+.welcome-roles label:has(:checked) { background: #edf8ee; box-shadow: inset 0 0 0 1px var(--solder); border-color: var(--solder); }
+.welcome-roles input { order: 1; margin: 0 0 0 auto; width: 16px; height: 16px; flex: none; }
+.welcome-roles .ic { width: 23px; height: 23px; color: var(--solder); }
+.welcome-roles small { display: block; margin-top: 3px; font-size: 13px; }
+.welcome-match { padding: 10px 14px; border-left: 3px solid var(--copper); background: #f7f5eb; margin-bottom: 20px; }
+.welcome-match b { color: var(--solder); margin-right: 6px; }
+.welcome-card .actions { margin-top: 22px; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 580px) {
+  .welcome-roles { grid-template-columns: 1fr; }
+  .welcome-card .actions .spacer { display: none; }
+}

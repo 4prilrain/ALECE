@@ -312,6 +312,7 @@ class Desk:
         # Programmatic callers may select a preset per request; browser tabs must
         # follow the persisted profile (including restrictions) across requests.
         self.follow_settings = follow_settings
+        self.has_profile_root = settings_root is not None
         self.settings = Settings(settings_root or runs.resolve() / ".settings")
         self.tasks = {}
         self.projects = runs.resolve() / "workbench"
@@ -383,6 +384,7 @@ class Desk:
         describe(preferences)
         return {
             "settings": preferences,
+            "first_run": self.has_profile_root and not self.settings.path.exists(),
             "freecad": preferences["available"]["freecad"],
             "thicknesses": mechanical.THICKNESSES,
             "eda": preferences["available"]["eda"],
