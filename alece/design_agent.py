@@ -50,7 +50,7 @@ def supported(row):
     )
 
 
-def inventory(rows):
+def inventory(rows, *, system=False):
     out = {}
     for row in rows:
         if not supported(row) or not 1 <= len(row.get("pins", ())) <= 80:
@@ -61,7 +61,10 @@ def inventory(rows):
             re.fullmatch("[a-zA-Z0-9_+-]{1,12}", n) for n in pins
         ):
             continue
-        if len(row.get("units", [])) > 1:
+        units = row.get("units", [])
+        if len(units) > 1 and (
+            not system or sum(u["count"] for u in units) != len(pins)
+        ):
             continue
         out[p["code"]] = {
             **{k: p[k] for k in ("code", "mpn", "package")},

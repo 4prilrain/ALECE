@@ -1268,7 +1268,9 @@ class Desk:
             if step := providers.on_request.get():
                 step()
             with writer(self.projects):
-                return parts.lookup(self.projects.parent / "part-lookups", batch)
+                return parts.lookup(
+                    self.projects.parent / "part-lookups", batch, system=True
+                )
 
         design = {"status": "incomplete", "order_ready": False, "diagnostics": []}
         try:
