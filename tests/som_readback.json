@@ -1,0 +1,68 @@
+[
+  {
+    "part": {
+      "mpn": "ESP32-C6-WROOM-1-N8",
+      "maker": "ESPRESSIF(乐鑫)",
+      "code": "C5366877",
+      "package": "SMD,25.5x18mm"
+    },
+    "pins": "GND 3V3 EN IO4 IO5 IO6 IO7 IO0 IO1 IO8 IO10 IO11 IO12 IO13 IO9 IO18 IO19 IO20 IO21 IO22 IO23 NC IO15 RXD0 TXD0 IO3 IO2 GND GND GND GND GND GND GND GND GND GND",
+    "status": "observed",
+    "pad_count": 37,
+    "shared_pads": []
+  },
+  {
+    "part": {
+      "mpn": "ESP32-WROOM-32E-N4",
+      "maker": "ESPRESSIF(乐鑫)",
+      "code": "C701341",
+      "package": "SMD,25.5x18mm"
+    },
+    "pins": "GND 3V3 EN SENSOR_VP SENSOR_VN IO34 IO35 IO32 IO33 IO25 IO26 IO27 IO14 IO12 GND IO13 NC NC NC NC NC NC IO15 IO2 IO0 IO4 IO16 IO17 IO5 IO18 IO19 NC IO21 RXD0 TXD0 IO22 IO23 GND GND",
+    "status": "inconsistent",
+    "pad_count": 47,
+    "shared_pads": [
+      {
+        "number": "39",
+        "count": 9,
+        "name": "GND"
+      }
+    ]
+  },
+  {
+    "part": {
+      "mpn": "ESP32-S3-WROOM-1-N16R8",
+      "maker": "ESPRESSIF(乐鑫)",
+      "code": "C2913202",
+      "package": "SMD,25.5x18mm"
+    },
+    "pins": "GND 3V3 EN IO4 IO5 IO6 IO7 IO15 IO16 IO17 IO18 IO8 IO19 IO20 IO3 IO46 IO9 IO10 IO11 IO12 IO13 IO14 IO21 IO47 IO48 IO45 IO0 IO35 IO36 IO37 IO38 IO39 IO40 IO41 IO42 RXD0 TXD0 IO2 IO1 GND GND",
+    "status": "inconsistent",
+    "pad_count": 49,
+    "shared_pads": [
+      {
+        "number": "41",
+        "count": 9,
+        "name": "GND"
+      }
+    ]
+  },
+  {
+    "part": {
+      "mpn": "ESP32-C3-MINI-1-H4X",
+      "maker": "ESPRESSIF(乐鑫)",
+      "code": "C41349510",
+      "package": "SMD,16.6x13.2mm"
+    },
+    "pins": "GND GND 3V3 NC IO2 IO3 NC EN NC NC GND IO0 IO1 GND NC IO10 NC IO4 IO5 IO6 IO7 IO8 IO9 NC NC IO18 IO19 NC NC RXD0 TXD0 NC NC NC NC GND GND GND GND GND GND GND GND GND GND GND GND GND GND GND GND GND GND",
+    "status": "inconsistent",
+    "pad_count": 61,
+    "shared_pads": [
+      {
+        "number": "49",
+        "count": 9,
+        "name": "GND"
+      }
+    ]
+  }
+]

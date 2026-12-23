@@ -8,6 +8,7 @@ from alece import (
     component_preferences,
     parts,
     primary_sources,
+    som_catalog,
     system_design,
     trusted_parts,
 )
@@ -34,7 +35,9 @@ def main():
         parts.validate_snapshot(snapshot, len(batch))
         for model, row in zip(batch, snapshot["rows"], strict=True):
             evidence = parts.inspect(row, model, None)
-            if model in locks:
+            if model in som_catalog.CATALOG:
+                evidence["identity_verified"] = som_catalog.matches(model, evidence)
+            elif model in locks:
                 evidence["identity_verified"] = trusted_parts.matches(model, evidence)
             result = {
                 "mpn": model,
