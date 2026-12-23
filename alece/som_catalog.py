@@ -17,6 +17,7 @@ class Module:
     labels: str
     split_ground: int | None = None
     reserved: tuple[int, ...] = ()
+    straps: tuple[int, ...] = ()
 
     @property
     def package(self):
@@ -31,6 +32,16 @@ class Module:
     def url(self):
         return f"https://documentation.espressif.com/{self.datasheet}_datasheet_en.pdf"
 
+    @property
+    def digital(self):
+        # Conservative GPIO matrix subset. Exclude straps, native USB, console and memory.
+        return [
+            n
+            for n, label in self.pins.items()
+            if label.startswith("IO")
+            and int(n) not in (*self.usb_pads, *self.reserved, *self.straps)
+        ]
+
     def notes(self):
         pins = (
             f"，D-/D+ 物理脚 {self.usb_pads[0]}/{self.usb_pads[1]}"
@@ -44,6 +55,7 @@ class Module:
         )
         return (
             f"{self.flash_mb} MB Flash，{self.psram_mb} MB PSRAM；USB：{self.usb}{pins}{reserved}。"
+            f"预留USB、启动绑带、串口和存储后，保守可分配 {len(self.digital)} 个数字IO。"
             f"尺寸 mm {self.size_mm}；贴片，PCB 天线伸出载板，复核净空。3.0–3.6 V，外接稳压与去耦，EN 不悬空，复核启动绑带；不含 USB 插座。ESP-IDF。"
         )
 
@@ -62,6 +74,7 @@ CATALOG = {
         "GND GND 3V3 NC IO2 IO3 NC EN NC NC GND IO0 IO1 GND NC IO10 NC IO4 IO5 IO6 IO7 IO8 IO9 NC NC IO18 IO19 NC NC RXD0 TXD0 NC NC NC NC"
         + " GND" * 18,
         49,
+        straps=(5, 22, 23),
     ),
     "ESP32-S3-WROOM-1-N16R8": Module(
         "C2913202",
@@ -75,18 +88,7 @@ CATALOG = {
         "GND 3V3 EN IO4 IO5 IO6 IO7 IO15 IO16 IO17 IO18 IO8 IO19 IO20 IO3 IO46 IO9 IO10 IO11 IO12 IO13 IO14 IO21 IO47 IO48 IO45 IO0 IO35 IO36 IO37 IO38 IO39 IO40 IO41 IO42 RXD0 TXD0 IO2 IO1 GND GND",
         41,
         (28, 29, 30),
-    ),
-    "ESP32-WROOM-32E-N4": Module(
-        "C701341",
-        "esp32-wroom-32e_esp32-wroom-32ue",
-        "2.1",
-        (18, 25.5, 3.1),
-        4,
-        0,
-        "none",
-        (),
-        "GND 3V3 EN SENSOR_VP SENSOR_VN IO34 IO35 IO32 IO33 IO25 IO26 IO27 IO14 IO12 GND IO13 NC NC NC NC NC NC IO15 IO2 IO0 IO4 IO16 IO17 IO5 IO18 IO19 NC IO21 RXD0 TXD0 IO22 IO23 GND GND",
-        39,
+        straps=(15, 16, 26, 27),
     ),
     "ESP32-C6-WROOM-1-N8": Module(
         "C5366877",
@@ -99,6 +101,7 @@ CATALOG = {
         (13, 14),
         "GND 3V3 EN IO4 IO5 IO6 IO7 IO0 IO1 IO8 IO10 IO11 IO12 IO13 IO9 IO18 IO19 IO20 IO21 IO22 IO23 NC IO15 RXD0 TXD0 IO3 IO2"
         + " GND" * 10,
+        straps=(4, 5, 10, 15, 23),
     ),
 }
 

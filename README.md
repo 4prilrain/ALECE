@@ -28,7 +28,7 @@
 
 [文档](docs/index.md) · [硬件验证](docs/validation/README.md) · [评测](benchmarks/README.md) · [更新记录](CHANGELOG.md) · [路线图](ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [隐私](PRIVACY.md) · [安全报告](SECURITY.md)
 
-新方案默认 SoM 优先，可在「设置 → 常规设置 → 设计偏好」调整。[首批模组与实查范围](docs/som-catalog.md)。
+新方案默认 SoM 优先，可在「设置 → 常规设置 → 设计偏好」调整。[首批模组与实查范围](docs/som-catalog.md)。[核心板与独立装配模块](docs/p0-modules.md)优先采用已核实立创料号的候选。自动补线后会重新检查网表。
 
 开发预览：[整机设计底稿](docs/system-design.md)会核对器件身份，支持替代选型和增量补件，可在查库后尝试逐脚接线并检查信号路径，不生成可下单的整机。
 

@@ -159,3 +159,82 @@ class PinPlan(TestCase):
         rows["SW1"]["1"] = "KEY_BOOT"
         rows["D1"]["1"] = "5V"
         self.assertFalse(self.allocate(rows, labels))
+
+
+class ModuleRouting(TestCase):
+    def setUp(self):
+        from alece import som_catalog
+
+        self.model = "ESP32-S3-WROOM-1-N16R8"
+        self.spec = som_catalog.CATALOG[self.model]
+        self.part = {
+            "mpn": self.model,
+            "code": self.spec.code,
+            "package": self.spec.package,
+            "labels": self.spec.pins,
+        }
+        self.contract = pin_plan.profile(self.part)
+        self.rows = {
+            "U1": {n: "NC" for n in self.spec.pins},
+            "U2": {"1": "MCLK", "5": "I2S_SCLK", "6": "I2S_DSDIN", "7": "I2S_LRCK"},
+            "R13": {"1": "I2S_DSDIN_MCU", "2": "I2S_DSDIN"},
+        }
+        self.lib = {
+            "U1": self.part,
+            "U2": {"labels": {"1": "MCLK", "5": "SCLK", "6": "DSDIN", "7": "LRCK"}},
+            "R13": {"labels": {"1": "1", "2": "2"}, "nominal": "100Ω"},
+        }
+
+    def route(self):
+        graph = {
+            "connections": [
+                {"ref": r, "nets": [f"{n}={net}" for n, net in pins.items()]}
+                for r, pins in self.rows.items()
+            ],
+            "signals": [],
+            "issues": ["待核"],
+        }
+        result, changes = pin_plan.allocate(
+            graph, {r: r for r in self.rows}, self.lib, "U1", self.contract
+        )
+        self.assertEqual(result["issues"], ["待核"])
+        self.assertEqual(len(result["signals"]), len(changes))
+        self.assertEqual(graph["signals"], [])
+        return {c["net"]: c["pin"] for c in changes}
+
+    def test_matrix_excludes_straps_usb_memory_and_unbonded_pads(self):
+        from alece import som_catalog
+
+        for spec in som_catalog.CATALOG.values():
+            for n in spec.digital:
+                self.assertRegex(spec.pins[n], r"^IO\d+$")
+                self.assertNotIn(int(n), spec.usb_pads + spec.reserved + spec.straps)
+        with self.assertRaises(ValueError):
+            pin_plan.profile({**self.part, "code": "C1"})
+
+    def test_bus_and_series_path(self):
+        self.rows["U1"]["4"] = "KEY_1"
+        changes = self.route()
+        self.assertEqual(
+            set(changes), {"MCLK", "I2S_SCLK", "I2S_DSDIN_MCU", "I2S_LRCK"}
+        )
+        self.assertNotIn("U1.4", changes.values())
+        self.assertEqual(len(set(changes.values())), 4)
+
+    def test_no_partial_bus_on_exhaustion(self):
+        for n in self.spec.digital[3:]:
+            self.rows["U1"][n] = "BUSY" + n
+        self.assertFalse(self.route())
+
+    def test_do_not_guess_passive_or_conflicting_channel(self):
+        for rating in ("10kΩ", "1nF", None):
+            self.lib["R13"]["nominal"] = rating
+            self.assertNotIn("I2S_DSDIN_MCU", self.route())
+        self.lib["R13"]["nominal"] = "100Ω"
+        self.rows["U1"]["4"] = "I2S_DOUT"
+        self.assertNotIn("I2S_DSDIN_MCU", self.route())
+
+    def test_no_ambiguous_codec(self):
+        self.rows["U3"] = dict(self.rows["U2"])
+        self.lib["U3"] = self.lib["U2"]
+        self.assertFalse(self.route())

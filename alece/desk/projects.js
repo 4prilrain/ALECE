@@ -260,10 +260,13 @@ function systemReview(d) {
   const design = d.system_design;
   if (!design) return '';
   const count = design.catalog?.length || 0;
+  const modules = Object.entries(design.external_ports || {}).map(([ref,p]) => `${p.sku} · ${p.lcsc_code ? `立创 ${p.lcsc_code}（库存待核）` : "采购渠道待核"} · ${p.module} → ${ref} (${p.header}) · ${p.nets.join(" / ")} · ${p.note}`);
   const parts = design.assignments?.map(p => `${p.refs.join('、')} · ${p.mpn} · ${p.reason}`) || [];
   const lines = Object.entries(design.signals || {}).map(([pin, value]) => `${pin} → ${value.net} · ${value.role}`);
   const access = Object.entries(design.mechanical || {}).map(([ref, value]) => `${ref} · ${value}`);
   return `<section class="payload"><b>整机设计底稿</b><p>${esc(d.message)}</p>
+    ${design.core_review ? `<p>${esc(design.core_review)}</p>` : ''}
+    ${modules.length ? `<details open><summary>独立装配模块与载板线序（按 1 脚起，接线及装配待核实）</summary><ul>${serialList(modules)}</ul></details>` : ''}
     ${count ? `<details><summary>查库 ${count} 种 · 候选器件与用途</summary><ul>${serialList(parts)}</ul></details>` : ''}
     ${lines.length ? `<details><summary>固件信号与装配要求</summary><ul>${serialList([...lines, ...access])}</ul></details>` : ''}
     ${design.issues?.length ? '<p>尚有未解决的设计约束，详见导出的底稿。</p>' : ''}</section>`;
