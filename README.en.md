@@ -28,7 +28,7 @@
 
 [Docs (中文)](docs/index.md) · [Validation](docs/validation/README.md) · [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
-New designs default to SoM first (Settings → General → Design preference). See the [module catalog and validation scope](docs/som-catalog.md).
+New designs default to SoM first (Settings → General → Design preference). See the [module catalog and validation scope](docs/som-catalog.md). [Core boards and separately assembled modules](docs/p0-modules.md) prioritize verified LCSC codes. Wiring repairs trigger a fresh netlist check.
 
 Preview: the [system design draft](docs/system-design.md) checks catalog identities, supports substitutions and missing parts, and uses pin data to propose wiring and check signal paths. It is not an order-ready product.
 

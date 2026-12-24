@@ -18,8 +18,27 @@ class Lock(NamedTuple):
     value: str = ""
 
 
-# LCEDA Pro live symbol and footprint readback, 2026-12-22. Ordered by pin number starting at first.
+# LCEDA Pro live symbol and footprint readback, 2026-12-22/23. Ordered by pin number starting at first.
 LOCKS = {
+    **{
+        f"PZ254V-11-{n:02}P": Lock(
+            code,
+            "XFCN(兴飞)",
+            "插件,P=2.54mm",
+            tuple(str(i) for i in range(1, n + 1)),
+            r"外购模块|外接模块|模块排针",
+            f"1×{n} 模块线束排针，确认防反与电流",
+        )
+        for n, code in ((2, "C492401"), (7, "C492406"), (8, "C492407"))
+    },
+    "K7803-1000R3": Lock(
+        "C111278",
+        "MORNSUN(金升阳)",
+        "SIP,11.5x9mm",
+        ("Vin", "GND", "+Vo"),
+        r"降压|12V|24V|buck",
+        "金升阳 3.3V 非隔离降压模块，复核输入范围与降额，不是电池充电器",
+    ),
     "AMS1117-3.3": Lock(
         "C2891839",
         "YONGYUTAI(永裕泰)",

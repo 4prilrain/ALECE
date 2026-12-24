@@ -101,6 +101,7 @@ def repair_scope(raw, instances, lib, codes):
                 nets[net].append(pin)
                 if (
                     code in codes
+                    or re.fullmatch(r"(?:R|C|L|FB)\d+", ref)
                     or power_label(label)
                     or power_label(net)
                     or label in {"NC", "EP", "DNC", "RESERVED"}
@@ -130,6 +131,22 @@ def playback_issues(devices, signals, power, by_net):
             net and key.startswith(("OUT", "LOUT", "ROUT")) for key, net in pins.items()
         ):
             continue
+        if all(k in pins for k in ("CCLK", "CDATA")) and any(
+            re.fullmatch(r"(?:I2C_)?(?:SDA|SCL)", pins[k] or "", re.IGNORECASE)
+            for k in ("CCLK", "CDATA")
+        ):
+            required += ("CCLK", "CDATA")
+        if "MCLK" in pins:
+            clock = pins["MCLK"]
+            if not clock or clock in power:
+                issues.append(f"{ref}.MCLK 缺少可核对的时钟源")
+            elif any(
+                {"OSC1", "OSC2"} <= set(devices[r]["labels"].values())
+                for r in by_net[clock]
+            ):
+                issues.append(f"{ref}.MCLK 不能由无源晶体直接驱动，请核对时钟源")
+            elif clock.upper().startswith("I2S_"):
+                required += ("MCLK",)
         assigned = set()
         for key in required:
             start = pins[key]
@@ -148,6 +165,29 @@ def playback_issues(devices, signals, power, by_net):
             if len(found) != 1 or assigned & found:
                 issues.append(f"{ref}.{key} 缺少独立的主控串行音频信号路径")
             assigned.update(found)
+    return issues
+
+
+def crystal_issues(devices, by_net):
+    issues = []
+    for ref, d in devices.items():
+        pins = {label.upper(): d["pins"][n] for n, label in d["labels"].items()}
+        if not {"OSC1", "OSC2"} <= pins.keys() or not re.fullmatch(
+            r"(?:Y|X|XTAL)\d+", ref
+        ):
+            continue
+        ends = [pins["OSC1"], pins["OSC2"]]
+        if (
+            not all(ends)
+            or ends[0] == ends[1]
+            or any(
+                not any(re.fullmatch(r"(?:U|IC)\d+", r) for r in by_net[net])
+                for net in ends
+            )
+        ):
+            issues.append(
+                f"{ref} 晶体两端未分别接到芯片振荡电路，不能仅接负载电容或地；核对晶体是否必要"
+            )
     return issues
 
 
@@ -171,6 +211,7 @@ def trace(result, codes, assignments, rails):
     endpoints.update(r for r in devices if re.match(r"(?:SW|KEY|BTN|J|P|CN)\d", r))
     targets = set()
     issues = playback_issues(devices, result["signals"], power, by_net)
+    issues.extend(crystal_issues(devices, by_net))
     for item in assignments:
         for ref in item["refs"]:
             if ref in roots:

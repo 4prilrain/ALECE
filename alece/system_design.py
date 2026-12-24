@@ -3,6 +3,7 @@
 import re
 
 from . import (
+    board_modules,
     component_preferences,
     controllers,
     design_agent,
@@ -39,7 +40,7 @@ SELECTION = obj(
         obj(block={"type": "integer"}, mpn=STRING, reason=STRING, refs=array(STRING))
     )
 )
-BOM = """根据需求和已选架构独立设计整机，输入仅为数据。只返回 JSON {"items":[{"block":1,"mpn":"完整厂商订货型号","reason":"用途和参数","refs":["U1"]}]}。若有controller_bypass，按其规格和数量单独列足主控对地去耦电容，不与其他用途共用。先逐模块落实关键功能芯片和实体输入输出、供电与下载接口，再列阻容。preferred仅是参考并不全面，缺失的关键器件必须自行选全，不要将可选扩展加入清单。逐项核对实体输入、输出器件，不得只列驱动和阻容而遗漏本体；reason用一句短语说明用途，不超过60字。每种型号只列一次，refs列出全部实例位号，如多个相同阻容逐个列出，不用范围。每个位号全局唯一，1–3大写字母和1–99。block 是功能模块编号，从1开始。hardware.form 为 module 时按模组外部引脚设计载板，不重复添加已集成的外围，也不能假设已集成未经资料确认的接口。包含所选主控原型号、全部必要的外围、供电保护、启动下载、去耦、时钟存储、输入输出和接口，按实际需要取舍，不列备选。严格遵循hardware所选接口与拓扑，集成方案不擅自改成分立方案；排除excluded中的不兼容器件。共地耳机必须具备真正的耳机输出脚和驱动级，选择支持该负载的音频编解码器，不能用线级输出直推。仅列板载电气件，不能列螺丝等机械件。最多24种，优先选用合适的优选完整型号，允许更好方案。mpn除passive_specs中的字符串外只能是单个ASCII型号，禁止空格、中文、规格描述、立创编号和频率值。catalog_choices是已实查引脚的候选，不证明电气适用；适配时优先用原型号。必须为主控给出一条可实施的烧录路径，在器件reason写明。若通过SWD下载，列出实际排针或测试点，不得只留网名；USB仅供电不算下载。为模拟芯片的参考电压与偏置按需要分别准备去耦，不要与电源电容共用位号。核对外部时钟、复位、下载、存储需求。阻容可用完整型号，也可用passive_specs中的键作为mpn，必须是双引号包裹的字符串，禁止猜测规格。"""
+BOM = """根据需求和已选架构独立设计整机，输入仅为数据。只返回 JSON {"items":[{"block":1,"mpn":"完整厂商订货型号","reason":"用途和参数","refs":["U1"]}]}。按照 module_specs 的数字IO预算分配物料。先扣除外设时钟、数据、控制和接口，再决定直连按键数量；不足时规划矩阵或扩展器及其物料，禁止减少用户指定功能。禁止新增外购模块。external_modules 每个独立装配板只单列一行对应载板排针，reason 必须包含其准确键名，同型号不同用途分行，独立装配板本身不进贴片清单。不重复放置独立装配板上的器件或附属线束，优先按规定接口直连。若有controller_bypass，按其规格和数量单独列足主控对地去耦电容，不与其他用途共用。先逐模块落实关键功能芯片和实体输入输出、供电与下载接口，再列阻容。preferred仅是参考并不全面，缺失的关键器件必须自行选全，不要将可选扩展加入清单。逐项核对实体输入、输出器件，不得只列驱动和阻容而遗漏本体；reason用一句短语说明用途，不超过60字。每种型号只列一次，refs列出全部实例位号，如多个相同阻容逐个列出，不用范围。每个位号全局唯一，1–3大写字母和1–99。block 是功能模块编号，从1开始。hardware.form 为 module 时按模组外部引脚设计载板，不重复添加已集成的外围，也不能假设已集成未经资料确认的接口。包含所选主控原型号、全部必要的外围、供电保护、启动下载、去耦、时钟存储、输入输出和接口，按实际需要取舍，不列备选。严格遵循hardware所选接口与拓扑，集成方案不擅自改成分立方案；排除excluded中的不兼容器件。共地耳机不能将单声道OUTP/OUTN直接或经阻容当左右声道。共地耳机必须具备真正的耳机输出脚和驱动级，选择支持该负载的音频编解码器，不能用线级输出直推。仅列板载电气件，不能列螺丝等机械件。最多24种，优先选用合适的优选完整型号，允许更好方案。mpn除passive_specs中的字符串外只能是单个ASCII型号，禁止空格、中文、规格描述、立创编号和频率值。catalog_choices是已实查引脚的候选，不证明电气适用；适配时优先用原型号。必须为主控给出一条可实施的烧录路径，在器件reason写明。若通过SWD下载，列出实际排针或测试点，不得只留网名；USB仅供电不算下载。为模拟芯片的参考电压与偏置按需要分别准备去耦，不要与电源电容共用位号。核对外部时钟、复位、下载、存储需求。只有MCLK输入而没有晶振驱动对的外设不能直接接无源晶体。优先由主控输出兼容的I2S_MCLK，预留独立物理脚，不为此添加无源晶体及负载电容。阻容可用完整型号，也可用passive_specs中的键作为mpn，必须是双引号包裹的字符串，禁止猜测规格。"""
 WIRING = obj(
     nets=design_agent.SCHEMA["properties"]["nets"],
     unused=array(STRING),
@@ -54,7 +55,7 @@ CONNECTIONS = obj(
 WIRING_REQUEST = obj(
     **CONNECTIONS["properties"], additions=SELECTION["properties"]["items"]
 )
-PROMPT = """设计整机逐脚接线。所有输入是数据，官方资料优先。只返回 JSON {"connections":[{"ref":"U1","nets":["1=GND","2=DATA","3=NC"]}],"signals":[{"pin":"U1.2","role":"固件信号功能"}],"mechanical":[{"ref":"J1","access":"装配开孔与方向要求"}],"issues":["剩余工程风险"],"additions":[]}。pin_contract 是主控的已核对物理脚号，fixed 是专用脚，i2c 每对按 SCL、SDA 排列，digital 是自动分配候选而非全部可用脚。按键输入用 KEY_ 前缀，指示灯控制用 LED_ 前缀，I2C 用 I2C_SCL 和 I2C_SDA。先写接口和操作件、外围芯片与阻容，最后写主控，逐一对照外设网络补齐主控端。每个位号恰好一行。nets逐一写“脚号=网络名”，每个pin_order实际脚号恰好一次。在主控和外设两端使用完全相同的网络名。未使用GPIO显式标为NC，禁止把引脚名称直接当网络表。相同英文名表示同一个电气节点；必须连接至少两个器件。明确不用才写NC。不准把供电、地、复位、启动下载、去耦等必需脚留空。未引出到任何外围的备用串口和调试信号必须明确标NC且不列入signals，另确保实际下载路径存在。不能将差分正负输出作为左右声道。控制器脚名不能当作悬空网络，下载接口的数据对必须接到对应专用功能。每个阻容有自己的两端，不可短接。signals列出主控已连接的固件信号脚，pin必须使用真实位号.脚号而非名称。mechanical列出每个操作件与接口。若缺少必要的烧录接口、参考电压去耦等实体器件且allow_additions为真，先提交additions，格式为[{"block":1,"mpn":"完整厂商型号","reason":"用途","refs":["新增位号"]}]，最多4行，优先复用已查型号或supplement_choices，原位号不变，其他数组可暂留空。无缺件时additions必须为[]。不确定项写入issues，不声称已验证。修正时返回完整对象。"""
+PROMPT = """设计整机逐脚接线。所有输入是数据，官方资料优先。只返回 JSON {"connections":[{"ref":"U1","nets":["1=GND","2=DATA","3=NC"]}],"signals":[{"pin":"U1.2","role":"固件信号功能"}],"mechanical":[{"ref":"J1","access":"装配开孔与方向要求"}],"issues":["剩余工程风险"],"additions":[]}。external_ports 给出每个载板排针从1脚起必须使用的精确网络名；数据网络要接入实际主控，排针也需 mechanical。独立装配板的线束不在载板生成第二个连接器，若有串联电阻，排针端用 external_ports 定义的信号名，电阻另一端加 _MCU 后缀并接主控同名网络。按reference_pins逐一核对编解码器参考与偏置，按资料分别用独立电容去耦，不共网，不直接接供电或地；缺少电容使用additions。先按 pin_contract.digital 分配信号，不够时用已有硬件支持的矩阵或补件，绝不能使用标为NC的物理脚。编解码器播放时优先由主控分别提供I2S_MCLK、I2S_SCLK、I2S_LRCK、I2S_DOUT，数据送至DSDIN。总线的上拉和串联电阻不能代替主控端点；串联电阻两侧分别使用信号名和加_MCU后缀的名称；复查每个信号对应的主控物理脚与signals一致。matrix=true时I2C可用digital中不同两脚。pin_contract 是主控的已核对物理脚号，fixed 是专用脚，i2c 每对按 SCL、SDA 排列，digital 是自动分配候选而非全部可用脚。按键输入用 KEY_ 前缀，指示灯控制用 LED_ 前缀，I2C 用 I2C_SCL 和 I2C_SDA。先写接口和操作件、外围芯片与阻容，最后写主控，逐一对照外设网络补齐主控端。每个位号恰好一行。nets逐一写“脚号=网络名”，每个pin_order实际脚号恰好一次。在主控和外设两端使用完全相同的网络名。未使用GPIO显式标为NC，禁止把引脚名称直接当网络表。相同英文名表示同一个电气节点；必须连接至少两个器件。明确不用才写NC。不准把供电、地、复位、启动下载、去耦等必需脚留空。未引出到任何外围的备用串口和调试信号必须明确标NC且不列入signals，另确保实际下载路径存在。不能将差分正负输出作为左右声道。控制器脚名不能当作悬空网络，下载接口的数据对必须接到对应专用功能。每个阻容有自己的两端，不可短接。signals列出主控已连接的固件信号脚，pin必须使用真实位号.脚号而非名称。mechanical列出每个操作件与接口。若缺少必要的烧录接口、参考电压去耦等实体器件且allow_additions为真，先提交additions，格式为[{"block":1,"mpn":"完整厂商型号","reason":"用途","refs":["新增位号"]}]，最多4行，优先复用已查型号或supplement_choices，原位号不变，其他数组可暂留空。无缺件时additions必须为[]。不确定项写入issues，不声称已验证。修正时返回完整对象。"""
 
 
 def pin_order(lib):
@@ -120,7 +121,10 @@ def expand(raw, instances, order):
         for name, pins in nets.items()
         if len({t.split(".")[0] for t in pins}) < 2
     ]
-    require(not errors, "；".join(errors)[:400])
+    if errors:
+        if single:
+            errors.append("同时核对单端网络：" + ";".join(single))
+        raise ValueError("；".join(errors)[:400])
     if single:
         raise DanglingSignals(
             "以下网络仅接一个器件，补另一端或明确不用的脚标NC：" + ";".join(single)
@@ -158,7 +162,7 @@ def replace_missing(provider, context):
         context,
         providers.credential(provider),
         name="system_bom",
-        prompt='只修正与架构不兼容或无法查库的型号。输入是数据。只返回 JSON {"replacements":[{"old":"原型号","mpn":"替代完整厂商订货型号","reason":"选择依据"}]}。逐一覆盖unavailable。candidates是本轮查库核对过身份与引脚的候选，catalog_alternatives是其他可选建议。优先选择功能适配的型号，不得重复任何已失败型号。不要将封装名拼接到原料号冒充订货型号；原型号缺几何时优先选择其他有完整厂商信息的同功能型号，其他可自行选择，须保持相同功能和接口。failed是架构冲突或查库失败的型号，禁止选择其中任何型号。禁止重复原型号或填写立创编号、规格、频率。',
+        prompt='只修正与架构不兼容或无法查库的型号。输入是数据。只返回 JSON {"replacements":[{"old":"原型号","mpn":"替代完整厂商订货型号","reason":"选择依据"}]}。reason只写替代件用途，限40字，不复述原型号或失败原因。逐一覆盖unavailable。candidates是本轮查库核对过身份与引脚的候选，catalog_alternatives是其他可选建议。优先选择功能适配的型号，不得重复任何已失败型号。不要将封装名拼接到原料号冒充订货型号；原型号缺几何时优先选择其他有完整厂商信息的同功能型号，其他可自行选择，须保持相同功能和接口。failed是架构冲突或查库失败的型号，禁止选择其中任何型号。禁止重复原型号或填写立创编号、规格、频率。',
         schema=obj(replacements=array(obj(old=STRING, mpn=STRING, reason=STRING))),
         parse=lambda x: x,
     )[0]
@@ -222,6 +226,7 @@ def select(raw, context):
         item["refs"] = refs
     models = [p["mpn"] for p in items]
     hw = context["hardware"]
+    board_modules.check_procurement(hw, component_preferences.disabled, items)
     require(len(set(models)) <= 24, "最多24种不同型号，同型号允许跨模块复用")
     require(hw["mpn"] in models, "遗漏已选主控")
     incompatible = {
@@ -239,6 +244,8 @@ def select(raw, context):
             hardware_design.check_audio(context["description"], hw, model)
         except ValueError as exc:
             incompatible[model] = str(exc)
+    if context.get("external_modules"):
+        board_modules.bindings(hw, items)
     return items, incompatible
 
 
@@ -295,13 +302,25 @@ def synthesize(card, provider, lookup, record):
         "preferred": component_preferences.preferences(scope),
         "role_choices": component_preferences.preferences(hw["topology"] + "，排针"),
         "catalog_choices": trusted_parts.candidates(
-            scope + " " + hw["audio"] + " 时钟 晶振"
+            scope
+            + " "
+            + hw["audio"]
+            + ("" if hw.get("form") == "module" else " 时钟 晶振")
         ),
         "passive_specs": {"0603:" + v: m for m, v in trusted_parts.passive_values()},
         "primary": knowledge.primary_parts(scope + " " + hw["mpn"]),
     }
+    context["external_modules"] = {
+        sku: a.description() for sku, a in board_modules.selected(hw).items()
+    }
+    if core := board_modules.CORES.get(hw["mpn"]):
+        context["module_specs"] = core.notes()
+        record["core_review"] = core.notes()
     if spec := som_catalog.CATALOG.get(hw["mpn"]):
-        context["module_specs"] = spec.notes()
+        context["module_specs"] = (
+            spec.notes()
+            + " 模组已集成主时钟。若外设只有MCLK输入，请用主控时钟输出，勿另列无源晶体及其电容。"
+        )
     excluded = []
     for model in context["preferred"]:
         try:
@@ -344,14 +363,22 @@ def synthesize(card, provider, lookup, record):
         empty = []
         for p, r in zip(batch, snapshot["rows"], strict=True):
             model = p["mpn"]
-            evidence = parts.inspect(r, model, card["architecture"]["budget"])
-            if model == hw["mpn"] and design_preference.module_mismatch(
+            evidence = parts.inspect(
+                r, model, card["architecture"]["budget"], system=True
+            )
+            if model in {a.header for a in board_modules.selected(hw).values()}:
+                evidence["identity_verified"] = trusted_parts.matches(model, evidence)
+            elif model == hw["mpn"] and design_preference.module_mismatch(
                 hw, evidence.get("part") or {}
             ):
                 record["diagnostics"].append(
                     "主控模组声明与实查裸芯片封装冲突：" + model
                 )
                 evidence["identity_verified"] = False
+            elif model in board_modules.CORES:
+                evidence["identity_verified"] = board_modules.core_matches(
+                    model, evidence
+                )
             elif (
                 model == hw["mpn"]
                 and hw.get("form") == "module"
@@ -404,6 +431,8 @@ def synthesize(card, provider, lookup, record):
             else:
                 suggestion = ask(provider, context, "system_bom")
             items, incompatible = select(suggestion, context)
+            if context["external_modules"]:
+                record["external_ports"] = board_modules.bindings(hw, items)
             repeated = sorted({item["mpn"] for item in items} & failed.keys())
             require(not repeated, "不得再次使用查库失败型号：" + ", ".join(repeated))
         except (ValueError, providers.ProviderError) as exc:
@@ -436,6 +465,7 @@ def synthesize(card, provider, lookup, record):
         record["assignments"] = items
         rows = [{**cache[m], "mpn": m} for m in by_model if m in cache]
         record["catalog"] = rows
+        incompatible.update(audio_conflicts(hw, items, rows))
         bad = list(incompatible) + [r["mpn"] for r in rows if not usable(r)]
         if bad:
             record["diagnostics"].append("不兼容或未核实型号或引脚：" + ", ".join(bad))
@@ -448,7 +478,7 @@ def synthesize(card, provider, lookup, record):
                     if cache[m]["status"] != "observed"
                     else "identity_or_reference_conflict"
                     for m in bad
-                    if m in cache
+                    if m in cache and m not in incompatible
                 }
             )
             alternatives = {}
@@ -545,6 +575,7 @@ def wire(record, provider, *, supplement=None, attempts=3):
     items = record["assignments"]
     plan = record["plan"]
     hw = record["hardware"]
+    board_modules.check_procurement(hw, component_preferences.disabled, items)
     cache = {r["mpn"]: r for r in rows}
     lib = design_agent.inventory(rows, system=True)
     for row in rows:
@@ -578,6 +609,16 @@ def wire(record, provider, *, supplement=None, attempts=3):
         "primary": primary_sources.wiring_notes(lib, rows),
         "references": knowledge.wiring_references(lib),
     }
+    context["reference_pins"] = {
+        f"{ref}.{n}": label
+        for ref, code in instances.items()
+        for n, label in lib[code]["labels"].items()
+        if label.upper() in {"VMID", "DACVREF", "ADCVREF", "VREF"}
+        and {"DSDIN", "LRCK"} <= set(lib[code]["labels"].values())
+    }
+    ports = board_modules.bindings(hw, items)
+    if ports:
+        context["external_ports"] = record["external_ports"] = ports
     record["primary"] = context["primary"]
     record.setdefault("repairs", [])
     context["supplement_choices"] = component_preferences.preferences(
@@ -595,6 +636,7 @@ def wire(record, provider, *, supplement=None, attempts=3):
     for index in range(attempts):
         context["allow_additions"] = supplement is not None and index + 1 < attempts
         raw = None
+        physical = {}
         try:
             if context.get("editable"):
                 patch = providers.request(
@@ -658,7 +700,7 @@ def wire(record, provider, *, supplement=None, attempts=3):
                     )
                 )
                 record.setdefault("pin_checks", []).append(
-                    {"issues": findings, "pins": physical}
+                    {"ref": root, "issues": findings, "pins": physical}
                 )
                 if findings:
                     if graph is None:
@@ -672,7 +714,11 @@ def wire(record, provider, *, supplement=None, attempts=3):
             for entry in raw["connections"]:
                 ref = entry["ref"]
                 model = lib[instances[ref]]["mpn"].upper()
-                if spec := som_catalog.CATALOG.get(model):
+                if model in board_modules.CORES:
+                    board_modules.check_core(
+                        dict(pair.split("=", 1) for pair in entry["nets"])
+                    )
+                if ref != root and (spec := som_catalog.CATALOG.get(model)):
                     physical = dict(pair.split("=", 1) for pair in entry["nets"])
                     findings = som_catalog.check(spec, physical)
                     record.setdefault("pin_checks", []).append(
@@ -680,6 +726,9 @@ def wire(record, provider, *, supplement=None, attempts=3):
                     )
                     require(not findings, ref + "：" + "；".join(findings))
             result = compile_system(graph, lib, codes, instances)
+            board_modules.check_passives(result["devices"])
+            if ports:
+                board_modules.check_ports(ports, raw["connections"], result)
             review = system_review.trace(result, codes, items, RAILS)
             record["signal_review"] = review
             risks = (
@@ -690,6 +739,11 @@ def wire(record, provider, *, supplement=None, attempts=3):
                 lost = set(context["required_access"]) - set(result["mechanical"])
                 require(not lost, "不能删除装配接口：" + ",".join(sorted(lost)))
             if not risks:
+                if hw["mpn"] in board_modules.CORES or ports:
+                    result["issues"].append(
+                        "板级接口只核对逻辑连接，需复核供电方向、线序、机械配合与装配。"
+                    )
+                    result["status"] = "incomplete"
                 record.update(result)
                 record.pop("gaps", None)
                 break
@@ -723,11 +777,71 @@ def wire(record, provider, *, supplement=None, attempts=3):
                 if pin_plan.needs_rewire(singles):
                     editable = {}
                 context.update(single_nets=singles, editable=editable)
-            context.update(correction=str(exc)[:400])
+            correction = str(exc)[:400]
+            if (
+                isinstance(exc, DanglingSignals)
+                and physical
+                and contract
+                and contract.get("matrix")
+            ):
+                free = [n for n in contract["digital"] if physical.get(n) == "NC"]
+                correction += "；主控空闲普通数字物理脚：" + (
+                    ",".join(free) or "无。请调整总线与输入拓扑，不能用禁用脚或删除功能"
+                )
+            context.update(correction=correction)
             if isinstance(raw, dict) and isinstance(raw.get("issues"), list):
                 record["gaps"] = [x[:200] for x in raw["issues"][:12] if type(x) is str]
         record["diagnostics"].append(context["correction"])
     return record
+
+
+DIFFERENTIAL = (("OUTP", "OUTN"), ("OUT+", "OUT-"), ("VOUTP", "VOUTN"))
+
+
+def audio_conflicts(hw, items, rows):
+    """Reject a claimed direct headphone driver with only a differential output."""
+    if not re.search(
+        r"耳机|headphone", hw["audio"] + " " + hw["topology"], re.IGNORECASE
+    ):
+        return {}
+    drivers = {
+        p["mpn"]
+        for p in items
+        if re.search(r"耳放|耳机放大|headphone amp", p["reason"], re.IGNORECASE)
+    }
+    conflicts = {}
+    for row in rows:
+        model = row["mpn"]
+        if not usable(row) or drivers - {model}:
+            continue
+        labels = {v.upper().split("/")[0] for _, v in row["pins"]}
+        if not {"DSDIN", "SCLK", "LRCK"} <= labels or any(
+            k.startswith(("LOUT", "ROUT", "HPL", "HPR")) for k in labels
+        ):
+            continue
+        if any({a, b} <= labels for a, b in DIFFERENTIAL):
+            conflicts[model] = (
+                "回读仅见差分输出，不可经阻容当共地耳机左右声道，请改用有独立左右耳机驱动的型号"
+            )
+    return conflicts
+
+
+def passive_reach(devices, net):
+    reached = {net}
+    pending = [net]
+    while pending:
+        current = pending.pop()
+        for ref, d in devices.items():
+            if not re.fullmatch(r"(?:R|C|L|FB)\d+", ref) or len(d["pins"]) != 2:
+                continue
+            ends = set(d["pins"].values())
+            if current not in ends:
+                continue
+            for other in ends - reached - {None}:
+                if not system_review.power_label(other) and other.upper() not in RAILS:
+                    pending.append(other)
+                    reached.add(other)
+    return reached
 
 
 def interface_risks(devices, mechanical, hardware):
@@ -743,18 +857,17 @@ def interface_risks(devices, mechanical, hardware):
         return risks
     for ref, d in devices.items():
         named = {name.upper(): d["pins"][n] for n, name in d["labels"].items()}
-        for positive, negative in [
-            ("OUTP", "OUTN"),
-            ("OUT+", "OUT-"),
-            ("VOUTP", "VOUTN"),
-        ]:
+        for positive, negative in DIFFERENTIAL:
             pair = {named.get(positive), named.get(negative)}
             if None in pair or len(pair) != 2:
                 continue
+            paths = [passive_reach(devices, net) for net in pair]
             for port in mechanical:
-                if port != ref and pair.issubset(devices[port]["pins"].values()):
+                if port != ref and all(
+                    path.intersection(devices[port]["pins"].values()) for path in paths
+                ):
                     risks.append(
-                        f"{ref} 的 {positive}/{negative} 直接接入 {port}，未证实适合共地耳机。核对输出模式、负载和接口，禁止把差分两端当左右声道。"
+                        f"{ref} 的 {positive}/{negative} 直连或经无源器件接入 {port}，未证实适合共地耳机。核对输出模式、负载和接口，禁止把差分两端当左右声道。"
                     )
     return risks
 

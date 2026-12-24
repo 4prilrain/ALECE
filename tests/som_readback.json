@@ -13,24 +13,6 @@
   },
   {
     "part": {
-      "mpn": "ESP32-WROOM-32E-N4",
-      "maker": "ESPRESSIF(乐鑫)",
-      "code": "C701341",
-      "package": "SMD,25.5x18mm"
-    },
-    "pins": "GND 3V3 EN SENSOR_VP SENSOR_VN IO34 IO35 IO32 IO33 IO25 IO26 IO27 IO14 IO12 GND IO13 NC NC NC NC NC NC IO15 IO2 IO0 IO4 IO16 IO17 IO5 IO18 IO19 NC IO21 RXD0 TXD0 IO22 IO23 GND GND",
-    "status": "inconsistent",
-    "pad_count": 47,
-    "shared_pads": [
-      {
-        "number": "39",
-        "count": 9,
-        "name": "GND"
-      }
-    ]
-  },
-  {
-    "part": {
       "mpn": "ESP32-S3-WROOM-1-N16R8",
       "maker": "ESPRESSIF(乐鑫)",
       "code": "C2913202",

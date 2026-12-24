@@ -4,7 +4,7 @@ import math
 import re
 from collections import Counter, defaultdict
 
-from . import host_verify, nominal, system_review
+from . import host_verify, nominal, som_catalog, system_review
 from .circuit import require
 
 BYPASS = {
@@ -49,6 +49,19 @@ def profile(part):
     """Match physical pads as well as identity. Never select a controller here."""
     identity = tuple(part.get(k) for k in ("code", "mpn", "package"))
     labels = part["labels"]
+    if spec := som_catalog.CATALOG.get(identity[1]):
+        require(
+            identity == (spec.code, identity[1], spec.package) and labels == spec.pins,
+            "模组身份或引脚不符",
+        )
+        return {
+            "model": identity[1],
+            "matrix": True,
+            "digital": spec.digital,
+            "i2c": [],
+            "fixed": dict(zip(("USB_DM", "USB_DP"), map(str, spec.usb_pads))),
+            "notes": spec.notes(),
+        }
     require(
         identity[0] not in ("C8734", "C2040")
         or identity
@@ -140,6 +153,12 @@ def role(net):
 
 def bus_pairs(contract):
     # Prefer adjacent pairs, but accept non-adjacent pins of the same RP I2C block.
+    if contract.get("matrix"):
+        for clock in contract["digital"]:
+            for data in contract["digital"]:
+                if clock != data:
+                    yield clock, data
+        return
     pairs = contract["i2c"]
     yield from pairs
     if contract["model"] == "RP2040":
@@ -205,6 +224,12 @@ def allocate(raw, instances, lib, root, contract):
                         if n in free:
                             take(n, bus[k][0], "I2C " + k)
                     break
+    if contract.get("matrix"):
+        pending = playback_inputs(rows, nets, instances, lib, root)
+        available = [n for n in contract["digital"] if n in free]
+        if len(available) >= len(pending):
+            for n, net in zip(available, pending):
+                take(n, net, "I2S播放总线，需复核时序与方向")
     for net, pins in sorted(nets.items()):
         k = role(net)
         refs = {r for r, _ in pins}
@@ -252,7 +277,63 @@ def allocate(raw, instances, lib, root, contract):
     return updated, changes
 
 
+def playback_inputs(rows, nets, instances, lib, root):
+    """Identify one playback sink, direct or via a single series resistor. Never join nets."""
+    names = {
+        "DSDIN": {"DSDIN", "DOUT", "DATA", "SDOUT"},
+        "SCLK": {"SCLK", "BCLK"},
+        "LRCK": {"LRCK", "LRCLK", "WS"},
+        "MCLK": {"MCLK"},
+    }
+    sinks = []
+    for ref, row in rows.items():
+        if ref == root:
+            continue
+        labels = lib[instances[ref]]["labels"]
+        keys = [labels[n].upper().split("/")[0] for n in row]
+        if {"DSDIN", "SCLK", "LRCK"} <= set(keys):
+            if any(keys.count(k) > 1 for k in names):
+                return []
+            sinks.append(dict(zip(keys, row.values())))
+    if len(sinks) != 1:
+        return []
+    pending = []
+    for key, aliases in names.items():
+        net = sinks[0].get(key, "NC")
+        if net == "NC":
+            continue
+        ends = nets[net]
+        if any(r == root for r, _ in ends):
+            continue
+        if len(ends) == 2:
+            resistors = [
+                r for r, _ in ends if re.fullmatch(r"R\d+", r) and len(rows[r]) == 2
+            ]
+            if len(resistors) != 1:
+                continue
+            r = resistors[0]
+            ohms = nominal.value_in_si(lib[instances[r]].get("nominal"), "Ω")
+            if not ohms or ohms > 100 or system_review.power_label(net):
+                continue
+            other = set(rows[r].values()) - {net, "NC"}
+            if len(other) != 1:
+                continue
+            net = other.pop()
+            if len(nets[net]) != 1:
+                continue
+        elif len(ends) != 1:
+            continue
+        valid = {"I2S_" + v for v in aliases} | {key}
+        if any(v.upper().removesuffix("_MCU") in valid for v in rows[root].values()):
+            continue
+        if net.upper().removesuffix("_MCU") in valid:
+            pending.append(net)
+    return pending
+
+
 def check(pins, contract):
+    if contract.get("matrix"):
+        return som_catalog.check(som_catalog.CATALOG[contract["model"]], pins)
     issues = []
     bus = {}
     for n, net in pins.items():
@@ -354,7 +435,7 @@ def needs_rewire(singles):
     return any(
         role(net) in ("SDA", "SCL", "USB_DM", "USB_DP", "SWDIO", "SWCLK")
         or re.search(
-            r"BOOT|RESET|NRST|QSPI|VREF|HP_|HEADPHONE|LOUT|ROUT|VMID|XTAL|OSC_|^RUN$|^EN$|^USB",
+            r"I2S|BCLK|LRCK|MCLK|DSDIN|BOOT|RESET|NRST|QSPI|VREF|HP_|HEADPHONE|LOUT|ROUT|VMID|XTAL|OSC_|^RUN$|^EN$|^USB",
             net,
             re.IGNORECASE,
         )

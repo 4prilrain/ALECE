@@ -7,6 +7,7 @@ connection is distinct from an intentional NC and survives on the canvas.
 import re
 
 from . import (
+    board_modules,
     controllers,
     hardware_design,
     knowledge,
@@ -53,6 +54,11 @@ def supported(row):
 def inventory(rows, *, system=False):
     out = {}
     for row in rows:
+        model = (row.get("part") or {}).get("mpn", "").upper()
+        if model in board_modules.CORES and (
+            not system or not board_modules.core_matches(model, row)
+        ):
+            continue
         if not supported(row) or not 1 <= len(row.get("pins", ())) <= 80:
             continue
         p = row["part"]

@@ -2,7 +2,7 @@
 
 import re
 
-from . import controllers, modes, requirements, som_catalog
+from . import board_modules, controllers, modes, requirements, som_catalog
 from .circuit import fields, require
 from .intent import clean
 
@@ -44,7 +44,7 @@ def family_hint(model):
 def catalog_options():
     return {
         m: spec.notes()
-        for m, spec in som_catalog.CATALOG.items()
+        for m, spec in (som_catalog.CATALOG | board_modules.CORES).items()
         if not controllers.disabled(m)
     }
 
@@ -57,7 +57,7 @@ def module_candidates():
 
 
 def kind(model):
-    if model in som_catalog.CATALOG:
+    if model in som_catalog.CATALOG or model in board_modules.CORES:
         return "module"
     if model in CHIPS or re.fullmatch(
         r"(?:STM32[A-Z0-9]+|RP(?:2040|2350[AB]?)|NRF52\d{3}(?:-.*)?|ESP32(?:-[CSH]\d)?(?:R\d+)?)(?:TR)?",

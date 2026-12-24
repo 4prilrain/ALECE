@@ -113,3 +113,19 @@ class SystemDesign(TestCase):
         self.assertFalse(system_design.interface_risks(devices, {"J1": "port"}, hw))
         devices["J1"]["pins"] = {"1": None, "2": None, "3": "GND"}
         self.assertTrue(system_design.interface_risks(devices, {"J1": "port"}, hw))
+
+    def test_series_parts_do_not_turn_differential_into_stereo(self):
+        devices = {
+            "U2": {"labels": {"1": "OUTP", "2": "OUTN"}, "pins": {"1": "P", "2": "N"}},
+            "R6": {"labels": {}, "pins": {"1": "P", "2": "L"}},
+            "R7": {"labels": {}, "pins": {"1": "N", "2": "R"}},
+            "J2": {"labels": {}, "pins": {"1": "L", "2": "R", "3": "GND"}},
+        }
+        hardware = {"audio": "耳机", "topology": "输出"}
+        self.assertTrue(
+            system_design.interface_risks(devices, {"J2": "耳机"}, hardware)
+        )
+        devices["R7"]["pins"]["2"] = "GND"
+        self.assertFalse(
+            system_design.interface_risks(devices, {"J2": "耳机"}, hardware)
+        )

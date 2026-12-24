@@ -166,3 +166,49 @@ class SystemReview(TestCase):
         items, _ = select(raw, context)
         self.assertEqual([i["refs"] for i in items], [["U1"], ["C14"], ["C2", "C1"]])
         self.assertEqual(raw["items"][-1]["refs"], ["C14", "C1"])
+
+    def test_passive_single_is_not_a_generic_gpio_target(self):
+        self.raw["connections"][1]["ref"] = "R13"
+        self.raw["connections"].append({"ref": "SW1", "nets": ["1=KEY"]})
+        self.assertEqual(
+            review.repair_scope(
+                self.raw, {"U1": "a", "R13": "b", "SW1": "b"}, self.lib, {"a"}
+            ),
+            ({}, {}),
+        )
+
+    def test_pullups_do_not_replace_clock_or_control_signals(self):
+        labels = ["DSDIN", "SCLK", "LRCK", "MCLK", "OUTP", "CCLK", "CDATA"]
+        nets = ["D", "B", "L", "I2S_MCLK", "OUT", "I2C_SCL", "I2C_SDA"]
+        devices = {
+            "U2": {"pins": dict(enumerate(nets)), "labels": dict(enumerate(labels))}
+        }
+        sources = {n: {"net": n} for n in nets if n != "OUT"}
+        paths = {n: {"U2"} for n in nets}
+        self.assertFalse(review.playback_issues(devices, sources, set(), paths))
+        for missing in ("I2S_MCLK", "I2C_SCL", "I2C_SDA"):
+            self.assertTrue(
+                review.playback_issues(
+                    devices,
+                    {k: v for k, v in sources.items() if k != missing},
+                    set(),
+                    paths,
+                )
+            )
+        devices["Y1"] = {
+            "labels": {1: "OSC1", 2: "OSC2"},
+            "pins": {1: "I2S_MCLK", 2: "Y"},
+        }
+        paths["I2S_MCLK"].add("Y1")
+        self.assertTrue(review.playback_issues(devices, sources, set(), paths))
+
+    def test_crystal_needs_more_than_load_capacitors(self):
+        devices = {
+            "Y1": {"pins": {"1": "A", "3": "B"}, "labels": {"1": "OSC1", "3": "OSC2"}}
+        }
+        paths = {"A": {"Y1", "C1"}, "B": {"Y1", "C2"}}
+        self.assertTrue(review.crystal_issues(devices, paths))
+        paths["A"].add("U1")
+        self.assertTrue(review.crystal_issues(devices, paths))
+        paths["B"].add("U1")
+        self.assertFalse(review.crystal_issues(devices, paths))

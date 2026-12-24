@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import (
     active_devices,
+    board_modules,
     component_preferences,
     controllers,
     design_preference,
@@ -349,7 +350,7 @@ def unit_counts(sections, total):
     return summary
 
 
-def inspect(row, query, budget):
+def inspect(row, query, budget, *, system=False):
     require(
         type(row) is dict and row.get("query") == query and row.get("status") in STATES,
         "器件回读不一致。",
@@ -404,7 +405,8 @@ def inspect(row, query, budget):
             == (part["maker"], part["package"]),
             "优选器件的型号、厂牌或封装与嘉立创库不符。",
         )
-    if "requested_code" in row:
+    core = system and query in board_modules.CORES and model == query
+    if "requested_code" in row and not core:
         require(
             part["maker"].strip() and part["package"].strip() not in ("", "-"),
             "绑定器件缺少厂牌或封装。",
@@ -457,6 +459,9 @@ def inspect(row, query, budget):
             if repeated:
                 report["shared_pads"] = repeated
         return report
+    if core:
+        report["identity_verified"] = board_modules.core_matches(query, report)
+        report["logical_only"] = True
     report["reference"] = assess(part, mapping, budget)
     if report["reference"] and not report["reference"].get("conflict"):
         report["binding"] = active_devices.bind(part["mpn"].upper(), mapping)

@@ -1,6 +1,7 @@
 """ALECE's local source cards. Library codes are lookup keys, not live results."""
 
 from . import (
+    board_modules,
     board_rules,
     component_preferences,
     controllers,
@@ -12,6 +13,8 @@ from .part_evidence import REFERENCES
 
 WROOM, WROOM_CODE, WROOM_PACKAGE = layout_rules.WROOM
 CODES = {
+    WROOM: WROOM_CODE,  # legacy review, not a SoM candidate
+    **{m: s.code for m, s in board_modules.CORES.items()},
     **{m: s.code for m, s in som_catalog.CATALOG.items()},
     measurement.MCU[0]: measurement.MCU[1],
     **{sensor.mpn: sensor.code for sensor in measurement.SENSORS},
@@ -79,6 +82,23 @@ def documents():
         WROOM,
         WROOM_PACKAGE,
     )
+    for model, core in board_modules.CORES.items():
+        add("guide", model, core.url, core.notes(), model, "-")
+    add(
+        "drawing",
+        "SparkFun WM8960 BOB-21250 v1.0 J4/J5",
+        "https://cdn.sparkfun.com/assets/d/5/f/c/f/Stereo_Audio_Codec_Breakout_WM8960_v10_Schematic.pdf",
+        "核对数字与模拟供电、耳机 OUT3 参考及板载振荡器。",
+        "BOB-21250",
+    )
+    for sku, accessory in board_modules.ACCESSORIES.items():
+        add(
+            "guide",
+            sku + " · " + accessory.name,
+            accessory.url,
+            accessory.description(),
+            sku,
+        )
     for model, spec in som_catalog.CATALOG.items():
         add(
             "datasheet",

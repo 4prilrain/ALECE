@@ -34,7 +34,7 @@ def main():
         snapshot = parts.lookup(root, [{"mpn": m} for m in batch], system=True)
         parts.validate_snapshot(snapshot, len(batch))
         for model, row in zip(batch, snapshot["rows"], strict=True):
-            evidence = parts.inspect(row, model, None)
+            evidence = parts.inspect(row, model, None, system=True)
             if model in som_catalog.CATALOG:
                 evidence["identity_verified"] = som_catalog.matches(model, evidence)
             elif model in locks:
