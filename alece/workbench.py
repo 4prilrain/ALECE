@@ -3006,6 +3006,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class LocalApp(ThreadingHTTPServer):
+    # 首屏一次并发取 9 个脚本和样式；默认 backlog 5 在 Windows 上偶发拒绝连接。
+    request_queue_size = 128
+
     def __init__(self, runs, settings_root=None):
         super().__init__(("127.0.0.1", 0), Handler)
         self.desk = Desk(runs, settings_root, follow_settings=True)
