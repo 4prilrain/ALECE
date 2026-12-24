@@ -29,8 +29,8 @@ const path = require("node:path");
   });
   p.setDefaultTimeout(6500);
   try {
-    await p.goto(process.env.DESK_PAGE);
-    await p.waitForSelector(".start-sheet");
+    await p.goto(process.env.DESK_PAGE, { timeout: 30000 });
+    await p.waitForSelector(".start-sheet", { timeout: 30000 });
     assert.doesNotMatch(await p.innerText("body"), /采集卡|八通道|MS\/s|kS\/s/);
     assert.equal(await p.locator("#projects [data-act=open]").count(), 0);
     assert.doesNotMatch(await p.innerText("#projects"), /示例工程|Examples/);

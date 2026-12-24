@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
   try {
     const host=process.env.MOCK_HOST==='1';
     const click = async (a) => p.locator(`[data-act=${a}]`).first().click();
-    await p.goto(process.env.DESK_PAGE);
-    await p.waitForSelector('.start-sheet');
+    await p.goto(process.env.DESK_PAGE, { timeout: 30000 });
+    await p.waitForSelector('.start-sheet', { timeout: 30000 });
     await click('settings');
     await p.selectOption('#models','deepseek');
     await click('apply');

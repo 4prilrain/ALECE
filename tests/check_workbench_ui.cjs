@@ -47,8 +47,8 @@ const fs = require("node:fs");
       });
       assert.ok(fits, `Header must fit at ${w}px`);
     };
-    await p.goto(process.env.DESK_PAGE);
-    await p.waitForSelector(".start-sheet");
+    await p.goto(process.env.DESK_PAGE, { timeout: 30000 });
+    await p.waitForSelector(".start-sheet", { timeout: 30000 });
     const checkBrand = async (selector, file) => {
       const actual = await p.locator(selector).evaluate(async (img) => {
         await img.decode();

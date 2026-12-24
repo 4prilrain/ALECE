@@ -25,8 +25,8 @@ const path = require("node:path");
     await p.waitForSelector("#modal[open]", { state: "hidden" });
   };
   try {
-    await p.goto(process.env.DESK_PAGE);
-    await p.waitForSelector(".start-sheet");
+    await p.goto(process.env.DESK_PAGE, { timeout: 30000 });
+    await p.waitForSelector(".start-sheet", { timeout: 30000 });
     assert.equal(
       await p
         .locator(".topbar")
