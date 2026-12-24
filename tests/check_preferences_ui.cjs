@@ -1,9 +1,11 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const diag = require("./ui_diagnostics.cjs");
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const p = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  diag.watch(p);
   p.setDefaultTimeout(6000);
   const errors = [],
     previews = [];
@@ -255,6 +257,7 @@ const path = require("node:path");
       "Preferences: dropdown dispatch, model prompts, custom mode CRUD, tool paths, locale, keyboard and four viewport widths passed",
     );
   } catch (err) {
+    await diag.dump();
     await shot("preferences-failure");
     console.error(errors, await p.locator("#prefFeedback").allTextContents());
     throw err;

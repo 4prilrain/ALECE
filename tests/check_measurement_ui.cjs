@@ -1,6 +1,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const diag = require("./ui_diagnostics.cjs");
 (async () => {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -8,6 +9,7 @@ const path = require("node:path");
     args: ["--disable-background-networking", "--disable-extensions"],
   });
   const p = await browser.newPage({ viewport: { width: 1440, height: 940 } });
+  diag.watch(p);
   const errors = [],
     trials = [];
   p.on("pageerror", (e) => errors.push(e.message));
@@ -129,6 +131,9 @@ const path = require("node:path");
     console.log(
       "Measurements: explicit choice, 5 widths, cancel, both routes, pro address edit, save/reopen, header order, incomplete evidence, no CAD passed",
     );
+  } catch (e) {
+    await diag.dump();
+    throw e;
   } finally {
     await browser.close();
   }

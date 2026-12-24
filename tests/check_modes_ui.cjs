@@ -1,6 +1,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const diag = require("./ui_diagnostics.cjs");
 (async () => {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -10,6 +11,7 @@ const path = require("node:path");
   const p = await browser.newPage({ viewport: { width: 1440, height: 960 } }),
     errors = [],
     posts = [];
+  diag.watch(p);
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("request", (r) => {
     if (r.method() === "POST") posts.push(new URL(r.url()).pathname);
@@ -227,6 +229,9 @@ const path = require("node:path");
     console.log(
       "Modes: settings, profiles, probe, persistence, keyboard, guide preservation, teaching, pro, super stop and one-shot dispatch passed",
     );
+  } catch (e) {
+    await diag.dump();
+    throw e;
   } finally {
     await browser.close();
   }

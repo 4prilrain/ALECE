@@ -1,6 +1,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const diag = require("./ui_diagnostics.cjs");
 (async () => {
   const { GOAL, DETAIL, DESK_PAGE, LIVE_DIR } = process.env;
   const browser = await chromium.launch({
@@ -11,6 +12,7 @@ const path = require("node:path");
   const page = await browser.newPage({
     viewport: { width: 1440, height: 980 },
   });
+  diag.watch(page);
   const errors = [],
     posts = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -249,6 +251,7 @@ const path = require("node:path");
       count("start"),
     );
   } catch (e) {
+    await diag.dump();
     await shot("failure");
     console.error(
       errors,

@@ -1,9 +1,11 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const diag = require("./ui_diagnostics.cjs");
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const p = await browser.newPage({ viewport: { width: 1120, height: 770 } });
+    diag.watch(p);
     p.setDefaultTimeout(5000);
     const errors = [];
     p.on("pageerror", e => errors.push(e.message));
@@ -40,6 +42,9 @@ const assert = require("node:assert/strict");
     await p.waitForFunction(() => modeId === "pro" && selected);
     assert.equal(await p.locator("#welcome").count(), 0);
     assert.deepEqual(errors, []);
+  } catch (e) {
+    await diag.dump();
+    throw e;
   } finally {
     await browser.close();
   }

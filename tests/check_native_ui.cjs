@@ -1,8 +1,10 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),path=require('node:path');
+const diag=require('./ui_diagnostics.cjs');
 (async()=>{
   const env=process.env, browser=await chromium.launch({channel:'chrome',headless:true});
   const page=await browser.newPage({viewport:{width:1550,height:930}}),errors=[],posts=[];
+  diag.watch(page);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(r.method()==='POST')posts.push(new URL(r.url()).pathname);});
   const click=a=>page.locator('[data-act='+a+']').first().click();
@@ -48,6 +50,6 @@ const assert=require('node:assert/strict'),path=require('node:path');
     await page.waitForSelector('.parts-sheet');assert.equal(await page.locator('.decided li').count(),2);
     assert.equal(posts.filter(x=>x==='/api/start').length,env.CAD?1:0);
     assert.deepEqual(errors,[]);console.log('Preview, pages, reload and continuation passed');
-  }catch(e){await shot('failure');console.error(errors,posts.slice(-6),(await page.innerText('#log')).slice(-390));throw e;}
+  }catch(e){await diag.dump();await shot('failure');console.error(errors,posts.slice(-6),(await page.innerText('#log')).slice(-390));throw e;}
   finally{await browser.close();}
 })();
