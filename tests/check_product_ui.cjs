@@ -1,8 +1,10 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const diag = require('./ui_diagnostics.cjs');
 (async () => {
   const browser = await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--disable-extensions']});
   const p = await browser.newPage();
+  diag.watch(p);
   const errors=[];
   p.on('pageerror', e=>{errors.push(e.message);console.error(e.message);});
   p.setDefaultTimeout(16000);
@@ -67,6 +69,6 @@ const assert = require('node:assert/strict');
       await p.click("#modal [data-act=close]");
     }
     assert.deepEqual(errors,[]);
-  } catch(e){console.error(await p.innerText('#log')); throw e;}
+  } catch(e){await diag.dump(); console.error(await p.innerText('#log')); throw e;}
   finally {await browser.close();}
 })();

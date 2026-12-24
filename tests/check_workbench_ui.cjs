@@ -2,6 +2,7 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
+const diag = require("./ui_diagnostics.cjs");
 (async () => {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -10,6 +11,7 @@ const fs = require("node:fs");
   });
   try {
     const p = await browser.newPage();
+    diag.watch(p);
     let failures = [];
     let writes = 0,
       previews = 0;
@@ -250,6 +252,9 @@ const fs = require("node:fs");
     console.log(
       "UI: placement, lookup, revisions, clarification, no-EDA preview, reload, branding and six board widths passed",
     );
+  } catch (e) {
+    await diag.dump();
+    throw e;
   } finally {
     await browser.close();
   }

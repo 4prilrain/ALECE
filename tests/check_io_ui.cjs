@@ -1,5 +1,6 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const diag = require("./ui_diagnostics.cjs");
 
 (async () => {
   const browser = await chromium.launch({
@@ -8,6 +9,7 @@ const assert = require("node:assert/strict");
     args: ["--disable-background-networking", "--disable-extensions"],
   });
   const p = await browser.newPage({ viewport: { width: 1440, height: 940 } });
+  diag.watch(p);
   const errors = [],
     trials = [];
   p.on("pageerror", (e) => errors.push(e.message));
@@ -101,6 +103,9 @@ const assert = require("node:assert/strict");
     console.log(
       "IO: draft, 5 widths, blank peer, crossing, matching, save, replay, voltage mismatch passed",
     );
+  } catch (e) {
+    await diag.dump();
+    throw e;
   } finally {
     await browser.close();
   }

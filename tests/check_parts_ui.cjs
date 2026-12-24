@@ -1,5 +1,6 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const diag = require("./ui_diagnostics.cjs");
 (async () => {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -8,6 +9,7 @@ const assert = require("node:assert/strict");
   });
   try {
     const p = await browser.newPage({ viewport: { width: 1440, height: 940 } });
+    diag.watch(p);
     p.setDefaultTimeout(12000);
     const errors = [];
     let designs = 0;
@@ -212,6 +214,9 @@ const assert = require("node:assert/strict");
     console.log(
       "Parts UI: focused suggestion, manual lookup, pin comparison, blocked + corrected wiring, save, reload, controller pairing, SPI rate, pin reservations, external mode, invalidation, input recovery, no CAD and four widths passed",
     );
+  } catch (e) {
+    await diag.dump();
+    throw e;
   } finally {
     await browser.close();
   }

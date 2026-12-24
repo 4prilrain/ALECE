@@ -1,6 +1,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const diag = require("./ui_diagnostics.cjs");
 (async () => {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -8,6 +9,7 @@ const path = require("node:path");
     args: ["--disable-background-networking", "--disable-extensions"],
   });
   const p = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  diag.watch(p);
   const errors = [],
     posts = [];
   const click = (a) => p.locator(`[data-act=${a}]`).first().click();
@@ -248,6 +250,9 @@ const path = require("node:path");
     console.log(
       "Guidance: proposal drift, recheck, local graph repair, options, deferral, timeout, save/reopen, mobile widths and zero CAD calls passed",
     );
+  } catch (e) {
+    await diag.dump();
+    throw e;
   } finally {
     await browser.close();
   }
