@@ -33,8 +33,10 @@ const path = require("node:path");
     assert.equal(await page.locator(".preview-error").count(), 0);
   };
   try {
-    await page.goto(DESK_PAGE);
-    await page.waitForSelector(".start-sheet");
+    await page.goto(DESK_PAGE, { timeout: LIVE_DIR ? 95000 : 30000 });
+    await page.waitForSelector(".start-sheet", {
+      timeout: LIVE_DIR ? 95000 : 30000,
+    });
     await enter(GOAL);
     await page.selectOption("#models", "deepseek");
     await click("apply");

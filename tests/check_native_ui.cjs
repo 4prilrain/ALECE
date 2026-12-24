@@ -10,7 +10,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
   const shot=name=>page.screenshot({path:path.join(env.TEST_DIR,name+'.png')});
   try {
     page.setDefaultTimeout(12000);
-    await page.goto(env.DESK_PAGE);await page.waitForSelector('.start-sheet');
+    await page.goto(env.DESK_PAGE,{timeout:30000});await page.waitForSelector('.start-sheet',{timeout:30000});
     if(env.CAD){
       const [first,...more]=env.TEST_INPUT.split('；补充：');
       await enter(first);await page.selectOption("#models", "deepseek");

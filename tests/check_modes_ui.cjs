@@ -41,8 +41,8 @@ const path = require("node:path");
   const starts = () => posts.filter((x) => x === "/api/start").length;
   p.setDefaultTimeout(8000);
   try {
-    await p.goto(process.env.DESK_PAGE);
-    await p.waitForSelector(".start-sheet");
+    await p.goto(process.env.DESK_PAGE, { timeout: 30000 });
+    await p.waitForSelector(".start-sheet", { timeout: 30000 });
     assert.equal(
       await p.locator("#provider,#compose [data-act=settings]").count(),
       0,

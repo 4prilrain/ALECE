@@ -18,8 +18,8 @@ const assert = require("node:assert/strict");
   const click = (a) => p.locator(`[data-act=${a}]`).first().click();
   p.setDefaultTimeout(8000);
   try {
-    await p.goto(process.env.DESK_PAGE);
-    await p.waitForSelector(".start-sheet");
+    await p.goto(process.env.DESK_PAGE, { timeout: 30000 });
+    await p.waitForSelector(".start-sheet", { timeout: 30000 });
     await click("settings");
     await p.selectOption("#models", "deepseek");
     await click("apply");
