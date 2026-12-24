@@ -283,6 +283,11 @@ class Workbench(TestCase):
                 app.shutdown()
                 worker.join(2)
 
+    def test_local_app_listen_backlog_fits_parallel_page_load(self):
+        # 浏览器首屏并发取多个脚本和样式；Windows 默认 backlog 5 偶发拒绝连接。
+        with ui.LocalApp(self.root) as app:
+            self.assertGreaterEqual(app.request_queue_size, 128)
+
     def test_wait_for_default_frame_without_reissuing_a_write(self):
         missing = ValueError("未找到受支持的图框。")
         with (
