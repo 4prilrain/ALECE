@@ -22,6 +22,25 @@ const diag = require("./ui_diagnostics.cjs");
   };
   const open = () => p.click(".topbar [data-act=settings]");
   const pane = (name) => p.click(`[data-page=${name}]`);
+  const checkDownloads = async (english) => {
+    const links = await p.locator("#pane-tools a").evaluateAll((anchors) =>
+      anchors.map((link) => {
+        const entry = link.closest(".tool-entry");
+        return [
+          entry.querySelector("input").id,
+          entry.querySelector(".pref-subhead b").innerText.trim(),
+          link.getAttribute("href"),
+        ];
+      }),
+    );
+    assert.deepEqual(links, [
+      ["path-eda", english ? "LCEDA Pro" : "嘉立创 EDA 专业版", "https://lceda.cn/page/download"],
+      ["path-freecad", "FreeCAD", english
+        ? "https://www.freecad.org/download/"
+        : "https://www.freecad.org/zh/download/"],
+      ["path-platformio", "PlatformIO", "https://platformio.org/install/cli"],
+    ]);
+  };
   const apply = async () => {
     await p.click("#modal [data-act=apply]");
     await p.waitForSelector("#modal[open]", { state: "hidden" });
@@ -101,7 +120,7 @@ const diag = require("./ui_diagnostics.cjs");
     assert.ok(!(await p.isChecked("[data-allow=auto]")));
     await p.uncheck("[data-allow=step]");
     await pane("tools");
-    assert.equal(await p.locator("#pane-tools a[href^='https://']").count(), 2);
+    await checkDownloads(false);
     await p.click("[data-tool=eda][data-method=search]");
     await p.waitForSelector("[data-tool=eda][data-method=browse]:enabled");
     await shot("tools");
@@ -165,12 +184,13 @@ const diag = require("./ui_diagnostics.cjs");
     for (const host of ["documentation.espressif.com", "docs.espressif.com", "prodocs.lceda.cn", "www.st.com"])
       assert.ok(await p.locator(`.source-list a[href^="https://${host}/"]`).count());
     await pane("tools");
+    await checkDownloads(true);
     assert.equal(await p.inputValue("#path-eda"), process.env.TOOL_TEST);
     await p.click("#diagnose");
     await p.waitForSelector("#healthResult .health-line");
     assert.match(await p.innerText("#healthResult"), /Help responded/);
     assert.deepEqual(await p.locator("#healthResult .health-line b").allTextContents(), [
-      "Workspace", "Settings", "Model", "LCEDA Pro", "EDA CLI", "Gerbonara",
+      "Workspace", "Settings", "Model", "LCEDA Pro", "EDA CLI", "PlatformIO", "Gerbonara",
       "Blender", "pySerial", "ngspice", "FreeCAD",
     ]);
     assert.ok(!(await p.innerText("#healthResult")).includes(process.env.TOOL_TEST));
@@ -226,7 +246,7 @@ const diag = require("./ui_diagnostics.cjs");
     await p.click(".source-list summary");
     for (const width of [960, 760, 390, 320]) {
       await p.setViewportSize({ width, height: 720 });
-      for (const page of ["models", "modes", "controllers", "tools", "general"]) {
+      for (const page of ["models", "modes", "controllers", "tools", "experimental", "general"]) {
         await pane(page);
         for (const sel of [
           "#modal",
