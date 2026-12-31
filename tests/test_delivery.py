@@ -3,6 +3,7 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 from alece import (
     assembly_review,
@@ -16,6 +17,45 @@ from alece import (
 
 
 class Delivery(unittest.TestCase):
+    def test_cam_polygon_requires_the_same_closed_world_contour(self):
+        # A concave ring distinguishes matching a bounding box from matching copper.
+        from alece.eda.fab_io import MIL
+
+        raw = [(8, 6), (8, 20), (12, 20), (12, 12), (22, 12), (22, 6)]
+        native = {
+            "shape": [
+                "POLYGON",
+                [8, 6, "L", *(v for xy in raw[1:] + [raw[0]] for v in xy)],
+            ],
+            "rotation": 270,
+        }
+        ring = [(x * MIL, y * MIL) for x, y in raw]
+        for contour in (ring, ring[::-1], ring[3:] + ring[:3]):
+            layer = SimpleNamespace(polarity_dark=True, outline=contour + [contour[0]])
+            cam_review.polygon_outline(layer, native)
+            shifted = [(x + 0.000204, y) for x, y in layer.outline]
+            layer.outline = shifted
+            with self.assertRaises(ValueError):
+                cam_review.polygon_outline(layer, native)
+            cam_review.polygon_outline(layer, native, paste_offset=(0.000204, 0))
+        for outline in (
+            ring,
+            [*ring, ring[-1]],
+            [*ring[:3], (0.4, 0.4), *ring[4:], ring[0]],
+        ):
+            with self.assertRaises(ValueError):
+                cam_review.polygon_outline(
+                    SimpleNamespace(polarity_dark=True, outline=outline), native
+                )
+        for values in (
+            {"polarity_dark": False},
+            {"polarity_dark": True, "arc_centers": [(1, 2)]},
+        ):
+            with self.assertRaises(ValueError):
+                cam_review.polygon_outline(
+                    SimpleNamespace(outline=ring + [ring[0]], **values), native
+                )
+
     def test_firmware_requires_explicit_board_pin_names(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp) / "firmware"

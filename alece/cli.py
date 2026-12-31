@@ -22,6 +22,58 @@ def main(argv=None):
         prog="alece", description="ALECE · 控制台与环境站硬件模块"
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    bundle = commands.add_parser(
+        "check-pcb-package", help="离线核对 PCB 资料包和原始回执，不解压或启动 EDA"
+    )
+    bundle.add_argument("archive", type=Path)
+    bundle.add_argument(
+        "--sha256", required=True, help="从原工作台取得的整包 SHA-256 摘要"
+    )
+    bundle.add_argument(
+        "--reopen-record",
+        type=Path,
+        help="同时离线复查已保存的独立重开目录，不启动 EDA",
+    )
+    native = commands.add_parser(
+        "check-pcb-format",
+        help="核对资料包，用嘉立创 EDA CLI 严格检查原生文档，不打开编辑器或改写原件",
+    )
+    native.add_argument("archive", type=Path)
+    native.add_argument("--sha256", required=True, help="从原工作台取得的整包 SHA-256")
+    native.add_argument("--out", dest="root", type=Path, required=True)
+    revisions = commands.add_parser(
+        "compare-pcb-packages",
+        help="离线比较两份 PCB 的板框、物料、逐脚连接、位置、走线和过孔",
+    )
+    revisions.add_argument("before", type=Path, help="前一份 PCB 资料包")
+    revisions.add_argument("after", type=Path, help="后一份 PCB 资料包")
+    revisions.add_argument(
+        "--before-sha256", required=True, help="前一份独立回执的 SHA-256"
+    )
+    revisions.add_argument(
+        "--after-sha256", required=True, help="后一份独立回执的 SHA-256"
+    )
+    revisions.add_argument(
+        "--out", dest="root", type=Path, required=True, help="全新的本机对照目录"
+    )
+    copy_pcb = commands.add_parser(
+        "copy-pcb-project",
+        help="离线核对可信资料包，在全新目录创建可编辑的嘉立创 EDA 工程副本",
+    )
+    copy_pcb.add_argument("archive", type=Path)
+    copy_pcb.add_argument("--sha256", required=True, help="独立取得的整包 SHA-256")
+    copy_pcb.add_argument("--out", dest="root", type=Path, required=True)
+    reopen = commands.add_parser(
+        "reopen-pcb-package",
+        help="核对可信 PCB 资料包，用嘉立创 EDA 在全新目录重开原生工程副本",
+    )
+    reopen.add_argument("archive", type=Path)
+    reopen.add_argument(
+        "--sha256", required=True, help="原工作台提供的独立 SHA-256 回执"
+    )
+    reopen.add_argument(
+        "--out", dest="root", type=Path, required=True, help="尚不存在的本机私有目录"
+    )
     lookup = commands.add_parser(
         "knowledge", help="离线查询官方与可选第三方资料，不访问模型或 EDA"
     )
@@ -217,6 +269,57 @@ def main(argv=None):
         or Path("runs") / f"{args.command}-{datetime.now():%Y%m%d-%H%M%S-%f}"
     ).resolve()
     try:
+        if args.command == "check-pcb-package":
+            from . import pcb_delivery, pcb_reopen
+
+            expected = args.sha256.lower()
+            receipt = (
+                pcb_reopen.audit(args.archive, expected, args.reopen_record)
+                if args.reopen_record is not None
+                else pcb_delivery.inspect_file(args.archive, expected)
+            )
+            print(
+                json.dumps(
+                    receipt,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 0
+        if args.command == "check-pcb-format":
+            from .eda import format_review
+
+            report = format_review.package(args.archive, args.sha256.lower(), root)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return {"passed": 0, "errors": 1, "incomplete": 2}[report["status"]]
+        if args.command == "compare-pcb-packages":
+            from . import pcb_changes
+
+            pcb_changes.run(
+                args.before,
+                args.before_sha256.lower(),
+                args.after,
+                args.after_sha256.lower(),
+                root,
+            )
+            print("两份资料已分别核对，请查看差异", root / "index.html")
+            print("完整对照记录", root / "changes.json")
+            return 0
+        if args.command == "copy-pcb-project":
+            from . import pcb_delivery, pcb_edit
+
+            raw = pcb_delivery._bytes(
+                args.archive.resolve(strict=True), pcb_delivery.MAX_BYTES
+            )
+            copy = pcb_edit.create(raw, args.sha256.lower(), root)
+            print(json.dumps(copy, ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "reopen-pcb-package":
+            from . import pcb_reopen
+
+            report = pcb_reopen.reopen(args.archive, args.sha256.lower(), root)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0
         if args.command == "esp-inputs":
             from .esp_inputs import generate
 

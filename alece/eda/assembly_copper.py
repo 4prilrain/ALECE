@@ -17,7 +17,7 @@ COPPER = (
 )
 
 
-def _polygon(line):
+def _polygon(line, shapes=None):
     # J1 wide contacts are emitted as near-rectangular eight-vertex outlines.
     m = re.fullmatch(r"%AM(PolygonMacro\d+)\*4,1,8,([0-9.,-]+),0\*%", line)
     check(m, "未知焊盘宏。")
@@ -33,15 +33,18 @@ def _polygon(line):
         and abs(min(ys) + max(ys)) < 0.001,
         "USB-C 焊盘轮廓或中心异常。",
     )
+    if shapes is not None:
+        shapes[m[1]] = pts
     return m[1], ("P", max(xs) - min(xs), max(ys) - min(ys))
 
 
-def _tools(text):
+def _tools(text, *, outlines=None):
     macros = {}
+    shapes = {}
     tools = {}
     for line in text.splitlines():
         if line.startswith("%AM"):
-            name, definition = _polygon(line)
+            name, definition = _polygon(line, shapes)
             check(name not in macros, "焊盘宏重复。")
             macros[name] = definition
         if not line.startswith("%ADD"):
@@ -50,6 +53,8 @@ def _tools(text):
         check(m and m[1] not in tools, "光圈定义错误或重复。")
         if m[2] in macros:
             tools[m[1]] = macros[m[2]]
+            if outlines is not None:
+                outlines[m[1]] = shapes[m[2]]
         else:
             shape = re.fullmatch(r"([RCO]),([0-9.]+)(?:X([0-9.]+))?", m[2])
             check(shape and (shape[1] == "C") == (shape[3] is None), "未知光圈。")

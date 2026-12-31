@@ -7,7 +7,7 @@ from pathlib import Path
 
 # Each request (including a background drawing worker) gets its own paths.
 paths = ContextVar("desktop_tool_paths", default=None)
-KINDS = ("eda", "freecad")
+KINDS = ("eda", "freecad", "platformio")
 
 
 def checked(kind, value):
@@ -21,7 +21,13 @@ def checked(kind, value):
         if candidate.is_dir():
             if kind == "freecad" and (candidate / "bin").is_dir():
                 candidate /= "bin"
-            candidate /= "lceda-pro.exe" if kind == "eda" else "python.exe"
+            if kind == "platformio" and (candidate / "Scripts").is_dir():
+                candidate /= "Scripts"
+            candidate /= {
+                "eda": "lceda-pro.exe",
+                "freecad": "python.exe",
+                "platformio": "pio.exe",
+            }[kind]
         if not candidate.is_file():
             return None
         candidate = candidate.resolve(strict=True)
@@ -30,6 +36,22 @@ def checked(kind, value):
         if kind == "eda":
             if name != "lceda-pro.exe" or not (directory / "resources").is_dir():
                 return None
+        elif kind == "platformio":
+            if name not in ("pio.exe", "platformio.exe", "pio", "platformio"):
+                return None
+            if os.name == "nt":
+                if not name.endswith(".exe"):
+                    return None
+                root = directory.parent
+                packages = [root / "Lib/site-packages", root / "site-packages"]
+                if not any(
+                    all(
+                        (site / "platformio" / file).is_file()
+                        for file in ("__main__.py", "cli.py")
+                    )
+                    for site in packages
+                ):
+                    return None
         else:
             if name not in ("freecad.exe", "freecadcmd.exe", "python.exe"):
                 return None
@@ -46,6 +68,16 @@ def checked(kind, value):
 
 
 def _candidates(kind):
+    if kind == "platformio":
+        if override := os.getenv("ALECE_PLATFORMIO"):
+            yield override
+            return
+        for name in ("pio", "platformio"):
+            yield shutil.which(name)
+        venv = Path.home() / ".platformio/penv"
+        for binary in ("Scripts/pio.exe", "bin/pio"):
+            yield str(venv / binary)
+        return
     if kind == "eda":
         yield shutil.which("lceda-pro.exe") or shutil.which("lceda-pro")
     else:
@@ -115,11 +147,11 @@ def browse(kind):
     buf = c.create_unicode_buffer(1025)
     dialog = OpenFile()
     dialog.size = c.sizeof(dialog)
-    dialog.title, pattern = (
-        ("嘉立创 EDA 专业版", "lceda-pro.exe")
-        if kind == "eda"
-        else ("FreeCAD", "freecad.exe;python.exe;freecadcmd.exe")
-    )
+    dialog.title, pattern = {
+        "eda": ("嘉立创 EDA 专业版", "lceda-pro.exe"),
+        "freecad": ("FreeCAD", "freecad.exe;python.exe;freecadcmd.exe"),
+        "platformio": ("PlatformIO", "pio.exe;platformio.exe"),
+    }.get(kind, ("", ""))
     if kind in ("switch", "cap", "socket", "other"):
         label = {
             "switch": "轴体",

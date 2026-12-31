@@ -68,9 +68,9 @@ EFFECTS = {
 DIGITS = "零一二三四五六七八九"
 NUM = r"(?<![第.\d零一二两三四五六七八九十百])([1-9]\d{0,3}|[一二两三四五六七八九]?十[一二三四五六七八九]?|[一二两三四五六七八九])\s*"
 COUNTS = {
-    "按钮": r"(?:个|颗|枚|只|路)?(?:独立的?|实体|机械|物理|常开|图案|独立式|大号?|超大|小号?){0,3}(?:按钮|按键|轻触开关|键(?!盘|启动|开关|操作|切换|控制|复位|播放))",
-    "旋钮": r"(?:个|颗|只)?(?:独立的?)?(?:旋钮|旋转编码器)",
-    "指示灯": r"(?:个|颗|盏|只)?(?:独立的?)?(?:LED(?:灯)?|指示灯|小灯|灯珠)",
+    "按钮": r"(?:个|颗|枚|只|路)?(?:(?:共用|公用|共享)的?)?(?:独立的?|实体|机械|物理|常开|图案|独立式|大号?|超大|小号?){0,3}(?:按钮|按键|轻触开关|键(?!盘|启动|开关|操作|切换|控制|复位|播放))",
+    "旋钮": r"(?:个|颗|只)?(?:(?:共用|公用|共享)的?)?(?:独立的?)?(?:旋钮|旋转编码器)",
+    "指示灯": r"(?:个|颗|盏|只|路)?(?:(?:共用|公用|共享)的?)?(?:独立的?)?(?:[红绿蓝黄白橙紫]色?)?(?:LED(?:灯)?|指示灯|小灯(?!盒)|灯珠|灯(?!盒|带|条|板|组|罩|串|管|座|泡|具))",
     "输出": r"路(?:独立的?)?(?:信号)?输出",
     "输入": r"路(?:独立的?)?(?:信号)?输入",
 }
@@ -113,6 +113,10 @@ LIST_END = re.compile(
 def negated(before):
     while match := LIST_END.search(before):
         before = before[: match.start()]
+    if re.search(
+        r"(?:未|没有)(?:设置|设有|配备|配置|安装)(?:任何|内置|外接)?\s*$", before
+    ):
+        return True
     return bool(NEGATIVE.search(before))
 
 
@@ -125,21 +129,144 @@ def positive(pattern, part):
     return None
 
 
-def quantities(part):
+# An allocation "per participant" is a total only when the participant
+# count is explicit. Never treat a player number as a number of controls.
+_PERSON = r"(?:个?人|[个位名]?(?:玩家|选手|参与者|使用者|用户|队员|同学))"
+_GROUP = re.compile(NUM + _PERSON + r"|双人")
+_EACH = re.compile(
+    r"(?:每位(?=[一二两三四五六七八九十\d])|每(?:一)?(?:个|位|名)?(?:人|玩家|选手|参与者|使用者|用户|队员|同学)|一人(?=[一二两三四五六七八九\d])|(?:人|玩家|选手|参与者|使用者|用户|队员|同学)各(?:自)?)"
+)
+_ID = re.compile(r"(?:玩家|选手|参与者|队员|用户|编号|按键编号|第)\s*$")
+
+
+_SHARED = r"共用|共享|公用"
+_TOTAL = re.compile(
+    _SHARED + r"|合计|总共|一共|总计|另有|另外|每台|每套|每个(?:设备|盒子)"
+)
+_DEVICE = re.compile(
+    r"(?:每(?:个)?|[一1])(?:台|套)(?:带|装|有|配|含)|(?:每(?:个)?|[一1]个)(?:设备|机器|盒子|手柄|遥控器)"
+)
+_APPROX_BEFORE = re.compile(
+    r"(?:至少|至多|最多|大约|大概|不超过|不少于|多于|少于|超过|约|或者|或是|"
+    r"[一二两三四五六七八九十\d](?:" + _PERSON + r")?\s*[到至或~～\-–—])\s*$"
+)
+_APPROX_AFTER = re.compile(
+    r"^\s*(?:以上|以下|左右|上下|之内|以内|[到至或~～\-–—]\s*[一二两三四五六七八九十\d])"
+)
+
+
+def group_size(parts):
+    """Resolve an explicit participant count without using a player number."""
+    sizes = set()
+    for part in parts:
+        part = normalize("NFKC", part)
+        change = positive(CHANGE.pattern, part)
+        for m in _GROUP.finditer(part):
+            before, after = part[: m.start()], part[m.end() :]
+            if (
+                negated(before)
+                or re.search(r"每(?:个|位|名)?$", before)
+                or _ID.search(before)
+                or m[0] == "一人"
+                and _EACH.match(part[m.start() :])
+            ):
+                continue
+            if change and change.end() <= m.start():
+                sizes.clear()
+                change = None
+            if _APPROX_BEFORE.search(before) or _APPROX_AFTER.search(after):
+                sizes.add(None)
+            else:
+                sizes.add(number(m[1]) if m[1] else 2)
+    return sizes.pop() if len(sizes) == 1 else None
+
+
+def distribution(before, match, people):
+    """Use the closest qualifier. Per-device counts refer to one build."""
+    each = list(_EACH.finditer(before + match[1]))
+    if not each:
+        return 1
+    current = before[each[-1].start() :]
+    if (
+        _TOTAL.search(current)
+        or _DEVICE.search(current)
+        or re.search(_SHARED, match[0])
+    ):
+        return 1
+    return people
+
+
+# "分别控制对应一盏" describes the load per control. It cannot by itself
+# establish how many controls exist, or replace an explicit shared total.
+_CONTROL_VERB = r"(?:(?:独立|单独)(?:地)?)?(?:控制|驱动|点亮|连接|分配)"
+# “分别驱动两盏” can state the total. Require an explicit per-item qualifier
+# before multiplying (“分别驱动对应的…”, “各自驱动…”, “各对应…”).
+_PER_CONTROL = re.compile(
+    rf"(?:分别{_CONTROL_VERB}(?:对应的?|各自的?)"
+    rf"|各自?{_CONTROL_VERB}(?:对应的?|各自的?)?"
+    r"|(?:分别|各自?)对应(?:控制|连接)?的?)\s*$"
+)
+
+
+_CONTROL_SUBJECT = re.compile(
+    r"(?:合计|总共|一共|总计)?"
+    + NUM
+    + "(?:"
+    + "|".join(COUNTS[k] for k in ("按钮", "旋钮", "输入"))
+    + ")"
+)
+
+
+def quantities(part, *, people=None, user=False, control=None):
     quote, part = part, normalize("NFKC", part)
-    if RANGE.search(part):
+    distributed = bool(_EACH.search(part))
+    if RANGE.search(part) and not distributed:
         return
     for label, noun in COUNTS.items():
         for match in re.finditer(NUM + noun, part, re.IGNORECASE):
-            # “F8键” and “F8键码” identify one function key, not eight buttons.
+            # “F8键” and “F8键码” identify a function key, not eight buttons.
             if (
                 label == "按钮"
                 and re.search(r"[Ff]$", part[: match.start()])
                 and match[1].isdigit()
             ):
                 continue
-            if not negated(part[: match.start()]):
-                yield Claim("count", label, quote, number(match[1]))
+            before = part[: match.start()]
+            if _ID.search(before) and not part[match.end(1) :].lstrip().startswith(
+                ("个", "颗", "盏", "枚", "只", "路")
+            ):
+                continue
+            if negated(before):
+                continue
+            multiplier = 1
+            evidence = quote
+            allocation = _PER_CONTROL.search(before)
+            if (
+                allocation
+                and not re.search(_SHARED, before)
+                and not re.search(_SHARED, match[0])
+                and not _EACH.search(before)
+            ):
+                # Use only the explicit subject here or this block's own input.
+                # A control count in an unrelated block proves nothing.
+                subject = before[: allocation.start()].strip()
+                multiplier = None
+                if source := _CONTROL_SUBJECT.fullmatch(subject):
+                    multiplier = number(source[1])
+                elif not subject and control:
+                    multiplier = control.value
+                    evidence = control.quote + " → " + quote
+            elif distributed and label in ("按钮", "指示灯", "旋钮"):
+                multiplier = distribution(before, match, people)
+            if (
+                not multiplier
+                or _APPROX_BEFORE.search(before)
+                or _APPROX_AFTER.search(part[match.end() :])
+            ):
+                if user and (distributed or allocation):
+                    yield Claim("ambiguous", label, quote)
+                continue
+            yield Claim("count", label, evidence, number(match[1]) * multiplier)
 
 
 def user_clauses(text, split=clauses):
@@ -166,6 +293,51 @@ def _acts_on(fact, part):
     noun = OBJECTS[fact.value]
     # Both “踏板被踩下” and “踩下踏板” are legitimate descriptions.
     return bool(positive(noun, part[: action.end()] + _object_text(part, action)))
+
+
+def _input_actions(text):
+    """Keep an unambiguous input heading with its immediately following gesture."""
+    yield from clauses(text)
+    for sentence in re.split(r"[，,。；;！？!?\n]", text):
+        pair = re.split(r"[：:]", sentence)
+        if len(pair) != 2:
+            continue
+        heading, body = (s.strip() for s in pair)
+        if not any(
+            re.fullmatch(rf"(?:{NUM}(?:个|颗|只|枚|路)?)?(?:{noun})", heading)
+            for noun in OBJECTS.values()
+        ):
+            continue
+        gesture = re.match(
+            r"(?:各自|分别|同时|被)?(?:" + "|".join(ACTIONS.values()) + r")",
+            body,
+        )
+        if gesture and re.match(r"^(?:$|时|后|即|就|触发|生效)", body[gesture.end() :]):
+            yield sentence.strip()
+
+
+def _design_counts(blocks, people):
+    outputs = []
+    for block in blocks:
+        incoming = [
+            q
+            for part in clauses(block["incoming"])
+            for q in quantities(part, people=people)
+        ]
+        yield from incoming
+        controls = [q for q in incoming if q.label in ("按钮", "旋钮", "输入")]
+        control = controls[0] if len(controls) == 1 else None
+        if control and any(
+            label != control.label and positive(pattern, block["incoming"])
+            for label, pattern in OBJECTS.items()
+        ):
+            control = None
+        outputs.append((block, control))
+    for block in blocks:
+        yield from quantities(block["name"], people=people)
+    for block, control in outputs:
+        for part in clauses(block["outgoing"]):
+            yield from quantities(part, people=people, control=control)
 
 
 def allocated_pair(parts, i, label):
@@ -199,6 +371,7 @@ def claims(text):
     """A change must be explicit. Never pick the last number from a range or a list."""
     facts = {}
     parts = list(user_clauses(text))
+    people = group_size(parts)
     for i, part in enumerate(parts):
         replace = positive(CHANGE.pattern, part)
         if replace:
@@ -213,7 +386,7 @@ def claims(text):
                     r"(?:允许|可以|同意|现在要)(?:使用|用|连接|加|装)?$", before
                 ):
                     facts.pop(key, None)
-        for fact in quantities(part):
+        for fact in quantities(part, people=people, user=True):
             key = ("count", fact.label)
             old = facts.get(key)
             if (
@@ -300,15 +473,44 @@ def _directional_ports(parts, label):
             yield Claim("count", label, part, number(m[1]))
 
 
-def _match(fact, inputs, outputs, names, checks, lowering):
+def _absence_check(label, part):
+    """A shared trailing predicate covers a whole list, only in a test clause."""
+    if label not in {
+        "外放",
+        "蜂鸣器",
+        "摄像头",
+        "屏幕",
+        "电池",
+        "按钮",
+        "蓝牙",
+        "手机",
+    }:
+        return False
+    subject = rf"(?:板载|板上|内置|外接)?(?:{AVOID[label]})(?:接口|模块)?"
+    group = rf"{subject}(?:(?:或|和|与|及|、){subject}){{0,5}}"
+    prefix = r"(?:确认|检查|核对|验证)?"
+    if re.fullmatch(rf"{prefix}{group}(?:功能)?(?:均|都)?不存在", part, re.IGNORECASE):
+        return True
+    if label != "外放":
+        return False
+    return bool(
+        re.fullmatch(
+            rf"{prefix}(?:(?:插入|拔出|拔掉|插上)(?:耳机)?后)?{group}"
+            r"(?:也|均|都)?(?:不(?:发声|出声|播放)|(?:始终|保持|始终保持)静音)",
+            part,
+        )
+    )
+
+
+def _match(fact, inputs, outputs, names, checks, lowering, blocks):
     label = fact.label
     if fact.kind == "avoid":
         pattern = SOUND_OUTPUT if label == "声音" else AVOID[label]
-        for part in inputs + names + outputs + checks:
-            if label == "外放" and part in checks:
-                # Silence is an acceptance condition, not a speaker request.
-                part = re.sub(r"(?:扬声器|喇叭)(?:也)?不(?:发声|出声|播放)$", "", part)
+        for part in inputs + names + outputs:
             if positive(pattern, part):
+                return "conflict", part
+        for part in checks:
+            if positive(pattern, part) and not _absence_check(label, part):
                 return "conflict", part
         return "not_seen", ""
     if fact.kind == "ambiguous":
@@ -320,12 +522,8 @@ def _match(fact, inputs, outputs, names, checks, lowering):
     ):
         return "unsupported", ""
     if fact.kind == "count":
-        seen = [
-            q
-            for part in inputs + names + outputs
-            for q in quantities(part)
-            if q.label == label
-        ]
+        people = group_size(inputs + names + outputs)
+        seen = [q for q in _design_counts(blocks, people) if q.label == label]
         if label in ("输入", "输出") and not lowering:
             seen.extend(
                 _directional_ports(inputs if label == "输入" else outputs, label)
@@ -340,9 +538,10 @@ def _match(fact, inputs, outputs, names, checks, lowering):
         if lowering and label in GRAPH_COUNTS:
             return "graph", ""
     if fact.kind == "action":
-        for part in inputs:
-            if _acts_on(fact, part):
-                return "found", part
+        for block in blocks:
+            for part in _input_actions(block["incoming"]):
+                if _acts_on(fact, part):
+                    return "found", part
         # If the input already names a pushbutton and this is a passive
         # circuit, a bare "press" can be proved on the actual switch graph.
         # Never make this substitution for a specific surface or gesture.
@@ -582,7 +781,9 @@ def compare(text, plan, *, lowering=False):
     checks = [p for c in plan["checks"] for p in clauses(c)]
     rows = []
     for fact in claims(text):
-        state, evidence = _match(fact, inputs, outputs, names, checks, lowering)
+        state, evidence = _match(
+            fact, inputs, outputs, names, checks, lowering, plan["blocks"]
+        )
         label = fact.label
         if fact.kind == "avoid":
             label = "不用" + label

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>ALECE · 原理图与 PCB 逐脚对照</title>
+<style>
+:root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#163831;background:#f7f6ee;font-size:16px;line-height:1.55;--rule:#c8d7ce;--ink:#095949}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1260px;padding:0 clamp(14px,3vw,46px) 2rem;overflow-wrap:anywhere}
+header,footer,nav,.key,.links{display:flex;gap:.65em 1.5em;align-items:center;flex-wrap:wrap}
+header{padding:1.1em 0;border-bottom:1px solid var(--rule);justify-content:space-between}
+header b{font-size:1.12em;letter-spacing:.06em}
+header span,small,footer,figcaption{font-size:.875rem;color:#48635b}
+strong{color:#884108}
+a{color:var(--ink);text-underline-offset:.23em;text-decoration-thickness:1px}
+a:hover{color:#9e4513;background:#fff5d1}
+a:focus-visible{outline:3px solid #007e70;outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(1.65rem,3vw,2.55rem);line-height:1.2;letter-spacing:-.035em}
+h2{font-size:1.15em;padding:1.1em 0 .5em}
+h3{font-size:1em}
+p{margin-top:.65em}
+main{margin:0 0 2rem}
+article{display:none;scroll-margin-top:60px}
+article:target,#whole{display:grid;grid-template-columns:minmax(0,1.09fr) minmax(0,1fr);gap:clamp(20px,3vw,52px);align-items:start}
+article:target~#whole{display:none}
+nav{padding:.8rem 0;font-size:.9em;background:#f7f6ee;position:sticky;top:0;z-index:2;gap:.5em 1em}
+nav a{display:inline-block;padding:.28em 0;font-weight:600}
+nav a:first-child{background:#115f50;color:white;border-radius:5px;padding:.28em .8em}
+aside{position:sticky;top:4.2rem;min-width:0}
+figure{background:#132e2d;border-radius:12px;overflow:hidden;padding:.8em 1em 1em;margin-bottom:.6em}
+figcaption{display:flex;justify-content:space-between;color:#c3e9de;font-weight:600;gap:.5em}
+svg.map{display:block;width:100%;height:min(54vh,530px);margin:.8rem auto}
+${zoom_style}.key{font-size:.84em;color:#e8f2ed;gap:.65em 1.1em}
+.key span::before{content:"";width:.72em;height:.72em;background:var(--key);display:inline-block;margin-right:.44em;border-radius:2px}
+.key .t{--key:#66f1c1}.key .b{--key:#ff9c64}.key .land{--key:#ffdf87}.key .via{--key:#d0c9ff}
+.grid{stroke:#417065;stroke-width:.08;fill:none}
+.top{stroke:#66f1c1}.bottom{stroke:#ff9c64}.via-dot{stroke:#d0c9ff;fill:#142c2b}
+.track{stroke-linecap:round;fill:none}
+.pad{fill:#ffdf87;stroke:#172c26;stroke-width:.09}
+.pad:hover,.pad:focus{fill:white;stroke:white;stroke-width:.32}
+.ring{fill:none;stroke:#fff6cd;stroke-width:.2;stroke-dasharray:.55 .45${ring_style}}
+.dim{opacity:.19}
+figure a:focus-visible{outline:none}
+.lead{padding-top:.3rem;min-width:0}
+.kicker{color:#397563;font-size:.79em;letter-spacing:.09em;font-weight:700;margin-bottom:.6rem;display:block}
+.tags{display:flex;flex-wrap:wrap;gap:.38em}
+.tags a,.chip{display:inline-block;border:1px solid #b2c9bc;border-radius:5px;font-size:.94em;text-decoration:none;padding:.38em .6em;background:white}
+.tags a:hover,.chip:hover{background:#dcf3e5}
+.entries{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.entries li{display:flex;align-items:flex-start;justify-content:space-between;gap:.7em;border-bottom:1px solid var(--rule);padding:.62em 0}
+.entries li>div{min-width:0}
+.entries li .chip{text-align:right;max-width:55%;flex-shrink:0}
+.entries small{display:block;font-variant-numeric:tabular-nums;margin-top:.2em}
+.details{margin:.95rem 0 0;padding:.8em 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+code{font-size:.96em;font-family:Consolas,monospace}
+#library,#nets,#checks{scroll-margin-top:65px}
+footer{margin-top:2rem;border-top:1px solid var(--rule);padding-top:1rem}
+@media(max-width:780px){
+ article:target,#whole{grid-template-columns:minmax(0,1fr);gap:.95rem}
+ header{gap:.25rem}header span{width:100%}
+ aside{position:static}svg.map{height:clamp(210px,39vh,400px)}
+ nav{gap:.5em .8em;font-size:.84rem}figcaption,.key{font-size:.78rem}
+ .entries li{flex-wrap:wrap}.entries li .chip{max-width:100%}
+}
+@media(max-width:430px){nav{position:static}figcaption{flex-wrap:wrap}.key{gap:.3em .65em}}
+@media print{nav,header a{display:none}aside{position:static}figure{print-color-adjust:exact}li{break-inside:avoid}}
+${layer_style}${repair_style}</style>
+</head>
+<body>
+<header><b>ALECE　/　逐脚对照</b><span>嘉立创 EDA 专业版　·　工程 $version</span><strong>评审稿，暂勿上电或下单</strong></header>
+<nav aria-label="查找"><a href="#whole">全板</a>${repair_link}<a href="#library">器件</a><a href="#nets">网络</a><a href="#checks">验收项</a><a href="layout.png">原板图</a><a href="../先读我.html">资料说明</a></nav>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute"><defs>$shapes</defs></svg>
+<main>$views</main>
+${repairs}<section id="library"><h2>按位号和立创料号找到器件</h2><div class="tags">$parts</div></section>
+<section id="nets"><h2>逐网查看走线</h2><div class="tags">$nets</div></section>
+<section id="checks"><h2>从原工程的验收项找到物理脚</h2><p>编号对应原工程的验收表。仅列实接端点，功能仍需实物验证。</p>$checks</section>
+<footer>来自包内原生 PCB、原理图与飞针位置核对。${origin}图中标记放大便于选择，不能用于量尺寸、判断阻抗或推断供电能力。</footer>
+</body>
+</html>

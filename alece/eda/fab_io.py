@@ -289,32 +289,39 @@ def _silk(files, width, height):
         check(strokes, "顶层丝印文字或图形为空。")
 
 
+def exact_tracks(text, layer, segments):
+    """FSLAX45Y45 rounds to 0.00001 mm. Match each segment exactly once."""
+    remaining = list(segments)
+    count = len(remaining)
+    check(0 < count <= 4000, "走线数量异常。")
+    for _, _, w, x, y, u, v in _tracks(text, layer):
+        for i, (width, *xy) in enumerate(remaining):
+            if width == w and any(
+                all(abs(a - b) <= 0.00000501 for a, b in zip(xy, ends, strict=True))
+                for ends in ((x, y, u, v), (u, v, x, y))
+            ):
+                remaining.pop(i)
+                break
+        else:
+            raise ValueError("走线的位置、线宽或数量不符。")
+    check(not remaining, "导出走线缺失。")
+    return count
+
+
 def _tracks_match(text, layer, obs, *, exact_export=False):
     if exact_export:
-        # FSLAX45Y45 rounds to 0.00001 mm. Match each segment once, allowing
-        # half a final digit and floating-point noise, including reversed ends.
-        remaining = [
+        return exact_tracks(
+            text,
+            layer,
             (
-                r["lineWidth"],
-                *(r[k] * MIL for k in ("startX", "startY", "endX", "endY")),
-            )
-            for r in obs["copper"]["lines"]
-            if r["layer"] == layer
-        ]
-        count = len(remaining)
-        check(0 < count <= 4000, "走线数量异常。")
-        for _, _, w, x, y, u, v in _tracks(text, layer):
-            for i, (width, *xy) in enumerate(remaining):
-                if width == w and any(
-                    all(abs(a - b) <= 0.00000501 for a, b in zip(xy, ends, strict=True))
-                    for ends in ((x, y, u, v), (u, v, x, y))
-                ):
-                    remaining.pop(i)
-                    break
-            else:
-                raise ValueError("走线的位置、线宽或数量不符。")
-        check(not remaining, "导出走线缺失。")
-        return count
+                (
+                    r["lineWidth"],
+                    *(r[k] * MIL for k in ("startX", "startY", "endX", "endY")),
+                )
+                for r in obs["copper"]["lines"]
+                if r["layer"] == layer
+            ),
+        )
 
     def edge(w, x, y, u, v):
         return w, tuple(

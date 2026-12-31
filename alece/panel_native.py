@@ -347,8 +347,14 @@ def measured(panel, design, obs, read_controller):
     return out
 
 
+def rotated_offset(dx, dy, angle):
+    """Project a local top-side footprint offset into board coordinates."""
+    require(angle in (0, 90, 180, 270), "封装朝向不符")
+    return ((dx, dy), (-dy, dx), (-dx, -dy), (dy, -dx))[int(angle // 90)]
+
+
 def mechanical_holes(project, design):
-    """Expose embedded mechanical cutouts to the native router (mil, top, 0°)."""
+    """Expose embedded mechanical cutouts in board coordinates (mil)."""
     from . import pad_check
 
     sources = {}
@@ -366,6 +372,8 @@ def mechanical_holes(project, design):
             sources[source] = uid
         elif kind == "FILL" and row["layerId"] == 12:
             path = row["path"]
+            if len(path) == 1 and isinstance(path[0], list):
+                path = path[0]
             require(
                 len(path) == 4 and path[0] == "CIRCLE" and path[3] > 0,
                 "封装中有未知槽孔形状",
@@ -374,7 +382,18 @@ def mechanical_holes(project, design):
     regions = []
     for p in design["parts"]:
         x, y, r = p["pcb_mm"]
-        require(not r and p["footprint"] in sources, "封装来源或朝向不符")
+        require(
+            (
+                r == 0
+                or (
+                    design.get("system")
+                    and r in (90, 180, 270)
+                    and p.get("side", 1) == 1
+                )
+            )
+            and p["footprint"] in sources,
+            "封装来源或朝向不符",
+        )
         embedded = holes.get(sources[p["footprint"]], [])
         if p["code"] in (MX, SOCKET):
             expected = (
@@ -384,6 +403,7 @@ def mechanical_holes(project, design):
             )
             require(sorted(embedded) == expected, "MX 封装槽孔改变，请重新校核")
         for dx, dy, radius in embedded:
+            dx, dy = rotated_offset(dx, dy, r)
             regions.append(
                 [
                     x / 0.0254 + dx,

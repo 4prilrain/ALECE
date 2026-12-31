@@ -86,8 +86,15 @@ def target_for(provider):
 
 
 on_request = ContextVar("provider_step", default=None)
+available_calls = ContextVar("available_calls", default=None)
 deadline = ContextVar("provider_deadline", default=None)
 _meter = ContextVar("provider_usage", default=None)
+
+
+def calls_left():
+    """Read the active action's allowance without spending a call or resetting it."""
+    available = available_calls.get()
+    return available() if available else None
 
 
 @contextmanager
@@ -197,6 +204,7 @@ def uses_grammar(provider):
 PLAN_STAGES = {
     "system_bom",
     "system_wiring",
+    "system_review",
     "circuit_plan",
     "circuit_review",
     "system_outline",
@@ -228,6 +236,40 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
         )
     text = json.dumps(history, ensure_ascii=False)
     circuit = name in PLAN_STAGES
+    # A pin-by-pin review or a set of coupled repairs can be as large as
+    # the wiring response. Reserve room without adding any provider calls.
+    fields = schema.get("properties", {})
+    # The number of schema fields is a poor predictor of the required evidence.
+    # A repetitive bill or a long list of open pins expands a single field.
+    detailed = (
+        name == "system_review"
+        and isinstance(history, dict)
+        and (
+            len(history.get("instances", {})) >= 32
+            or len(history.get("open_pin_groups", [])) >= 6
+            or len(history.get("local", {}).get("issues", [])) >= 4
+        )
+    )
+    full_table = name == "system_wiring" or (
+        name == "system_review"
+        and (
+            detailed
+            or any(
+                k in fields
+                for k in (
+                    "voices",
+                    "coupling_nodes",
+                    "rebind_signals",
+                    "reference_decisions",
+                )
+            )
+            or ("open_checks" in fields and len(fields) >= 6)
+            or (
+                isinstance(history, dict)
+                and history.get("previous_review", {}).get("truncated") is True
+            )
+        )
+    )
     if target.protocol in ("chat", "llama"):
         # The official Flash endpoint can otherwise spend its entire JSON
         # allowance on reasoning. Do not send vendor flags to generic gateways.
@@ -239,7 +281,10 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
         constrained = target.protocol == "llama"
         thinking = constrained and (
             target.thinking == "on"
-            or (target.thinking == "auto" and name == "circuit_review")
+            or (
+                target.thinking == "auto"
+                and name in ("circuit_review", "system_review")
+            )
         )
         tokens = 1600 if circuit else 384
         if target.local:
@@ -247,8 +292,10 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
             # but do not inject extension fields, or increase paid remote limits.
             reserve = (1024 if thinking else 0) if constrained else 2048
             tokens = local_budget(name, text, schema) + reserve
-        if name == "system_wiring":
+        if full_table:
             tokens = max(tokens, 6144)
+        if name in ("system_bom", "system_review"):
+            tokens = max(tokens, 3072)
         return {
             "model": target.model,
             "messages": [
@@ -281,6 +328,7 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
                     "part_queries",
                     "system_bom",
                     "system_wiring",
+                    "system_review",
                 )
                 else {}
             ),
@@ -294,7 +342,7 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
         "instructions": prompt,
         "input": [{"role": "user", "content": [{"type": "input_text", "text": text}]}],
         "max_output_tokens": 6144
-        if name == "system_wiring"
+        if full_table
         else 4096
         if name in ("system_outline", "connection_check")
         else 3072
@@ -344,6 +392,34 @@ def http_reason(response):
     }.get(status, "http")
 
 
+def response_timeout(target, cap):
+    """Use the existing action deadline for slow responses, never a new request."""
+    if target == TARGETS["deepseek"] and deadline.get() is not None:
+        cap = 75
+    return remaining(cap)
+
+
+def _connect(target, client, cap):
+    """A second handshake is safe only before any HTTP request has been sent."""
+    if target != TARGETS["deepseek"] or deadline.get() is None:
+        return client(target.host, timeout=remaining(cap))
+    # Keep both handshakes inside the existing action and leave time to answer.
+    # Never retry an HTTP failure, a certificate error, or a send/read timeout.
+    for attempt in range(2):
+        connection = client(target.host, timeout=remaining(12))
+        try:
+            connection.connect()
+            connection.sock.settimeout(remaining(cap))
+            return connection
+        except (TimeoutError, ConnectionResetError, ConnectionAbortedError):
+            connection.close()
+            if attempt or remaining(cap) < 5:
+                raise
+        except BaseException:
+            connection.close()
+            raise
+
+
 def post(target, body, key):
     client = (
         http.client.HTTPSConnection
@@ -355,8 +431,11 @@ def post(target, body, key):
     if target.local:
         tokens = body.get("max_tokens", body.get("max_output_tokens", 0))
         cap = min(180, max(45, 20 + tokens / 40))
-    connection = client(target.host, timeout=remaining(cap))
+    connection = None
+    phase = "connect"
     try:
+        connection = _connect(target, client, cap)
+        phase = "send"
         connection.request(
             "POST",
             target.path,
@@ -370,7 +449,15 @@ def post(target, body, key):
                 else "application/json",
             },
         )
+        # Keep the connect timeout short. A queued non-streaming generation can
+        # exceed it after the server has accepted a potentially billable request.
+        phase = "response"
+        if connection.sock is not None:
+            connection.sock.settimeout(response_timeout(target, cap))
         response = connection.getresponse()
+        phase = "body"
+        if connection.sock is not None:
+            connection.sock.settimeout(response_timeout(target, cap))
         if response.status != 200:
             raise ProviderError(
                 f"HTTP {response.status}，已停止；没有重定向、重试或切换模型。",
@@ -380,14 +467,21 @@ def post(target, body, key):
         if len(raw) > LIMIT:
             raise ProviderError("响应超出大小限制。")
         return raw.decode("utf-8-sig")
+    except ProviderError as exc:
+        if exc.reason == "timeout":
+            exc.transport_stage = phase
+        raise
     except TimeoutError:
-        raise ProviderError("供应商响应超时。", reason="timeout") from None
+        error = ProviderError("供应商响应超时。", reason="timeout")
+        error.transport_stage = phase
+        raise error from None
     except (http.client.HTTPException, OSError, UnicodeError, ValueError):
-        raise ProviderError(
-            "供应商连接异常或超时，未自动重试。", reason="network"
-        ) from None
+        error = ProviderError("供应商连接异常或超时，未自动重试。", reason="network")
+        error.transport_stage = phase
+        raise error from None
     finally:
-        connection.close()
+        if connection is not None:
+            connection.close()
 
 
 def completed(raw):
@@ -534,6 +628,9 @@ def decode(provider, raw, *, parse=Decision.parse, text_limit=1500, observed=Non
         ) from None
 
 
+validation_fields = ContextVar("validation_fields", default=())
+
+
 def request(provider, history, key, *, parse=Decision.parse, **format_options):
     start = time.monotonic()
     stage = format_options.get("name", "panel_intent")
@@ -548,6 +645,7 @@ def request(provider, history, key, *, parse=Decision.parse, **format_options):
         "output_tokens": None,
     }
     status = "interrupted"
+    validation_token = validation_fields.set(())
     try:
         raw = post(
             target_for(provider), payload(provider, history, **format_options), key
@@ -559,7 +657,9 @@ def request(provider, history, key, *, parse=Decision.parse, **format_options):
             parse=parse,
             observed=meta,
             text_limit=24000
-            if stage == "system_wiring"
+            if stage in ("system_wiring", "system_review")
+            else 12000
+            if stage == "system_bom"
             else 6000
             if stage in PLAN_STAGES
             else 1500,
@@ -568,8 +668,13 @@ def request(provider, history, key, *, parse=Decision.parse, **format_options):
         return decision, meta
     except ProviderError as err:
         status = err.reason
+        if phase := getattr(err, "transport_stage", None):
+            meta["transport_stage"] = phase
         raise
     finally:
+        if stage == "system_outline" and validation_fields.get():
+            meta["invalid_fields"] = list(validation_fields.get())
+        validation_fields.reset(validation_token)
         meta["elapsed_ms"] = round((time.monotonic() - start) * 1000)
         if calls is not None:
             calls.append({"stage": stage, "status": status, **meta})

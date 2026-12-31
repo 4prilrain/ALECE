@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALECE · 采购与安装核对</title>
+<style>
+*{box-sizing:border-box}
+html{font:16px/1.65 "Microsoft YaHei UI","PingFang SC",sans-serif;color:#193a39;background:#f3f6f5;scroll-padding:12px}
+body{max-width:1060px;margin:auto;padding:24px}
+header,section{padding:26px 32px;border:1px solid #d6e3e0;border-radius:16px;background:white;margin-bottom:18px}
+header{border:0;background:#073f39;color:white}
+h1{margin:.4em 0 0;font-size:1.85rem;line-height:1.3}
+h2{font-size:1.28rem;margin:0}
+p,ul{margin:.7rem 0}
+ul{padding-left:1.2rem}
+li+li{margin-top:.4rem}
+li,code,td{overflow-wrap:anywhere}
+code{color:#d5e7e1}
+strong{display:inline-block;background:#ffdfac;color:#673901;border-radius:6px;padding:3px 9px;font-size:.94rem}
+small{display:block;color:#496763;font-size:.85rem}
+nav{display:flex;flex-wrap:wrap;gap:5px 20px;margin:.9rem 0}
+header a{color:#adf4de}
+a{color:#00655b;text-underline-offset:.2em;font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;table-layout:fixed;font-size:.94rem}
+th,td{vertical-align:top;text-align:left;padding:.65rem .45rem;border-bottom:1px solid #e4ebe9}
+td div{display:flex;gap:.1em .6em;flex-wrap:wrap}
+th{color:#375852;background:#eaf4f1}
+tr:target{background:#ffedbf;outline:2px solid #b86500}
+#parts th:nth-child(2){width:35%}
+#parts th:nth-child(3){width:12%}
+#parts th:nth-child(4){width:30%}
+#position th:first-child{width:16%}
+#position th:nth-child(2){width:32%}
+.map{overflow:auto;text-align:center}
+svg{display:block;max-width:830px;width:100%;min-width:560px;margin:0 auto}
+svg rect{fill:#edf6f3;stroke:#38766a;stroke-width:.24}
+svg path{stroke:#6c9c92;stroke-width:.13}
+svg a{fill:#006655;outline:none}
+svg a.through{fill:#653992}
+svg a.mixed{fill:#934c0e}
+svg text{font:bold 1.72px Arial,sans-serif;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#edf6f3;stroke-width:.68px}
+svg a:is(:target,:focus,:hover) circle{stroke:#ff944c;stroke-width:1.9}
+svg a:is(:target,:focus,:hover) text{fill:#632500;stroke:#ffcc7e;stroke-width:1}
+#checks{background:#fffbef;border-color:#eed3a3}
+@media(max-width:620px){
+html{font-size:14px}
+body{padding:8px}
+header,section{padding:15px;border-radius:10px}
+th,td{padding:.45em .24em}
+h1{font-size:1.5rem}
+td,th,small{font-size:.86rem}
+}
+${mobile}@media print{
+@page{margin:12mm}
+html{background:white;font-size:10pt;color:black}
+body,header,section{padding:0;margin:0;border:0}
+header,header a,code,strong,small,a{background:white;color:black}
+nav{display:none}
+section{margin-top:12pt}
+#map,#position,#checks{break-before:page}
+tr,li,h2{break-inside:avoid}
+h2{break-after:avoid}
+svg{max-height:195mm;min-width:0}
+a{text-decoration:none}
+}
+</style>
+<header>
+<strong>评审稿 · 暂勿下单或上电</strong>
+<h1>采购与安装核对</h1>
+<p>每块 PCB 共 $count 件，$kinds 种立创料号，$pads 个焊盘。板框 $size mm。</p>
+<nav><a href="#parts">按料号查</a><a href="#map">查看位置</a><a href="#position">按位号查</a><a href="#checks">待确认事项</a></nav>
+<code>ALECE · PCB 版本 $version</code>
+</header>
+<section id="parts">
+<h2>01　先核对每块板需要的物料</h2>
+<p>在立创商城按立创料号查找，再核对品牌、完整型号和封装。数量只计板上用量，不含备料、最小购买量、外壳、紧固件或线缆。库存、价格和代贴资格尚未核实。</p>
+<p>位号是元件在这块板上的编号。点位号可查位置。请保留原始 bom.csv 和 pnp.csv，本页仅用于核对。</p>
+${ratings}<table><thead><tr><th>立创料号与品牌</th><th>型号与封装</th><th>件数</th><th>安装方式与位号</th></tr></thead>
+<tbody>$bom</tbody></table>
+</section>
+<section id="map">
+<h2>02　核对元件位置和安装工序</h2>
+<p>从顶面看，左下角为原点。圆点标出元件中心，细线指向位号。点击圆点或位号查看对应记录。小屏可在图内横向滚动。</p>
+<div class="map">$sketch</div>
+<small>位置示意图省略外形与走线。在原生 PCB 中核对方向、极性和器件间隙。</small>
+<ul>$notes</ul>
+</section>
+<section id="position">
+<h2>03　逐件核对方向</h2>
+<p>位号链接到示意图，料号链接到物料表。中心、角度和首焊盘坐标来自同一版本的嘉立创 EDA 坐标文件。首焊盘用于定位，不能单独判断正负极或贴片机的零度方向。</p>
+<table><thead><tr><th>位号</th><th>料号与型号</th><th>中心 X / Y (mm)</th><th>首焊盘及 X / Y (mm)</th></tr></thead>
+<tbody>$placements</tbody></table>
+</section>
+<section id="checks">
+<h2>04　请与工程师和装配方核对</h2>
+<p>原理图检查保留 $float_count 个未连接引脚，另外有 $other 项规则提示。请结合上电状态、器件资料和实际固件核对。</p>
+<ul>$floats</ul>
+<h3>制造文件中的提醒</h3>
+<ul>$alerts</ul>
+<p>同一订货型号按立创商城料号、嘉立创 EDA 专业版系统库封装和国内制造工艺核对。原厂建议差异及具体加工条件见同目录《评审说明》。请在生产前核对工厂调整稿、安装方向与实际配合。</p>
+<p>此页仅在本地生成。未上传工程、下单、烧录或完成实物验证。</p>
+</section>
+</html>

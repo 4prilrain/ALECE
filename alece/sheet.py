@@ -59,6 +59,109 @@ def region_error(box, frame):
         return "侵入图签安全区"
 
 
+def symbol_bounds(symbol, part_id, part):
+    """Measure the native symbol if this library revision omitted its BBOX."""
+    if "BBOX" in part:
+        rect = part["BBOX"]
+        require(
+            type(rect) is list
+            and len(rect) == 4
+            and all(type(v) in (float, int) and math.isfinite(v) for v in rect)
+            and rect[0] < rect[2]
+            and rect[1] < rect[3],
+            "元件符号边界不完整。",
+        )
+        return rect
+    require(
+        not set(symbol) - {"META", "CANVAS", "PART", "POLY", "PIN", "ATTR"}
+        and len(symbol["PART"]) == 1
+        and len(symbol["CANVAS"]) == 1
+        and symbol["POLY"]
+        and symbol["PIN"],
+        "缺少符号边界，且含有未核实的图元。",
+    )
+    canvas = symbol["CANVAS"][0][1]
+    upright(canvas)
+    require(canvas["originX"] == canvas["originY"] == 0, "符号画布原点异常。")
+    boxes = []
+
+    def position(x, y, margin=0):
+        require(
+            all(type(v) in (int, float) and math.isfinite(v) for v in (x, y, margin)),
+            "符号坐标或线宽无效。",
+        )
+        boxes.append((x - margin, y - margin, x + margin, y + margin))
+
+    for _, item in symbol["ATTR"]:
+        require(
+            item.get("partId") == part_id
+            and item.get("keyVisible") is False
+            and item.get("valueVisible") is False,
+            "缺少符号边界且存在未计入的文字。",
+        )
+    for _, poly in symbol["POLY"]:
+        upright(poly)
+        w = poly["strokeWidth"]
+        require(
+            poly.get("partId") == part_id
+            and type(w) in (int, float)
+            and w > 0
+            and poly.get("strokeStyle") == "SOLID"
+            and poly.get("fillStyle") == "NONE"
+            and type(poly["points"]) is list
+            and len(poly["points"]) >= 2,
+            "缺少符号边界且折线轮廓不明。",
+        )
+        for point in poly["points"]:
+            require(
+                type(point) is dict and point.keys() == {"x", "y"}, "未核实的符号曲线。"
+            )
+            position(point["x"], point["y"], w / 2)
+    for _, pin in symbol["PIN"]:
+        upright({**pin, "rotation": 0})
+        length = pin["length"]
+        require(
+            pin.get("partId") == part_id
+            and pin["display"] is True
+            and pin["pinShape"] == "NONE"
+            and pin["rotation"] in (0, 90, 180, 270)
+            and type(length) in (int, float)
+            and length > 0,
+            "缺少符号边界且引脚几何异常。",
+        )
+        dx, dy = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[pin["rotation"]]
+        position(pin["x"], pin["y"], 0.5)
+        position(pin["x"] + length * dx, pin["y"] + length * dy, 0.5)
+    return [
+        min(x[0] for x in boxes),
+        min(x[1] for x in boxes),
+        max(x[2] for x in boxes),
+        max(x[3] for x in boxes),
+    ]
+
+
+def ordered_sheets(files, page_ids):
+    """Bind the native files to the creation receipts, independent of file names."""
+    by_id = {}
+    for path in files:
+        ids = []
+        with path.open(encoding="utf-8-sig") as stream:
+            for line in stream:
+                head, _, payload = line.rstrip("\r\n").partition("||")
+                if "DOCHEAD" not in head or json.loads(head)["type"] != "DOCHEAD":
+                    continue
+                doc = json.loads(payload.removesuffix("|"))
+                if doc["docType"] == "SCH_PAGE":
+                    ids.append(doc["uuid"])
+        require(len(ids) == 1 and ids[0] not in by_id, "原理图文件缺页或存在重复图页。")
+        by_id[ids[0]] = path
+    require(
+        len(by_id) == len(page_ids) and set(by_id) == set(page_ids),
+        "重开工程与绘图回执的图页标识不一致。",
+    )
+    return [by_id[key] for key in page_ids]
+
+
 def read_records(path, page_id):
     symbols = {}
     page = None
@@ -113,6 +216,11 @@ class Sheet:
             and page["META"][0][1]["schematic"] == identity["sch"],
             "图页所属原理图不符。",
         )
+        return cls.from_records(page, symbols)
+
+    @classmethod
+    def from_records(cls, page, symbols):
+        """Measure the same primitives in an editor project or a received package."""
         unexpected = set(page) - {
             "META",
             "COMPONENT",
@@ -149,7 +257,7 @@ class Sheet:
                 )
                 flags[uid] = (name, x, y)
                 continue
-            if sym["TABLE"] or "Title Block" in fields:
+            if sym.get("TABLE") or "Title Block" in fields:
                 upright(row)
                 require(
                     frame is None
@@ -202,7 +310,7 @@ class Sheet:
                 upright({**row, "rotation": 0} if vertical or inverted else row)
                 ref = fields.get("Designator")
                 require(ref and ref not in parts, "图页位号为空或重复。")
-                left, bottom, right, top = matches[0]["BBOX"]
+                left, bottom, right, top = symbol_bounds(sym, pid, matches[0])
                 xs, ys = [left, right], [bottom, top]
                 for _, pin in sym["PIN"]:
                     if pin["partId"] == pid:

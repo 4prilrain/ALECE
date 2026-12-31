@@ -292,6 +292,8 @@ class Preferences(unittest.TestCase):
         prefs = fresh.settings.public()
         self.assertEqual(prefs["mode"], CUSTOM)
         standard["step"] = True
+        self.assertFalse(prefs["options"]["modes"][CUSTOM]["outputs"]["case_check"])
+        self.policy["outputs"]["case_check"] = False
         self.assertEqual(prefs["options"], self.data)
         self.assertEqual(json.loads(path.read_text("utf8")), saved)
         standard["step"] = False
@@ -329,7 +331,7 @@ class Preferences(unittest.TestCase):
             fresh = Desk(self.root)
             self.assertEqual(
                 fresh.home()["settings"]["detected"],
-                {"eda": str(exe), "freecad": str(python)},
+                {"eda": str(exe), "freecad": str(python), "platformio": None},
             )
             with (
                 patch.object(

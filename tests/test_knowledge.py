@@ -35,6 +35,22 @@ def connector():
 
 
 class KnowledgeTests(unittest.TestCase):
+    def test_domestic_process_topics_do_not_expand_part_search(self):
+        with knowledge.sources(False):
+            topics = knowledge.search("嘉立创 过孔 槽孔 焊环")
+            self.assertFalse(topics["parts"] or topics["modules"])
+            rows = topics["primary"]
+            self.assertIn("槽孔", rows[0]["title"])
+            self.assertTrue(any("过孔" in d["title"] for d in rows))
+            for doc in rows:
+                self.assertEqual(doc["kind"], "process")
+                self.assertTrue(doc["url"].startswith("https://www.jlc.com/"))
+            self.assertEqual(knowledge.search("JLC 过孔、槽孔，焊环"), topics)
+            self.assertFalse(knowledge.search("过孔 C701341")["primary"])
+            self.assertFalse(knowledge.search("槽孔 未知制造项目")["primary"])
+            self.assertFalse(knowledge.search("槽孔 立创商城")["primary"])
+            self.assertEqual(knowledge.search("C701 341"), knowledge.search("C701341"))
+
     def test_snapshot_index_and_mit_notice(self):
         data = easyeda_index.index()
         self.assertEqual(knowledge._index(), data)

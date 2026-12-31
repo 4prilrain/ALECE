@@ -4,7 +4,7 @@ import math
 import re
 from collections import Counter, defaultdict
 
-from . import host_verify, nominal, som_catalog, system_review
+from . import host_verify, nominal, regulators, som_catalog, system_review
 from .circuit import require
 
 BYPASS = {
@@ -258,7 +258,7 @@ def allocate(raw, instances, lib, root, contract):
             ends = {lib[instances[led]]["labels"][n]: v for n, v in rows[led].items()}
             if not (
                 (ends["A"] == other and ends["K"] == "GND")
-                or (ends["K"] == other and ends["A"] in ("3V3", "N3V3"))
+                or (ends["K"] == other and ends["A"] in regulators.OUTPUT_3V3)
             ):
                 continue
             purpose = "指示灯输出，需复核极性和电流"

@@ -6,6 +6,7 @@ import re
 from math import dist
 
 from ..host_verify import check
+from ..layout_rules import right_angle
 
 BOM = "No.|Quantity|Comment|Designator|Footprint|Value|Manufacturer Part|Manufacturer|Supplier Part|Supplier"
 PNP = "Designator|Device|Footprint|Mid X|Mid Y|Ref X|Ref Y|Pad X|Pad Y|Pins|Layer|Rotation|SMD|Comment|Value|Type|Supplier|Datasheet"
@@ -48,7 +49,20 @@ def verify_tables(bom, pnp, design, obs, *, mounting=None):
         c["props"]["Designator"]: c["props"] for c in obs["pcb"]["components"].values()
     }
     placed = {p["ref"]: p for p in obs["placed"]}
-    check(parts.keys() == props.keys() == placed.keys(), "物料依据与实体位号不一致。")
+    check(
+        parts.keys() == props.keys() == placed.keys()
+        and len(parts)
+        == len(design["parts"])
+        == len(obs["placed"])
+        == len(obs["pcb"]["components"]),
+        "物料依据与实体位号不一致。",
+    )
+    system = design.get("system") is True
+    if system:
+        check(
+            mounting is not None and mounting.keys() == parts.keys(),
+            "需要逐件核实安装方式。",
+        )
     groups = []
     seen = set()
     codes = set()
@@ -62,6 +76,11 @@ def verify_tables(bom, pnp, design, obs, *, mounting=None):
             "BOM 数量、序号或分组错误：" + code,
         )
         codes.add(code)
+        if system:
+            check(
+                re.fullmatch(r"C[1-9][0-9]+", code) and row["Manufacturer"].strip(),
+                "缺少可核对的立创料号或品牌。",
+            )
         for ref in refs:
             check(ref in parts and ref not in seen, "BOM 位号重复或未知：" + ref)
             seen.add(ref)
@@ -70,6 +89,7 @@ def verify_tables(bom, pnp, design, obs, *, mounting=None):
                 code == p["code"] == c["Supplier Part"]
                 and row["Manufacturer Part"] == p["mpn"] == c["Manufacturer Part"]
                 and row["Manufacturer"] == c["Manufacturer"]
+                and (not system or c["Manufacturer"] == p["maker"])
                 and row["Footprint"] == c["FootprintName"]
                 and row["Supplier"] == c["Supplier"] == "LCSC"
                 and c["Add into BOM"] == "yes"
@@ -82,12 +102,14 @@ def verify_tables(bom, pnp, design, obs, *, mounting=None):
                 "refs": refs,
                 "code": code,
                 "model": row["Manufacturer Part"],
+                **({"maker": row["Manufacturer"]} if system else {}),
                 "value": row["Comment"],
                 "footprint": row["Footprint"],
             }
         )
     check(seen == parts.keys(), "BOM 漏件：" + ", ".join(sorted(parts.keys() - seen)))
     modes = {"surface": [], "through": [], "mixed": []}
+    placements = {}
     seen.clear()
     for row in _rows(pnp, PNP):
         ref = row["Designator"]
@@ -108,7 +130,11 @@ def verify_tables(bom, pnp, design, obs, *, mounting=None):
             row["Layer"] == ("B" if p.get("side") == 2 else "T")
             and actual["side"] == p.get("side", 1)
             and row["Rotation"] == str(angle)
-            and angle == rot,
+            and (
+                right_angle(angle) == right_angle(rot)
+                if design.get("system")
+                else angle == rot
+            ),
             "贴装面或旋转角不符：" + ref,
         )
         for key in ("Mid", "Ref"):
@@ -122,7 +148,18 @@ def verify_tables(bom, pnp, design, obs, *, mounting=None):
             mounting[ref][0] if mounting is not None else ("A" if ref == "K1" else "1")
         )
         check(
-            row["Pins"] == str(len(pins))
+            row["Pins"] == str(len(actual["centers"]))
+            and (
+                len(pins) == len(actual["centers"])
+                or (
+                    p.get("labels")
+                    and all(
+                        p["labels"].get(n) == "GND" and p["pins"].get(n) == "GND"
+                        for n in pins
+                        if sum(num == n for num, _, _ in actual["centers"]) > 1
+                    )
+                )
+            )
             and first in pins
             and dist(_point(row, "Pad"), pins[first]) < 0.006,
             "引脚数或首焊盘不符：" + ref,
@@ -143,5 +180,20 @@ def verify_tables(bom, pnp, design, obs, *, mounting=None):
             row["SMD"] == ("Yes" if mode == "surface" else "No"), "贴装类型不符：" + ref
         )
         modes[mode].append(ref)
+        if system:
+            placements[ref] = {
+                "code": p["code"],
+                "side": row["Layer"],
+                "angle": int(row["Rotation"]),
+                "center_mm": _point(row, "Mid"),
+                "pad_mm": _point(row, "Pad"),
+                "first": first,
+                "mode": mode,
+                "pads": int(row["Pins"]),
+            }
     check(seen == parts.keys(), "坐标表漏件：" + ", ".join(sorted(parts.keys() - seen)))
-    return {"parts": len(seen), "materials": groups, "mounting": modes}
+    result = {"parts": len(seen), "materials": groups, "mounting": modes}
+    if system:
+        result["placements"] = placements
+        result["board_mm"] = list(design["board_mm"])
+    return result

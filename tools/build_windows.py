@@ -82,6 +82,9 @@ def build():
         ]
         for pattern in (
             "assembly_page.html",
+            "case_guide.html",
+            "pcb_atlas.html",
+            "system_handoff.html",
             "station_profiles.json",
             "desk/*.html",
             "desk/*.js",
@@ -92,6 +95,7 @@ def build():
             "eda/*.js",
             "skills/board_step.py",
             "skills/case_step.py",
+            "skills/system_case.py",
             "skills/pcba_step.py",
             "skills/explode.py",
             "skills/fit_step.py",

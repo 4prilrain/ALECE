@@ -49,13 +49,34 @@ function localModel() {
   return isLoopback(env?.settings.profiles.find(p => p.id === selected)?.base_url);
 }
 async function call(op, params = {}) {
+  // A brief disconnect after drawing began must not cause another write or
+  // model call. Only the following local, read-only queries may be repeated.
+  const waits = ["progress", "result", "home"].includes(op)
+    ? [500, 1200, 2500, 5000, 8000]
+    : [];
+  for (let i = 0; ; ++i) {
+    try {
+      return await requestOnce(op, params);
+    } catch (error) {
+      if (!error.disconnected || i >= waits.length) throw error;
+      const status = $("#status p");
+      if (status) status.textContent = "正在恢复本机连接，只查询原任务进度，不会重复提交。";
+      await new Promise(resolve => setTimeout(resolve, waits[i]));
+    }
+  }
+}
+async function requestOnce(op, params) {
   let data;
-  const catalog = (op === "prepare_study" && params.controls) || op === "plan_design" || op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
+  const catalog = (op === "prepare_study" && params.controls) || op === "prepare_system" || op === "plan_design" || op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
   const profile = op === "preview" && env.settings.profiles.find((p) => p.id === params.provider);
   const previewSeconds = profile && isLoopback(profile.base_url) ? 235 : 90;
-  const controller = catalog || op === "preview" ? new AbortController() : null;
+  // A server thread can run out of memory before sending headers. A pending
+  // fetch would otherwise strand the view even after the editor has closed.
+  // Only bound these read-only queries. Never time out and replay a write.
+  const readMs = op === "progress" ? 12000 : (op === "home" || op === "result") ? 120000 : 0;
+  const controller = catalog || op === "preview" || readMs ? new AbortController() : null;
   const timeout = controller
-    ? setTimeout(() => controller.abort(), catalog ? 360000 : previewSeconds * 1000)
+    ? setTimeout(() => controller.abort(), readMs || (catalog ? 360000 : previewSeconds * 1000))
     : null;
   try {
     const r = await fetch("/api/" + op, {
@@ -66,13 +87,15 @@ async function call(op, params = {}) {
     });
     data = await r.json();
   } catch {
-    if (controller?.signal.aborted)
+    if (controller?.signal.aborted && !readMs)
       throw Error(
         catalog
           ? "等待器件库超时。请先核对 EDA 会话，未自动重试。"
           : `等待预览超过 ${previewSeconds} 秒，已停止等待。输入已保留，未发起绘图。`,
       );
-    throw Error("工作台连接已断开。请重新打开，在“本地版本”检查保存状态。");
+    const failure = Error("工作台连接已断开。请重新打开，在“本地版本”检查保存状态。");
+    failure.disconnected = true;
+    throw failure;
   } finally {
     if (timeout) clearTimeout(timeout);
   }
@@ -195,7 +218,9 @@ function showCanvas() {
     el.innerHTML = projectCanvas(draft);
     if (draft?.study || draft?.product && draft.pages) {
       const img=$('#studyPreview');
-      img.onclick=()=>img.classList.toggle('enlarged');
+      zoom = nativePreview(img);
+      for (const page of $all(".native-view [data-act=studyPage]"))
+        page.setAttribute("aria-pressed",page.dataset.value === "0");
     }
     if (draft?.pad_review) mountPads(draft.pad_review, draft.io_trial);
     return;
@@ -702,10 +727,15 @@ function resetChat() {
 function showStatus(job) {
   const steps = [
     ["validate", "核对方案"],
-    ...(job.id.startsWith("product-") ? [["lookup","嘉立创查库"],["design","绘制原理图与 PCB"],["route","原生布线"],["verify","独立重开核对"],["audit","生成固件和外壳"],["export","制造预审"]] : job.id.startsWith("study-") ? [
-        ["design", "绘制原理图和 PCB 布局"],
-        ["route", "写入走线"],
+    ...(job.id.startsWith("product-") ? [["lookup","嘉立创查库"],["design","绘制原理图与 PCB"],["route","原生布线"],["verify","独立重开核对"],["audit","复核工程与生成选项"],["export","制造预审"]] : job.id.startsWith("study-") ? [
+        ["design", job.keep_routing ? "核对新板厚与原版布线" : job.keep_routing === false ? "复用原理图并重新布局" : "绘制原理图和 PCB 布局"],
+        ...(job.keep_routing ? [] : [["route", "写入走线"]]),
         ["verify", "重开工程并核对图纸"],
+        ...(job.outputs?.case ? [["case", "生成外壳设计"]] : []),
+        ...(job.outputs?.case_check ? [["case_check", "FreeCAD 装配检查"]] : []),
+        ...(job.outputs?.firmware ? [["firmware", "生成固件源码"]] : []),
+        ...(job.outputs?.compile ? [["compile", "编译固件"]] : []),
+        ...(job.pcb_files ? [["export", "核对 PCB 资料并打包"]] : []),
       ] : job.id.startsWith("fab-")
       ? [
           ["design", "导出制板和装配文件"],
@@ -730,8 +760,25 @@ function showStatus(job) {
     ...(job.id.startsWith("station-") ? [["assembly", "核对装配"]] : []),
   ];
   const n = steps.findIndex(([k]) => k === job.stage);
+  const elapsed = Number.isInteger(job.elapsed_seconds)
+    ? tr(`已用时 ${Math.floor(job.elapsed_seconds / 60)} 分 ${job.elapsed_seconds % 60} 秒`,
+         `Elapsed ${Math.floor(job.elapsed_seconds / 60)} min ${job.elapsed_seconds % 60} s`) : "";
+  const written = Number.isInteger(job.written_sheets) && job.expected_sheets
+    ? tr(`已看到 ${job.written_sheets} / ${job.expected_sheets} 个图页文件，等待重开核对`,
+         `${job.written_sheets} / ${job.expected_sheets} sheet files found, awaiting verification`) : "";
+  const parts = Number.isInteger(job.written_parts) && job.expected_parts
+    ? tr(`已读到 ${job.written_parts} / ${job.expected_parts} 个器件位号`,
+         `${job.written_parts} / ${job.expected_parts} designators found`) : "";
+  const waiting = job.stage === "design" && Number.isInteger(job.expected_pads)
+    && (job.keep_routing === false || (job.expected_sheets && job.written_sheets === job.expected_sheets
+        && (!job.expected_parts || job.written_parts === job.expected_parts)));
+  const transfer = waiting ? tr(
+    `部分工程导入 PCB 需要约 5 分钟。等待嘉立创 EDA 返回后，将自动核对 ${job.expected_pads} 个焊盘并重开工程。`,
+    `Some imports take about 5 minutes. After LCEDA responds, we'll verify all ${job.expected_pads} pads and reopen the project automatically.`
+  ) : "";
+  const detail = [elapsed, written, parts].filter(Boolean).join(" · ");
   $("#next").innerHTML =
-    `<div id="status"><h3>正在生成独立版本</h3><ol>${steps.map(([k, t], i) => `<li class="${i === n ? "now" : i < n ? "done" : ""}">${t}</li>`).join("")}</ol><p>${esc(job.message)}</p><small>关闭窗口不会取消保存。请勿重复生成。</small></div>`;
+    `<div id="status"><h3>正在生成独立版本</h3><ol>${steps.map(([k, t], i) => `<li class="${i === n ? "now" : i < n ? "done" : ""}">${t}</li>`).join("")}</ol><p>${esc(job.message)}</p>${detail ? `<p class="job-progress">${esc(detail)}</p>` : ""}${transfer ? `<p class="job-transfer">${esc(transfer)}</p>` : ""}<small>关闭窗口不会取消保存。请勿重复生成。</small></div>`;
   $("#log").scrollTop = $("#log").scrollHeight;
 }
 async function watch(job) {
@@ -746,7 +793,7 @@ async function watch(job) {
     $("#canvas").innerHTML =
       '<div class="blank">' +
       ic("board") +
-      (job.id.startsWith("product-") ? "<h3>正在生成整机设计</h3><p>按同一套按键与接口位置生成电路、程序和外壳。</p></div>" : job.id.startsWith("interface-")
+      (job.id.startsWith("product-") ? `<h3>正在生成工程</h3><p>${esc(outputSummary(job.outputs || {}))}</p></div>` : job.id.startsWith("interface-")
         ? "<h3>正在生成信号缓冲子板</h3><p>只画逻辑接口，不包含供电转换或负载驱动。</p></div>"
         : job.id.startsWith("fab-")
         ? "<h3>正在核对制造文件</h3><p>只导出到本地副本，不上传、不下单。</p></div>"
@@ -768,10 +815,16 @@ async function watch(job) {
     env = await call("home");
     syncPreferences();
   } catch (e) {
-    job = { ...job, state: "interrupted", message: e.message };
+    job = { ...job, state: "interrupted", message: e.message, disconnected: e.disconnected };
   }
   building = false;
   lock(false);
+  if (job.disconnected) {
+    // Keep the task identifier for a later refresh even if the project list
+    // itself could not be read. A new design would discard that association.
+    $("#next").innerHTML = `<p role="alert" class="caution">${esc(job.message)} 未重复提交。恢复连接后可从本地版本查看进度。</p>`;
+    return;
+  }
   if (job.id.startsWith('product-') && job.state !== 'review' && job.description) {
     await openVersion(null);
     turns.push({text: job.description, reply: `<p class="caution" role="status">${esc(job.message)}</p>`});
@@ -842,7 +895,7 @@ async function openVersion(id, expected_version = null) {
       turns = [
         {
           text: draft.text,
-          reply: draft.product ? `<p>${esc(draft.message)}</p>` : draft.study ? '<p>'+esc(draft.study.title)+' 已保存。左侧可以切换 PCB 和原理图，打开工程目录可继续编辑。</p>' : draft.fabrication
+          reply: draft.product ? `<p>${esc(draft.message)}</p>` : draft.study ? '<p>'+esc(draft.study.title)+' 已保存。左侧可以切换 PCB 和原理图。'+(packageEdition(draft.preflight?.package) ? '点「新建编辑副本」可在嘉立创 EDA 中继续编辑，保留原件和检查记录。' : '请先复制整个工程，再编辑副本。')+'</p>' : draft.fabrication
             ? "<p>制板文件、物料和坐标与工程一致。请看左侧待确认项，先核对控制板和安装尺寸。这里没有向板厂提交任何文件。</p>"
             : draft.placement?.routed
             ? `<p>已重开核对 ${draft.placement.nets} 个网络、${draft.placement.pads} 个焊盘，零飞线。还需要制造文件检查和实物验证。</p>`
@@ -953,8 +1006,8 @@ function action(a, v) {
   if (a === "unpick") return pickPart(null);
   if (a === "stopPilot") return stopPilot();
   if (busy || !env) return;
-  if (!allowed("parts") && ["designWords", "designOutline", "inputStudy", "lookupParts", "checkIO", "partDialog", "measureDialog"].includes(a)) return permissionSettings("parts");
-  if (!allowed("draw") && ["start", "inputStudy", "prepareStudy", "modelStudy", "prepareLayout", "prepareRoute", "prepareFab", "prepareInterface", "prepareSheet", "preparePads"].includes(a)) return permissionSettings("draw");
+  if (!allowed("parts") && ["designWords", "designOutline", "inputStudy", "lookupParts", "checkIO", "partDialog", "measureDialog", "prepareSystem"].includes(a)) return permissionSettings("parts");
+  if (!allowed("draw") && ["start", "inputStudy", "prepareStudy", "prepareSystem", "modelStudy", "prepareLayout", "prepareRoute", "prepareFab", "prepareInterface", "prepareSheet", "preparePads"].includes(a)) return permissionSettings("draw");
   switch (a) {
     case "origin":
       if (viewed?.origin)
@@ -971,6 +1024,8 @@ function action(a, v) {
       return locally(v);
     case "inspectPcb":
       return inspectPcb();
+    case "receivePcb":
+      return receivePcb();
     case "tools":
       return tools();
     case "settings":
@@ -1089,6 +1144,47 @@ function action(a, v) {
       return designFromWords();
     case 'designOutline':
       return designFromOutline();
+    case 'prepareSystem':
+      return prepareSystem();
+    case 'reviewSystem':
+      if (!allowed("draw")) return permissionSettings("draw");
+      return reviewSystem();
+    case 'recoverCase':
+      if (!allowed("draw")) return permissionSettings("draw");
+      return recoverCase();
+    case 'copyPcbProject':
+      return copyPcbProject();
+    case 'pcbPackage':
+      if (!busy && draft?.preflight?.package?.status === "verified")
+        return call("preflight_folder", {name:draft.id, expected_version:draft.version, package:true});
+      return;
+    case 'pcbExplorer':
+      return openPinExplorer();
+    case 'studyDetails': {
+      const section = $("#manufacturingReview");
+      if (section) {
+        section.tabIndex = -1;
+        section.focus({preventScroll:true});
+        section.scrollIntoView({block:"start"});
+      }
+      return;
+    }
+    case 'revisePcb':
+      if (!allowed("draw")) return permissionSettings("draw");
+      return revisePcb();
+    case 'comparePcb':
+      return comparePcb();
+    case 'rebuildPcb':
+      if (!allowed("draw")) return permissionSettings("draw");
+      return rebuildPcb();
+    case 'preflightFolder':
+      if (draft?.preflight?.status === "review")
+        return call("preflight_folder", {name:draft.id, expected_version:draft.version});
+      return;
+    case 'findPlacement':
+      if (!busy && draft?.preflight?.status === "review" && draft.preflight.placements)
+        showPlacement(draft.preflight);
+      return;
     case 'inputStudy':
       return prepareStudy(false, true);
     case 'modelStudy':
@@ -1099,7 +1195,10 @@ function action(a, v) {
       if (!draft?.pages) return;
       const image = $('#studyPreview');
       image.src = [draft.layout,...draft.pages][Number(v)] || draft.layout;
-      image.classList.remove('enlarged');
+      for (const page of $all(".native-view [data-act=studyPage]"))
+        page.setAttribute("aria-pressed",page.dataset.value === v);
+      image.alt = Number(v) ? "原理图 · 第 "+Number(v)+" 页" : "嘉立创 EDA 中的 PCB";
+      zoom?.reset?.();
       return;
     }
     case "prepareInterface":

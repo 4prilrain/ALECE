@@ -9,7 +9,7 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
-from . import component_preferences, primary_sources
+from . import component_preferences, jlc_specs, primary_sources
 from .requirements import negated
 
 INDEX = Path(__file__).with_name("skills") / "easyeda-index.json"
@@ -48,6 +48,31 @@ def _supplement():
         return None
 
 
+def _process_matches(query, documents, normalize):
+    """Allow a list of process topics without widening a component lookup."""
+    words = {
+        normalize(word)
+        for word in re.split(r"[\s,，、]+", query)
+        if word and normalize(word) not in ("嘉立创", "jlc")
+    }
+    if not words or any(len(w) < 2 for w in words):
+        return []
+    hits = []
+    found = set()
+    for doc in documents:
+        if doc["kind"] != "process" or not doc["url"].startswith(
+            "https://www.jlc.com/"
+        ):
+            continue
+        text = normalize(doc["title"] + " " + doc["notes"])
+        if common := {w for w in words if w in text}:
+            hits.append((len(common), doc))
+            found.update(common)
+    if found != words:
+        return []
+    return [doc for _, doc in sorted(hits, key=lambda pair: -pair[0])]
+
+
 def search(query):
     """Read-only discovery. A catalog hit is never a verified library result."""
 
@@ -61,8 +86,11 @@ def search(query):
     def matches(*values):
         return any(key in normalize(v) for v in values if v)
 
-    primary = [d for d in primary_sources.documents() if matches(*d.values())]
-    primary.extend(d for d in primary_sources.catalog_cards() if matches(*d.values()))
+    primary = [d for d in primary_sources.catalog_cards() if matches(*d.values())]
+    documents = primary_sources.documents()
+    primary.extend(d for d in documents if matches(*d.values()))
+    if not primary and re.search(r"[\s,，、]", query.strip()):
+        primary.extend(_process_matches(query, documents, normalize))
     data = _supplement()
     result = {
         "primary": primary,
@@ -73,7 +101,8 @@ def search(query):
         else "disabled",
         "parts": [],
         "modules": [],
-        "scope": "官方资料要点优先，编号供查库，不证明库存或实物可用。第三方记录仅供参考。",
+        "scope": jlc_specs.SELECTION_POLICY
+        + "编号供查库，不证明库存或实物可用。第三方记录仅供参考。",
     }
     seen = set()
     for doc in primary:
@@ -122,7 +151,9 @@ def _mentioned(text, name):
 def primary_parts(text):
     return {
         mpn: f"官方资料索引 · {code}，须实时查库核对封装和引脚"
-        for mpn, code in (primary_sources.CODES | component_preferences.CODES).items()
+        for mpn, code in (
+            primary_sources.DOCUMENT_CODES | component_preferences.CODES
+        ).items()
         if _mentioned(text, mpn) or _mentioned(text, code)
     }
 

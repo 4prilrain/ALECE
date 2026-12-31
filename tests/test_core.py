@@ -10,11 +10,66 @@ from unittest.mock import patch
 from alece.core import Core, propose_core
 from alece.core_verify import contract, inspect_core
 from alece.host import allocate
-from alece.sheet import Sheet, preflight
+from alece.sheet import Sheet, preflight, symbol_bounds
 from alece.workflow import approved, plan_core, read
 
 CAT = read(Path(__file__).with_name("host-catalog.json"))
 FRAME = {"inner": [10, 10, 1160, 815], "tables": [[460, 10, 1160, 190]]}
+
+
+class SymbolGeometry(TestCase):
+    def test_missing_bounds_uses_explicit_strokes_pins_and_hidden_labels(self):
+        symbol = {
+            "CANVAS": [("sheet", {"originX": 0, "originY": 0, "yAxisDirection": "up"})],
+            "PART": [("unit", {})],
+            "POLY": [
+                (
+                    "stroke",
+                    {
+                        "partId": "unit",
+                        "points": [{"x": -4, "y": -1}, {"x": 0, "y": 9}],
+                        "strokeWidth": 2,
+                        "strokeStyle": "SOLID",
+                        "fillStyle": "NONE",
+                    },
+                )
+            ],
+            "PIN": [
+                (
+                    "contact",
+                    {
+                        "partId": "unit",
+                        "display": True,
+                        "pinShape": "NONE",
+                        "x": 12,
+                        "y": 0,
+                        "length": 7,
+                        "rotation": 180,
+                    },
+                )
+            ],
+            "ATTR": [
+                ("name", {"partId": "unit", "keyVisible": False, "valueVisible": False})
+            ],
+        }
+        self.assertEqual(symbol_bounds(symbol, "unit", {}), [-5, -2, 12.5, 10])
+        for key, field, value in (
+            ("POLY", "points", [{"x": 0, "y": 0, "arc": 1}, {"x": 1, "y": 3}]),
+            ("CANVAS", "originX", 20),
+            ("PIN", "rotation", 30),
+            ("ATTR", "valueVisible", True),
+            ("POLY", "strokeWidth", float("nan")),
+            ("POLY", "partId", "other"),
+        ):
+            altered = deepcopy(symbol)
+            altered[key][0][1][field] = value
+            with self.subTest(key=key, field=field), self.assertRaises(ValueError):
+                symbol_bounds(altered, "unit", {})
+        with self.assertRaises(ValueError):
+            symbol_bounds({**symbol, "ARC": [("curve", {})]}, "unit", {})
+        for bbox in ([], [0, 0, 1, float("nan")], [1, 2, 0, 3]):
+            with self.assertRaises(ValueError):
+                symbol_bounds(symbol, "unit", {"BBOX": bbox})
 
 
 def station(serial=True):

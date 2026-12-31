@@ -256,14 +256,19 @@ def bindings(hw, items):
     return ports
 
 
-def check_passives(devices):
-    dangling = [
+def open_passives(devices):
+    """Find open two-terminal parts even if other single nets prevent compilation."""
+    return [
         ref
         for ref, part in devices.items()
         if re.fullmatch(r"(?:R|C|L|FB)[0-9]+", ref)
         and len(part["pins"]) == 2
         and None in part["pins"].values()
     ]
+
+
+def check_passives(devices):
+    dangling = open_passives(devices)
     require(not dangling, "载板两端器件不得以 NC 消除断线：" + ",".join(dangling))
 
 
