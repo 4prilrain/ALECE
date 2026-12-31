@@ -1,0 +1,208 @@
+{
+  "format": "alece.public-validation/1",
+  "snapshot_utc": "2026-12-31T22:27:01.708191+00:00",
+  "source_index_sha256": "abafd842a8411b159a7e600cb1587b7cfc2745fb9ac2185f4c630bb46b38fe7c",
+  "base_commit": "11883570ef40a177d619a6e0d0b038023020248b",
+  "scope": "One entry per local journal directory. Includes parent and child processes, negative cases and auxiliary work. Counts are not product acceptance rates.",
+  "journal": {
+    "records": 3491,
+    "source_files": 13957,
+    "states": {
+      "zero_exit": 2839,
+      "nonzero_exit": 644,
+      "unconfirmed": 8
+    },
+    "by_start_date_utc": {
+      "2026-12-24": {
+        "zero_exit": 136,
+        "nonzero_exit": 52
+      },
+      "2026-12-25": {
+        "zero_exit": 994,
+        "nonzero_exit": 186
+      },
+      "2026-12-26": {
+        "nonzero_exit": 43,
+        "zero_exit": 200
+      },
+      "2026-12-29": {
+        "zero_exit": 105,
+        "nonzero_exit": 41
+      },
+      "2026-12-30": {
+        "zero_exit": 471,
+        "nonzero_exit": 135
+      },
+      "2026-12-31": {
+        "nonzero_exit": 187,
+        "zero_exit": 933,
+        "unconfirmed": 7
+      },
+      "undated": {
+        "unconfirmed": 1
+      }
+    },
+    "categories": {
+      "other": 669,
+      "metered_session": 205,
+      "unit": 329,
+      "repository": 14,
+      "counterexample": 141,
+      "eda_record": 148,
+      "lint": 344,
+      "format": 302,
+      "static": 36,
+      "alece_cli": 29,
+      "render": 14,
+      "model_usage": 169,
+      "review_check": 102,
+      "source_snapshot": 315,
+      "check_script": 205,
+      "node_script": 15,
+      "lceda_cli": 22,
+      "board_record": 17,
+      "reference": 24,
+      "repack": 119,
+      "case_audit": 46,
+      "reopen": 94,
+      "batch": 43,
+      "quality_batch": 88,
+      "unknown": 1
+    }
+  },
+  "release": {
+    "order_ready": false,
+    "physical_verified": false,
+    "stock_verified": false,
+    "factory_checked": false,
+    "approved_for_fabrication": false,
+    "approved_for_power_on": false
+  },
+  "data_files": {
+    "attention.csv": {
+      "rows": 652,
+      "bytes": 106233,
+      "sha256": "e4b150d4dcd3ff3dde8f02dfa59b1b4118f20e78ab4b9d764ac3b6bd7f38d780"
+    },
+    "batches.csv": {
+      "rows": 399,
+      "bytes": 23742,
+      "sha256": "79de0207b17f9f8ceff7795059dfcc074ec0228c370e7e49173b46c5a95fa780"
+    },
+    "board-checks.csv": {
+      "rows": 906,
+      "bytes": 85908,
+      "sha256": "0b5a7083bd3d483f31e449aff2cbdae8c5422278e09c8c12ebaa63203b4185c2"
+    },
+    "designs.csv": {
+      "rows": 367,
+      "bytes": 32499,
+      "sha256": "a2d72ef6752f04bbfc1eb3d7ea30857de723b9a331a54ebabff40c6fa5ac899d"
+    },
+    "early-designs.csv": {
+      "rows": 39,
+      "bytes": 4790,
+      "sha256": "ef4d2fae5476f4a2a3ff1bedd58ceb4178e8db0176030b5dd386466d3434914c"
+    },
+    "early-model-events.csv": {
+      "rows": 306,
+      "bytes": 44426,
+      "sha256": "33124029b2f2ce23d888e35e94a48af6becd96ca441e5cc05463e3f8d381f6a5"
+    },
+    "early-observations.csv": {
+      "rows": 6,
+      "bytes": 805,
+      "sha256": "3e176b5d9a78a93fd8e55dfd3bc85d15bc6adb580a855fb313a8b6fdaf29c3bf"
+    },
+    "journal.csv": {
+      "rows": 3491,
+      "bytes": 469135,
+      "sha256": "6833a6d7363264d12bf821155bebd6cb1d6d3d56af7ee1f194e5408d9767963a"
+    },
+    "log-metrics.csv": {
+      "rows": 933,
+      "bytes": 37687,
+      "sha256": "3678ec1a1ca762321efc59ebe4dec6a269c05d99de75100d7c9e648f07d6a61c"
+    },
+    "model-events.csv": {
+      "rows": 1979,
+      "bytes": 181072,
+      "sha256": "554f5a548a20a06a00e254fab32f08703ab07ec6db7bebcc59477cdb99477d23"
+    },
+    "observations.csv": {
+      "rows": 642,
+      "bytes": 37342,
+      "sha256": "4a48dd7bf10738060c95042a84846210a4d1e078d12cfd6d8a320093301bcc07"
+    },
+    "qa.csv": {
+      "rows": 1492,
+      "bytes": 125351,
+      "sha256": "b5fcd03838cf9075b6a3a0b747b6a9a10392cbb755c2810be27cba48a72ccabd"
+    },
+    "receipts/2026-12-24.jsonl": {
+      "rows": 188,
+      "bytes": 121341,
+      "sha256": "55469881fc6ac90559b86457ec9078df67ac928254d93d83d32d2a0747320766"
+    },
+    "receipts/2026-12-25.jsonl": {
+      "rows": 1180,
+      "bytes": 760456,
+      "sha256": "0bdfe0b464e9c197f00630259b80e10a2b81dfce988cfb0a92c00c19ed198cb8"
+    },
+    "receipts/2026-12-26.jsonl": {
+      "rows": 243,
+      "bytes": 156743,
+      "sha256": "07d66dd3da8a8f3ad64d9cab4769d9431937da9ffb40523db4949800b48f7cc5"
+    },
+    "receipts/2026-12-29.jsonl": {
+      "rows": 146,
+      "bytes": 94210,
+      "sha256": "0a368fa559bee5cbee823258bba6485f4cb88edf574677058f73804e4d3b3f3f"
+    },
+    "receipts/2026-12-30.jsonl": {
+      "rows": 606,
+      "bytes": 390563,
+      "sha256": "0e8bd2f44dc9852cd604b7dc56c25576924171a9b66084478d537f38fd1c8fbe"
+    },
+    "receipts/2026-12-31.jsonl": {
+      "rows": 1127,
+      "bytes": 725999,
+      "sha256": "095ba9f14a0eb05c9eab86d09947946619fd2c86893bb06bcef3d2b71493b960"
+    },
+    "receipts/undated.jsonl": {
+      "rows": 1,
+      "bytes": 606,
+      "sha256": "03ef6de9d999931f380b28aad9c1ae840b4772fd3b5f733c86e940a819fe7353"
+    },
+    "reviews.csv": {
+      "rows": 511,
+      "bytes": 45806,
+      "sha256": "3d846e23727f92bbd4661281dd68424c49bbcdc8647bacdb6ddffbaaadc761f5"
+    },
+    "route-attempts.csv": {
+      "rows": 447,
+      "bytes": 25556,
+      "sha256": "97f310dfb50ce6a8f04e61086f116b5384637cedf805ac65563add56925c65dc"
+    },
+    "routing.csv": {
+      "rows": 507,
+      "bytes": 24654,
+      "sha256": "198727caa449410ed0814bd95480d078efce7d4f0061bb323562b59957d83e54"
+    },
+    "sessions.csv": {
+      "rows": 390,
+      "bytes": 80304,
+      "sha256": "9f3d458387e35f943bb1395778d1b7fda41f881c2f3d52c493792c011ffe0dbd"
+    },
+    "source-hashes.csv": {
+      "rows": 3148,
+      "bytes": 327416,
+      "sha256": "20511404eefc5d6024bc5d65205cba3876c8f83b3b11a82cb16d802c27bf40c5"
+    },
+    "standalone-logs.csv": {
+      "rows": 1460,
+      "bytes": 171616,
+      "sha256": "ad72277c07f05bdc987b0e47e17bd7654dae6bb90e2a0f48c2e99ea82959333a"
+    }
+  }
+}
