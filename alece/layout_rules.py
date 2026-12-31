@@ -1,7 +1,10 @@
 """Physical layout checks on live LCEDA measurements, independent of netlist/DRC."""
 
+import itertools
 from collections import Counter
 from math import hypot, isfinite
+
+from . import som_catalog
 
 # Espressif ESP32-WROOM-32E/32UE v2.1, Fig. 13 (32E only). Dimensions in mm.
 WROOM = ("ESP32-WROOM-32E-N4", "C701341", "SMD,25.5x18mm")
@@ -10,6 +13,30 @@ END_TO_PAD = 7.49
 # ALECE layout margins, not specifications from the manufacturer.
 EDGE_MARGIN = 0.30
 BYPASS_LIMIT = 4.0
+SYSTEM_LAYOUT_VERSION = 17
+
+
+def system_layout(spec, *, since=2):
+    """Only known versions may opt into a saved geometry or review contract."""
+    version = spec.get("layout_version")
+    return type(version) is int and since <= version <= SYSTEM_LAYOUT_VERSION
+
+
+def carrier_conflict(model, footprint=None):
+    """Can a fully overhanging antenna coexist with the measured outermost land?"""
+    module = som_catalog.CATALOG.get(model)
+    if not module or not module.edge_copper:
+        return None
+    measured, projection = module.edge_copper
+    if footprint is not None and footprint != measured:
+        return None
+    clearance = module.antenna_to_pad - projection
+    if clearance < EDGE_MARGIN:
+        return (
+            f"{model} 当前库封装的天线完全伸出时，最外焊盘距板边最多 "
+            f"{clearance:.5f} mm，低于 {EDGE_MARGIN:.2f} mm。"
+        )
+    return None
 
 
 class LayoutError(ValueError):
@@ -36,6 +63,14 @@ def radio(parts):
     if not candidates:
         return None
     part = candidates[0]
+    if len(candidates) == 1 and (module := som_catalog.CATALOG.get(part["mpn"])):
+        _check(
+            (part["code"], part["package"], part.get("labels"))
+            == (module.code, module.package, module.pins)
+            and module.land,
+            "模组脚表与天线资料不一致。",
+        )
+        return part
     _check(
         len(candidates) == 1
         and (part["mpn"].upper(), part["code"], part["package"]) == WROOM,
@@ -46,8 +81,11 @@ def radio(parts):
 
 def bypass(parts, chip):
     # Resolve by actual pin nets, not by designator, order or the string "VCC".
-    v, g = chip["pins"].get("2"), chip["pins"].get("1")
-    return next(
+    feed = next(
+        (n for n, label in chip.get("labels", {}).items() if label == "3V3"), "2"
+    )
+    v, g = chip["pins"].get(feed), chip["pins"].get("1")
+    return min(
         (
             p
             for p in parts
@@ -57,7 +95,8 @@ def bypass(parts, chip):
             and p.get("nominal") == "100nF"
             and set(p["pins"].values()) == {v, g}
         ),
-        None,
+        key=lambda p: p.get("local_pin") != chip["ref"] + "." + feed,
+        default=None,
     )
 
 
@@ -92,16 +131,50 @@ def check_rectangle(outlines, size):
     )
 
 
+def right_angle(value):
+    """LCEDA pad angles may be signed floats even for an exact quarter turn."""
+    _check(
+        type(value) in (int, float) and isfinite(value) and abs(value) <= 360,
+        "焊盘角度异常",
+    )
+    angle = round(value / 90) * 90
+    _check(abs(angle - value) < 1e-8, "焊盘不是直角朝向")
+    return angle % 360
+
+
 def _bounds(pad):
+    angle = right_angle(
+        pad.get("rotation", 0) if pad["shape"][0] == "POLYGON" else pad["rotation"]
+    )
+    if pad["shape"][0] == "POLYGON":
+        # Host polygons are already in absolute board coordinates.
+        kind, polygon = pad["shape"]
+        x, y, cmd, *rest = polygon
+        _check(
+            cmd == "L"
+            and len(rest) >= 6
+            and len(rest) % 2 == 0
+            and rest[-2:] == [x, y],
+            "多边形焊盘未闭合",
+        )
+        xs = [_mm(v) for v in [x, *rest[::2]]]
+        ys = [_mm(v) for v in [y, *rest[1::2]]]
+        _check(
+            min(xs) < _mm(pad["x"]) < max(xs) and min(ys) < _mm(pad["y"]) < max(ys),
+            "多边形焊盘坐标不符",
+        )
+        return (
+            (min(xs) + max(xs)) / 2,
+            (min(ys) + max(ys)) / 2,
+            (max(xs) - min(xs)) / 2,
+            (max(ys) - min(ys)) / 2,
+        )
     kind, width, height, *_ = pad["shape"]
     _check(
-        kind in ("RECT", "ELLIPSE", "OVAL")
-        and pad["rotation"] in (0, 90, 180, 270)
-        and width > 0
-        and height > 0,
+        kind in ("RECT", "ELLIPSE", "OVAL") and width > 0 and height > 0,
         "焊盘形状或角度未知，无法确认板边余量。",
     )
-    if pad["rotation"] % 180:
+    if angle % 180:
         width, height = height, width
     return _mm(pad["x"]), _mm(pad["y"]), _mm(width) / 2, _mm(height) / 2
 
@@ -190,14 +263,46 @@ def _measure(parts, chip, size, obs):
             "焊盘与设计的引脚网络不一致。",
         )
     module = rows[chip["ref"]]
-    evidence = _antenna(module)
+    profile = som_catalog.CATALOG.get(chip["mpn"])
+    supply_pin = "2"
+    if profile:
+        anchor, dx, dy, fy, inset = profile.land
+        supply_pin = next(n for n, label in profile.pins.items() if label == "3V3")
+        x, y, angle = module["at"]
+        pads = module["geometry"]
+        _check(
+            module["side"] == 1 and angle == 0 and all(p["layer"] == 1 for p in pads),
+            "天线须在顶层零度",
+        )
+        expected = Counter(profile.pins.keys())
+        if profile.split_ground:
+            expected[str(profile.split_ground)] = 9
+        _check(Counter(p["number"] for p in pads) == expected, "模组多焊盘数量不符")
+        pos = {p["number"]: (_mm(p["x"] - x), _mm(p["y"] - y)) for p in pads}
+        _check(
+            abs(pos[anchor][1] - dy) < 0.03
+            and abs(pos["1"][0] - dx) < 0.03
+            and abs(pos[supply_pin][1] - fy) < 0.03
+            and abs(pos[supply_pin][0] - dx) < 0.03,
+            "天线锚点不符",
+        )
+        measured = size[1] - _mm(y) - pos[anchor][1]
+        _check(abs(measured - inset) < 0.03, "天线与板边位置不符")
+        # Figures 11-1. The MINI uses 11.2 body length and 9.8 mm between pad centres.
+        gap = profile.antenna_to_pad - measured
+        _check(gap >= 0, "天线没有完全伸出板边")
+        evidence = {"antenna_gap_mm": round(gap, 3)}
+    else:
+        evidence = _antenna(module)
     evidence.update(check_clearance(rows.values(), obs["mounts"], size))
     if "pins" in chip:
         cap = bypass(parts, chip)
         _check(cap is not None, "未找到跨接模组 3V3 和 GND 的 100 nF 去耦电容。")
-        supply = chip["pins"]["2"]
+        supply = chip["pins"][supply_pin]
         (power,) = [
-            p for p in module["geometry"] if p["number"] == "2" and p["net"] == supply
+            p
+            for p in module["geometry"]
+            if p["number"] == supply_pin and p["net"] == supply
         ]
         (feed,) = [p for p in rows[cap["ref"]]["geometry"] if p["net"] == supply]
         distance = hypot(*(_mm(feed[k]) - _mm(power[k]) for k in ("x", "y")))
@@ -208,20 +313,190 @@ def _measure(parts, chip, size, obs):
     return evidence
 
 
-def validate(parts, size, obs):
+def validate(parts, size, obs, *, reserve_posts=False):
     """Require positive evidence. Run both before routing and after closing/reopening."""
     try:
         chip = radio(parts)
         if chip is None:
             return None
         evidence = _measure(parts, chip, size, obs)
+        if reserve_posts:
+            from . import jlc_process
+
+            try:
+                evidence["supports"] = jlc_process.post_clearance(
+                    obs["placed"],
+                    obs["mounts"],
+                    size,
+                    obs.get("copper", {}).get("vias", ()),
+                )
+            except ValueError as exc:
+                raise LayoutError(str(exc)) from exc
+        if any(p.get("keycap") for p in parts):
+            from . import control_panel
+
+            try:
+                evidence["controls"] = control_panel.measure(
+                    parts, size, obs, legacy=not reserve_posts
+                )
+            except ValueError as exc:
+                raise LayoutError(str(exc)) from exc
     except LayoutError:
         raise
     except (TypeError, ValueError, KeyError, IndexError, OverflowError, AttributeError):
         raise LayoutError("缺少可信的板框或焊盘数据，无法确认天线悬空。") from None
     return {
-        "rule": "wroom-32e-left-v1",
+        "rule": "som-top-v1"
+        if chip["mpn"] in som_catalog.CATALOG
+        else "wroom-32e-left-v1",
         "passed": True,
         **evidence,
         "message": f"天线区已完全伸出底板，内缘离板边 {evidence['antenna_gap_mm']:.2f} mm。仅核对布局，未验证射频性能。",
     }
+
+
+def polygon_guards(layout, *, land_margin_mm=0.0):
+    out = []
+    for row in layout["placed"]:
+        for pad in row["geometry"]:
+            if pad["layer"] in (1, 2) and pad["shape"][0] == "POLYGON":
+                x, y, a, b = _bounds(pad)
+                out.append(
+                    [
+                        3 - pad["layer"],
+                        x / 0.0254,
+                        y / 0.0254,
+                        (a + land_margin_mm) / 0.0254,
+                        (b + land_margin_mm) / 0.0254,
+                    ]
+                )
+    return out
+
+
+def plated_slot_guards(layout, margin_mm, *, land_margin_mm=None):
+    """Conservative drill envelopes in board axes, in mil."""
+    out = []
+    for row in layout["placed"]:
+        for pad in row["geometry"]:
+            hole = pad.get("hole")
+            if pad["layer"] != 12 or not hole or hole[0] != "SLOT":
+                continue
+            _, minor, major = hole
+            _check(
+                0 < _mm(minor) < _mm(major)
+                and pad["plated"] is True
+                and row["side"] in (1, 2),
+                "未核实槽孔偏移或镀层",
+            )
+            a, b = minor / 2, major / 2
+            if right_angle(pad["rotation"]) % 180:
+                a, b = b, a
+            # Include the complete offset envelope regardless of the host's local axes.
+            margin = (margin_mm + hypot(_mm(pad["dx"]), _mm(pad["dy"]))) / 0.0254
+            a, b = a + margin, b + margin
+            if land_margin_mm is not None:
+                # A mixed-mount slot has a copper annulus outside its drill.
+                # Keep the original offset envelope even for an asymmetric pad.
+                x, y, w, h = _bounds(pad)
+                a = max(a, (abs(x - _mm(pad["x"])) + w + land_margin_mm) / 0.0254)
+                b = max(b, (abs(y - _mm(pad["y"])) + h + land_margin_mm) / 0.0254)
+            out.append([3 - row["side"], pad["x"], pad["y"], a, b])
+    return out
+
+
+def slot_clearance(layout, margin_mm):
+    """Account for the part of a plated slot outside the router's circular drill."""
+    envelopes = iter(plated_slot_guards(layout, margin_mm))
+    clearance = margin_mm
+    for row in layout["placed"]:
+        for pad in row["geometry"]:
+            hole = pad.get("hole")
+            if pad["layer"] == 12 and hole and hole[0] == "SLOT":
+                _, _, _, a, b = next(envelopes)
+                clearance = max(clearance, _mm(max(a, b) - hole[1] / 2))
+    return clearance
+
+
+def mixed_slot_guards(layout, margin_mm, *, land_margin_mm=None):
+    """Keep vias out of slots on the back of mixed-mount footprints.
+
+    A through-hole-only part must be allowed to route from either side.
+    The native hole clearance alone does not protect mixed-pad ground drops.
+    """
+    mixed = {
+        "placed": [
+            row
+            for row in layout["placed"]
+            if any(p["layer"] == row["side"] for p in row["geometry"])
+        ]
+    }
+    return plated_slot_guards(mixed, margin_mm, land_margin_mm=land_margin_mm)
+
+
+def polygon_spines(layout, supplies=()):
+    """Give the router actual same-net copper within rectangular polygon pads.
+
+    The native router sometimes treats only a polygon's phantom drill as an
+    obstacle. A rounded track inscribed in the land preserves its real outline.
+    Do not infer copper inside a cutout, a diagonal pad or a narrow neck.
+    """
+    out = []
+    for row in layout["placed"]:
+        for pad in row["geometry"]:
+            if (
+                pad["layer"] not in (1, 2)
+                or pad["shape"][0] != "POLYGON"
+                or not pad.get("net")
+                or pad["net"] in supplies
+            ):
+                continue
+            x, y, a, b = [v / 0.0254 for v in _bounds(pad)]
+            px, py, _, *rest = pad["shape"][1]
+            points = [(px, py), *zip(rest[::2], rest[1::2])]
+            # Reject any edge that could enter the inset rectangle. An interior
+            # centre and a border-only ring imply the entire inset is copper.
+            if not all(
+                min(u, s) >= x + a - 0.1
+                or max(u, s) <= x - a + 0.1
+                or min(v, t) >= y + b - 0.1
+                or max(v, t) <= y - b + 0.1
+                for (u, v), (s, t) in itertools.pairwise(points)
+            ):
+                continue
+            crossings = sum(
+                (v > y) != (t > y) and u + (s - u) * (y - v) / (t - v) > x
+                for (u, v), (s, t) in itertools.pairwise(points)
+            )
+            # A wide supply track can move during power optimization. Keep
+            # the obstacle in its neighbours and let that class escape freely.
+            width = int(2 * min(a, b) - 0.4)
+            if crossings != 1 or width < 6 or abs(a - b) < 1:
+                continue
+            dx, dy = max(0, a - b), max(0, b - a)
+            out.append(
+                [pad["net"], pad["layer"], x - dx, y - dy, x + dx, y + dy, width]
+            )
+    return out
+
+
+def drill_risks(obs):
+    """Conservative rectangular envelopes, including same-net via holes."""
+    hits = []
+    for row in obs["placed"]:
+        for p in row["geometry"]:
+            if p["layer"] not in (1, 2):
+                continue
+            x, y, a, b = _bounds(p)
+            for v in obs["copper"]["vias"]:
+                u, t, r = (_mm(v[k]) for k in ("x", "y", "holeDiameter"))
+                _check(r > 0, "过孔直径无效")
+                gap = hypot(max(0, abs(x - u) - a), max(0, abs(y - t) - b)) - r / 2
+                if gap <= 0:
+                    hits.append(
+                        {
+                            "pad": row["ref"] + "." + p["number"],
+                            "via_mm": [u, t],
+                            "clearance_mm": round(gap, 4),
+                        }
+                    )
+    return hits

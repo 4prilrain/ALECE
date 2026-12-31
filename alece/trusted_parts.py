@@ -21,6 +21,39 @@ class Lock(NamedTuple):
 # LCEDA Pro live symbol and footprint readback, 2026-12-22/23. Ordered by pin number starting at first.
 LOCKS = {
     **{
+        model: Lock(
+            code,
+            "UNI-ROYAL(厚声)",
+            "0603",
+            ("1", "2"),
+            r"USB.*串|串阻.*USB",
+            f"{resistance}Ω 0603，USB 差分串阻初选，按收发器资料和实测确认",
+            value=f"{resistance}Ω",
+        )
+        for model, code, resistance in (
+            ("0603WAF220JT5E", "C23345", 22),
+            ("0603WAF330JT5E", "C23140", 33),
+        )
+    },
+    "CL31A476MPHNNNE": Lock(
+        "C96123",
+        "SAMSUNG(三星)",
+        "1206",
+        ("1", "2"),
+        r"隔直|耳机|47[uµ]F",
+        "47µF 1206，核实直流偏置后实际容量",
+        value="47uF",
+    ),
+    "0603WAF100JT5E": Lock(
+        "C22859",
+        "UNI-ROYAL(厚声)",
+        "0603",
+        ("1", "2"),
+        r"耳机|串联",
+        "10Ω 0603",
+        value="10Ω",
+    ),
+    **{
         f"PZ254V-11-{n:02}P": Lock(
             code,
             "XFCN(兴飞)",
@@ -46,6 +79,22 @@ LOCKS = {
         ("ADJ(GND)", "VOUT", "VIN", "VOUT"),
         r"AMS1117",
         "3.3V 稳压，复核两处输出焊盘及散热",
+    ),
+    "TLV1117LV33DCYR": Lock(
+        "C15578",
+        "TI(德州仪器)",
+        "SOT-223",
+        ("ADJ/GND", "OUT", "IN", "OUT"),
+        r"稳压|LDO|regulator",
+        "TI 3.3V 1A LDO。1脚接地，2脚与4脚散热片均接输出，3脚接输入。核实压差、铜面积与温升。",
+    ),
+    "TLV75733PDRVR": Lock(
+        "C2868428",
+        "TI(德州仪器)",
+        "WSON-6(2x2)",
+        ("OUT", "NC", "GND", "EN", "NC", "IN", "EP"),
+        r"稳压|LDO|regulator",
+        "TI 3.3V 1A LDO，裸露焊盘接地。仅用于压差功耗、结温和布局均合适的电源。",
     ),
     "PESD5V0S1BL": Lock(
         "C2912556",
@@ -95,6 +144,14 @@ LOCKS = {
         ("K", "A"),
         r"肖特基|防反|SS14|schottky",
         "肖特基二极管，核对压降和电流",
+    ),
+    "SJ1-3523N": Lock(
+        "C20182914",
+        "Same Sky/CUI",
+        "插件,12x11mm",
+        ("1", "2", "3"),
+        r"耳机|headphone|音频插|TRS",
+        "3.5 mm TRS，1 Sleeve，2 Tip，3 Ring，直插无开关，复核库存",
     ),
     "PJ-320A": Lock(
         "C2884926",
@@ -208,6 +265,16 @@ LOCKS = {
 }
 
 
+# Verified LCEDA land patterns used by rules that can move physical contacts.
+# A matching part number alone cannot authorize a footprint-dependent repair.
+CONTACT_FOOTPRINTS = {
+    "ES8388": "b5a5bce73bb84002bb6aef73b7d9fb4f",
+    "SJ1-3523N": "d2be8dd735d54be496a0c6697e9e8a61",
+    "CL31A476MPHNNNE": "f9883b5edc654f83a19cf28e812ef37d",
+    "0603WAF100JT5E": "50b4943912284dab97752312e589e9e2",
+}
+
+
 def identities():
     custom = component_preferences.custom_codes()
     return {
@@ -231,11 +298,17 @@ def matches(model, report):
     )
 
 
+CONFLICTS = {
+    "PJ-320A": "XKB PJ-320A A1 (2025-03-03) 原厂端子1–4与库 C2884926 端子2–5不一致"
+}
+
+
 def candidates(scope):
     return {
         m: LOCKS[m].purpose
         for m in identities()
-        if not component_preferences.disabled(m)
+        if m not in CONFLICTS
+        and not component_preferences.disabled(m)
         and re.search(LOCKS[m].match, scope, re.IGNORECASE)
     }
 
@@ -243,11 +316,17 @@ def candidates(scope):
 def passive_values():
     yield from component_preferences.passive_values()
     for m in identities():
-        if LOCKS[m].value and not component_preferences.disabled(m):
+        if (
+            LOCKS[m].package == "0603"
+            and LOCKS[m].value
+            and not component_preferences.disabled(m)
+        ):
             yield m, LOCKS[m].value
 
 
 def conflict(model, reason):
+    if model in CONFLICTS:
+        return CONFLICTS[model]
     lock = LOCKS.get(model)
     if not lock or not lock.mhz:
         return None
@@ -259,19 +338,46 @@ def conflict(model, reason):
     return None
 
 
+def passives():
+    for model, label in passive_values():
+        yield "0603", model, label
+    for model in identities():
+        lock = LOCKS[model]
+        if (
+            lock.package != "0603"
+            and lock.value
+            and not component_preferences.disabled(model)
+        ):
+            yield lock.package, model, lock.value
+
+
 def resolve(value):
-    """Only an explicit catalog token selects an enabled 0603 nominal, never prose."""
-    if not isinstance(value, str) or not value.startswith("0603:"):
+    """Only an explicit catalog token selects an enabled package and nominal, never prose."""
+    if not isinstance(value, str) or not re.match(r"^[0-9]{4}:", value):
         return value
     spec = value[5:]
     for unit in ("Ω", "F"):
         target = nominal.value_in_si(spec, unit)
         if target:
-            for model, label in passive_values():
+            for package, model, label in passives():
+                if package != value[:4]:
+                    continue
                 actual = nominal.value_in_si(label, unit)
                 if actual and abs(actual - target) <= target * 1e-12:
                     return model
-    raise ValueError("无匹配的已启用0603规格，请提供完整订货型号：" + value[:32])
+    options = [
+        m
+        for pkg, m, label in passives()
+        for u in ("Ω", "F")
+        if (v := nominal.value_in_si(spec, u))
+        and abs((nominal.value_in_si(label, u) or 0) - v) <= v * 1e-12
+    ]
+    raise ValueError(
+        "封装与标称值不匹配："
+        + value[:32]
+        + "，若允许改封装请使用完整型号："
+        + ",".join(options)
+    )
 
 
 def missing_roles(hardware, items):

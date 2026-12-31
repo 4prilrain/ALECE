@@ -671,6 +671,7 @@ function firstArticle(a, layout) {
 function inspectPcb() {
   const project = draft?.id || base || null;
   dialog('首板核对', `<p class="sub">对照器件图纸和板厂公差，找出可能装不上或焊不牢的地方。只在本机读取，不改变工程。</p>
+    <div class="receive-link">${btn('receivePcb',tr('核对收到的 PCB 资料包','Verify PCB packages'),'outline')}<small>${tr('选择 ZIP 和原始回执，也可以比较两个版本。','Select a ZIP and its receipt, or compare two versions.')}</small></div>
     <form id="pcbReviewForm">
       <label>PCB 文件${project ? '（留空核对当前版本）' : ''}<input type="file" id="pcbInput" accept=".epcb2,.json" ${project ? '' : 'required'}></label>
       <small>${project ? '优先使用此版本保存的嘉立创 EDA 回读。旧版缺少尺寸时，改读同版板文件。' : '嘉立创专业版 .epcb2、observe.json 或通用毫米制板数据'}</small>

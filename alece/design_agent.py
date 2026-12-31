@@ -126,6 +126,18 @@ def normalize_names(nets):
         yield {"name": name, "pins": pins}
 
 
+def terminal_kind(label):
+    """Shared by the strict compiler and diagnostic checks on unfinished wiring."""
+    label = label.upper().replace(".", "").strip()
+    if label in ("NC", "DNC", "NO CONNECT", "N/C"):
+        return "reserved"
+    if label in ("GND", "VSS", "AGND", "DGND", "PGND"):
+        return "ground"
+    if label in ("VDD", "VCC", "VIN", "VBUS", "VDDA", "AVDD", "DVDD", "3V3", "5V"):
+        return "supply"
+    return None
+
+
 def compile_graph(graph, library, *, system=False):
     max_parts, max_nets, max_pins = (96, 192, 768) if system else (12, 40, 120)
     require(
@@ -195,25 +207,10 @@ def compile_graph(graph, library, *, system=False):
                 )
             ref, pin = lookup[token]
             dev = devices[ref]
-            label = dev["labels"][pin].upper().replace(".", "").strip()
-            require(
-                label not in ("NC", "DNC", "NO CONNECT", "N/C"),
-                "禁止接入空脚：" + token,
-            )
-            if label in ("GND", "VSS", "AGND", "DGND", "PGND"):
-                rails.add("ground")
-            if label in (
-                "VDD",
-                "VCC",
-                "VIN",
-                "VBUS",
-                "VDDA",
-                "AVDD",
-                "DVDD",
-                "3V3",
-                "5V",
-            ):
-                rails.add("supply")
+            kind = terminal_kind(dev["labels"][pin])
+            require(kind != "reserved", "禁止接入空脚：" + token)
+            if kind:
+                rails.add(kind)
             require(
                 len(rails) < 2
                 and not (

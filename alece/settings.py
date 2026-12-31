@@ -6,6 +6,7 @@ import os
 import re
 import threading
 from base64 import b64decode, b64encode
+from copy import deepcopy
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
@@ -206,7 +207,7 @@ def validate_options(data, old=None):
     # An absent field is a legacy profile/client. An empty list is intentional.
     if isinstance(data, dict):
         previous = old or defaults()
-        data = {"controllers": previous["controllers"], **data}
+        data = deepcopy({"controllers": previous["controllers"], **data})
     if not isinstance(data, dict) or (set(data) | {"components"}) != set(defaults()):
         raise ConfigError("设置项不完整，请重新打开设置。")
     try:
@@ -249,6 +250,8 @@ def validate_options(data, old=None):
         )
     ):
         raise ConfigError("请检查常规设置。")
+    if isinstance(tools, dict):
+        tools.setdefault("platformio", previous["tools"].get("platformio", ""))
     if not isinstance(tools, dict) or set(tools) != set(local_tools.KINDS):
         raise ConfigError("请检查本机工具设置。")
     for kind, value in tools.items():
@@ -259,7 +262,7 @@ def validate_options(data, old=None):
         ):
             raise ConfigError("请选择本机工具的完整安装路径。")
         # A moved installation should not lock users out of all other settings.
-        if old and value and value != old["tools"][kind]:
+        if old and value and value != old["tools"].get(kind):
             normalized = local_tools.checked(kind, value)
             if not normalized:
                 raise ConfigError("未找到匹配的程序，请在本机工具中重新选择。")
@@ -281,13 +284,22 @@ def validate_options(data, old=None):
         "super",
     }
     for key, item in policies.items():
-        if not isinstance(item, dict) or set(item) != set(modes.preset(modes.DEFAULT)):
+        if not isinstance(item, dict) or set(item) | {"outputs"} != set(
+            modes.preset(modes.DEFAULT)
+        ):
             raise ConfigError("工作模式信息不完整。")
         base, flags = item["base"], item["permissions"]
         if base not in modes.CHOICES or (
             key in modes.CHOICES and (base != key or item["name"] != "")
         ):
             raise ConfigError("请选择有效的基础模式。")
+        # An old client may still save a whole mode without its new fields.
+        # Keep a prior explicit choice, including when the policy is custom.
+        if "outputs" not in item:
+            prior = (old or {}).get("modes", {}).get(key, {})
+            item["outputs"] = prior.get("outputs", modes.default_outputs(base)).copy()
+        if not modes.valid_outputs(item["outputs"]):
+            raise ConfigError("请检查生成外壳和固件的选项。")
         try:
             if key not in modes.CHOICES:
                 name = clean(item["name"])
@@ -320,6 +332,8 @@ def validate_options(data, old=None):
             or (flags["auto"] and not (flags["draw"] and flags["parts"]))
         ):
             raise ConfigError("请检查模式权限；自动绘制需要超能模式和查库、绘制权限。")
+        if not flags["step"]:
+            item["outputs"]["case_check"] = False
     return data
 
 

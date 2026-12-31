@@ -2,6 +2,44 @@
 
 [Back to the README](../README.en.md) · [简体中文](cli.md)
 
+## Verify a PCB package
+
+Use a successful [live case](../README.en.md#three-live-pcb-cases) and the same PowerShell session with `$base` set. Install the delivery dependencies with `python -m pip install -e ".[delivery]"`. The example reads the SHA-256 from the original run. For received packages, obtain the digest independently from the originating workbench.
+
+```powershell
+$case = Join-Path $base "timer"
+$receipt = Get-Content -LiteralPath "$case/result.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$zip = Join-Path $case $receipt.package
+python -X utf8 -m alece check-pcb-package $zip --sha256 $receipt.sha256
+python -X utf8 -m alece reopen-pcb-package $zip --sha256 $receipt.sha256 --out "$base/reopen-timer"
+```
+
+The first check runs offline in memory and returns `verified`. The second requires a trusted project, LCEDA Pro and a new output directory. It reopens a native copy, checks sheet identities, terminals, pad bindings, stack, traces, vias, mounting holes and ground copper, and verifies that the host left the source bytes unchanged. Inspect `reopen.json` for `status=review`, `drc=0`, `ratlines=0` and the retained `erc_floating` list. Neither action calls a model or authorizes an order.
+
+Select **Create working copy** in the original workbench or after checking the recipient's independent reopen record. The CLI can also extract the native project directly from a trusted package with its original digest.
+
+```powershell
+python -X utf8 -m alece copy-pcb-project $zip --sha256 $receipt.sha256 --out "$base/edit-timer"
+$note = Get-Content -LiteralPath "$base/edit-timer/source.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+Join-Path "$base/edit-timer" $note.entry
+```
+
+Open the resulting `.eprj3` path in LCEDA Pro. Keep the whole `project` directory together. Copying checks the native files, schematic sheets, PCB and panel offline and requires a new destination. The receipt in `source.json` covers the original version. After editing, recheck the schematic cross-references, ERC, DRC and manufacturing data. To browse the original reports, extract the ZIP separately and open `先读我.html`.
+
+Open `review/逐脚对照.html` to trace a control, pin or net. Inspect model revisions, zoom into a network and flip the board. Layer selections and scale persist through the flip. The X axis now points left. Lands, mask and paste come from Gerber graphics, holes from drill files, and traces and ground from the native board. Edition 16 adds top-side reference designators and service labels from the printed strokes. The viewer omits footprint outlines. The USB view checks full trace width against ground boundaries and holes. Continuous return paths and impedance require separate verification. Older packages retain the data and checks available in their own format.
+
+In the original workbench, open **Explore PCB connections**. Select an acceptance item to see its source, the model's assessment at the time and the pins on this revision. Search by reference designator, LCSC number or net name. Alt + Left returns to the preceding view. The portable pages use numbered checks to keep the conversation private.
+
+For a second trusted ZIP, obtain its original digest separately. The comparison writes `index.html` and `changes.json` to a new directory. Inspect material and pad identity, placement, connectivity, open pins, traces, vias, sheet files, mounting holes and ground changes separately. If either package lacks evidence for lettering, `lettering` is `null` and the change count is unknown.
+
+```powershell
+$nextZip = Read-Host "Path to second ZIP"
+$nextHash = Read-Host "Original SHA-256 of second ZIP"
+python -X utf8 -m alece compare-pcb-packages $zip $nextZip --before-sha256 $receipt.sha256 --after-sha256 $nextHash --out "$base/difference"
+```
+
+## Other workflows
+
 Run these PowerShell commands from the repository root with Python 3.11+. These examples cover the button and I²C workflows. For the interactive designer and other boards, start the [workbench](../README.en.md#quick-start).
 
 Each proposal needs a fresh output directory. The examples below use `runs/keys` for buttons and `runs/bus` for I²C. If you started with the README’s offline example, use `runs/readme-i2c` for the build and audit instead. Only the button workflow supports the repair experiment.

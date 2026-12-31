@@ -168,6 +168,13 @@ def diagnose(projects, settings, *, provider=None, english=False, startup=False)
             )
         for key, label, found, hint, english_hint in (
             (
+                "platformio",
+                "PlatformIO",
+                bool(tools.get("platformio")),
+                "仅编译固件需要。可在本机工具中选择 pio.exe。",
+                "Only needed to compile firmware. Select pio.exe in Local tools.",
+            ),
+            (
                 "cam",
                 "Gerbonara",
                 find_spec("gerbonara") is not None,
@@ -212,10 +219,11 @@ def diagnose(projects, settings, *, provider=None, english=False, startup=False)
             and bool(tools["freecad"])
             and mechanical.SCRIPT.is_file()
             and mechanical.SCRIPT.with_name("case_step.py").is_file()
-            and mechanical.SCRIPT.with_name("pcba_step.py").is_file(),
+            and mechanical.SCRIPT.with_name("pcba_step.py").is_file()
+            and mechanical.SCRIPT.with_name("system_case.py").is_file(),
             tr(
-                "已找到 FreeCAD。生成交互整机时自动检查壳体和键帽，本次诊断未运行检查。",
-                "FreeCAD found. Case and keycap checks run during interactive builds, not diagnostics.",
+                "已找到 FreeCAD。本次诊断未运行检查。自动装配检查需在实验性功能中开启。",
+                "FreeCAD found. No fit check was run. Enable fit checks in Experimental features.",
             ),
             tr(
                 "无法执行基本装配检查，请检查 FreeCAD 安装路径和 ALECE 文件。",

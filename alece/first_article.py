@@ -9,7 +9,7 @@ from hashlib import sha256
 from itertools import combinations
 from math import dist, isfinite
 
-from . import board_review, board_rules
+from . import board_review, board_rules, jlc_specs
 from .eda import fab_io
 from .sheet import require
 from .workflow import fingerprint, read
@@ -141,6 +141,10 @@ def process(assembly, geometry, holes, lines):
         or edge < policy["min_pth_gap"]
     ):
         issues.append("线宽、插件焊环或孔边距低于候选工艺筛查值。")
+    elif ring < jlc_specs.DRILLS["preferred_component_ring"]:
+        issues.append(
+            "插件焊环达到嘉立创双面板 0.18 mm 下限，但低于 0.25 mm 建议值，需复核焊接。"
+        )
     rows = []
     for m in assembly["materials"]:
         for ref in m["refs"]:
@@ -166,7 +170,7 @@ def process(assembly, geometry, holes, lines):
         "min_track_mm": round(min(widths), 5),
         "min_ring_mm": round(ring, 4),
         "min_drill_edge_mm": round(edge, 4),
-        "process_candidate": "嘉立创 FR-4 · 双层 · 1.6 mm · 1 oz（2026-12-15 公开参数）",
+        "process_candidate": f"嘉立创 FR-4 · 双层 · 1.6 mm · 1 oz（{jlc_specs.CHECKED} 公开参数）",
         "supply_confirmed": False,
         "assembly_confirmed": False,
         "factory_reviewed": False,

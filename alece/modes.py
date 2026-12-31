@@ -14,11 +14,43 @@ def call_limit(mode, local=False):
     return 7 if local else MAX_CALLS if mode == "super" else 4
 
 
+def default_outputs(base):
+    """Keep the board mandatory and never opt a profile into a compiler."""
+    return {
+        "case": base != DEFAULT,
+        "case_check": base in ("pro", "super"),
+        "firmware": base != DEFAULT,
+        "compile": False,
+    }
+
+
+def valid_outputs(value):
+    return (
+        isinstance(value, dict)
+        and value.keys() == default_outputs(DEFAULT).keys()
+        and all(type(flag) is bool for flag in value.values())
+        and (value["case"] or not value["case_check"])
+        and (value["firmware"] or not value["compile"])
+    )
+
+
+def outputs():
+    policy = active.get()
+    if policy is None:
+        return default_outputs(DEFAULT)
+    flags = policy["outputs"].copy()
+    if not valid_outputs(flags):
+        raise ValueError("生成选项不完整。")
+    flags["case_check"] &= policy["permissions"]["step"]
+    return flags
+
+
 def preset(base):
     return {
         "base": base,
         "name": "",
         "prompt": "",
+        "outputs": default_outputs(base),
         "permissions": {
             "parts": True,
             "draw": True,

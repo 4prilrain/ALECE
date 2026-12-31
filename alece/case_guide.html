@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>装配与操作核对 · ALECE</title>
+<style>
+*{box-sizing:border-box}
+html{background:#f4f6f0;color:#103f40;font:16px/1.6 "Microsoft YaHei","PingFang SC",sans-serif}
+body{max-width:1040px;padding:32px;margin:auto;overflow-wrap:anywhere}
+header{background:#093e41;color:#fff;padding:24px 30px;border-radius:14px}
+header b{color:#ffd5ad;letter-spacing:.04em}
+header code{font-size:.78rem;color:#c0ded9}
+h1{margin:8px 0;font-size:1.9rem;letter-spacing:.03em}
+h2{margin:0 0 .6em;font-size:1.2rem}
+h2 span{color:#976126;margin-right:.7em;font-variant-numeric:tabular-nums}
+p{margin:.5em 0}
+section{margin-top:18px;background:white;padding:22px 26px;border:1px solid #d2dfd8;border-radius:14px}
+figure{margin:0}
+aside{padding:14px 16px;margin:1rem 0;background:#eef5ef;border-radius:10px;break-inside:avoid}
+aside ul{font-size:.95em;margin-bottom:0}
+svg{display:block;margin:auto;width:100%;max-width:540px;max-height:540px;height:auto}
+svg text{font-family:Arial,sans-serif;font-weight:bold;text-anchor:middle;dominant-baseline:central;fill:#fff}
+a{color:#006855;text-underline-offset:3px}
+a:focus-visible{outline:3px solid #f39635}
+svg a:is(:target,:hover,:focus) rect{fill:#a95800}
+svg a:target .marker{stroke:#efa657;stroke-width:.65}
+svg a:focus-visible{outline:none}
+small,figcaption{display:block;color:#476862;font-size:.89rem}
+figcaption{margin:.6em 0}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+ol,ul{margin:.3em 0;padding-left:1.5em}
+li{padding:.22em}
+li::marker{color:#166753;font-weight:bold}
+dl{margin:0}
+dl div{display:grid;gap:8px;grid-template-columns:5.3em 1fr;border-bottom:1px solid #dbe7e2;padding:.5em 0;break-inside:avoid}
+dd{margin:0}
+dt{font-weight:bold}
+dt a{display:inline-block}
+:target{scroll-margin-top:14px}
+dl div:target{background:#ffedce}
+.warn{background:#fff5dd;color:#643d0d;border-left:4px solid #e68b31;padding:10px 14px}
+code{font: .9em/1.45 Consolas,monospace}
+@media(max-width:740px){
+ body{padding:10px}
+ header,section{padding:16px}
+ .grid{display:block}
+ h1{font-size:1.5rem}
+ dl div{grid-template-columns:4.9em minmax(0,1fr)}
+}
+@media print{
+ @page{margin:12mm}
+ html{background:white;color:#152222;font-size:10pt}
+ body,header,section{padding:0;margin:0;border:0}
+ header,header b,header code,a{color:#152222;background:white}
+ section{margin-top:1.5em}
+ figure,h2,li,.warn{break-inside:avoid}
+ h2{break-after:avoid}
+ svg{max-height:112mm;print-color-adjust:exact}
+ .grid{display:grid;gap:14pt}
+ a{text-decoration:none}
+}
+</style>
+</head>
+<body>
+<header>
+<b>ALECE　/　断电试装评审稿</b>
+<h1>装配与操作核对</h1>
+<p>先核对版本和方向。请勿直接下单、通电或烧录。</p>
+<code>PCB　$version</code>
+</header>
+<section>
+<h2><span>01</span>从操作面认清方向</h2>
+<div class="grid">
+<div><figure>$diagram<figcaption>按 PCB 顶面看，左下角为坐标原点，单位为毫米。点图上的编号可查对应零件。绿色为操作键，紫色为维护键，棕色为接口，蓝色为指示灯，空心圆为安装孔。编号为定位标记，图形不用于量取尺寸。</figcaption></figure>
+<aside><b>核对分件数量</b><ul>$kit</ul></aside></div>
+<div><p>$size</p><p>$panel</p><dl>$controls</dl></div>
+</div>
+</section>
+<section>
+<h2><span>02</span>逐项核对外壳和配合</h2>
+$assessment
+$assembly
+</section>
+<section>
+<h2><span>03</span>对照固件和操作</h2>
+$firmware
+<p class="warn">制作前仍需核对立创料号、库存、代贴资格、极性、电源与温升。逐条处理同版本的原理图提示和制造预审警告。实物配合、偏置、启动和实际功能尚未验证。</p>
+</section>
+</body>
+</html>

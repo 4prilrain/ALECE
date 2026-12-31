@@ -7,20 +7,29 @@ An interval must be *contained* in the drawing limits. No green order state.
 from collections import Counter
 from math import dist, hypot, isfinite
 
+from . import jlc_specs
 from .workflow import fingerprint
 
 SWITCH = ("C318818", "1TS002A-2400-5000")
 HEADER = ("C124379", "B-2100S05P-A110")
 JLC = {
-    "source": "https://www.jlc.com/portal/vtechnology.html · 2026-12-15",
+    "source": f"{jlc_specs.SOURCE} · {jlc_specs.CHECKED}",
     "material": "FR4",
     "layers": 2,
     "outer_oz": 1,
     "thickness": 1.6,
-    "pth_delta": [-0.08, 0.13],
-    "min_track": 0.10,
-    "min_ring": 0.25,
-    "min_pth_gap": 0.45,
+    "pth_delta": list(jlc_specs.PTH_DELTA_MM),
+    "npth_delta": [
+        -jlc_specs.PCB["npth_diameter_pm_mm"],
+        jlc_specs.PCB["npth_diameter_pm_mm"],
+    ],
+    "min_pth": jlc_specs.ROUND_DRILL_MM,
+    "min_npth": jlc_specs.ROUND_DRILL_MM,
+    "min_track": jlc_specs.PCB["min_trace_mm"],
+    "min_ring": jlc_specs.DRILLS["component_ring"],
+    "min_pth_gap": jlc_specs.DRILLS["component_gap"],
+    "min_via_hole": jlc_specs.PCB["min_via_drill_mm"],
+    "min_via_ring": jlc_specs.PCB["min_via_difference_mm"] / 2,
 }
 DRAWINGS = {
     SWITCH: {
@@ -261,15 +270,49 @@ def pad_check(p, rule, where, process, f):
         f.add("pending", where, "焊盘", "缺少几何或未知孔型，不能推断为贴片。")
         return
     size = p.get("size")
+    if process is JLC and kind in ("slot", "npth_slot"):
+        width, length = p["slot"]
+        if kind == "slot":
+            f.compare(where, "有铜槽宽", width, jlc_specs.DRILLS["slot_width"])
+            f.compare(where, "有铜槽长", length, jlc_specs.DRILLS["slot_length"])
+            if length + 1e-8 < 2 * width:
+                f.add(
+                    "pending",
+                    where,
+                    "槽长建议",
+                    "槽长小于两倍槽宽，需复核钻槽偏斜风险。",
+                )
+        else:
+            f.compare(where, "无铜槽宽", width, jlc_specs.NPTH_SLOT_WIDTH_MM)
     if kind in ("pth", "npth"):
         d = p["hole"]
         f.compare(where, "最小孔径", d, process.get("min_" + kind))
+        if process is JLC and d < jlc_specs.PREFERRED_PLUG_HOLE_MM:
+            f.add(
+                "pending",
+                where,
+                "孔径建议",
+                "孔径小于 0.5 mm，需核对油墨或喷锡堵孔风险。",
+            )
         if kind == "pth":
             ring = (min(size) - d) / 2 if size and p.get("centered") is True else None
             if ring is not None and ring <= 0:
                 f.add("blocked", where, "焊环", "孔径不小于焊盘短边。")
             else:
                 f.compare(where, "插件焊环", ring, process.get("min_ring"))
+                if (
+                    process is JLC
+                    and ring is not None
+                    and process["min_ring"] - 1e-8
+                    <= ring
+                    < jlc_specs.DRILLS["preferred_component_ring"] - 1e-8
+                ):
+                    f.add(
+                        "pending",
+                        where,
+                        "插件焊环建议",
+                        f"单边 {ring:.5g} mm，达到嘉立创 0.18 mm 下限，低于 0.25 mm 建议值，需复核焊接。",
+                    )
     if not rule:
         if kind in ("slot", "npth_slot"):
             f.add("pending", where, "槽孔", "需核对槽宽、槽长和对应的工艺公差。")
@@ -526,6 +569,23 @@ def evaluate(board, config=None):
         f.add("pending", "PCB", "过孔", "没有过孔回读。")
     elif board["vias"]:
         ring = min((d - h) / 2 for h, d in board["vias"])
+        if process is JLC:
+            f.compare(
+                "PCB",
+                "过孔外径",
+                min(v[1] for v in board["vias"]),
+                jlc_specs.PCB["min_via_outer_mm"],
+            )
+            if (
+                min(v[0] for v in board["vias"]) < jlc_specs.PREFERRED_VIA_DRILL_MM
+                or ring * 2 < jlc_specs.PREFERRED_VIA_DIFFERENCE_MM - 1e-8
+            ):
+                f.add(
+                    "pending",
+                    "PCB",
+                    "过孔建议",
+                    "孔径小于 0.2 mm 或内外径差小于 0.15 mm，需复核非常规工艺。",
+                )
         f.compare(
             "PCB",
             "过孔孔径",

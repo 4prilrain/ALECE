@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><strong>Turn a plain-language request into editable schematics and a PCB.</strong></p>
+<p align="center"><strong>Turn a plain-language request into editable LCEDA Pro schematics and a PCB.</strong></p>
 
 <p align="center">
   <img src="docs/readme/toolchain.svg" width="478" alt="Development preview · Python 3.11+ · Windows · LCEDA Pro">
@@ -28,9 +28,27 @@
 
 [Docs (中文)](docs/index.md) · [Validation](docs/validation/README.md) · [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
-New designs default to SoM first (Settings → General → Design preference). See the [module catalog and validation scope](docs/som-catalog.md). [Core boards and separately assembled modules](docs/p0-modules.md) prioritize verified LCSC codes. Wiring repairs trigger a fresh netlist check.
+**ALECE focuses on editable LCEDA Pro projects for people new to electronics.** The workbench checks the library, draws and routes the board, then closes and reopens it in LCEDA. The offline pin viewer links buttons, schematic sheets, pads and nets to the native board. Recipients can verify a copy away from the original workspace.
 
-Preview: the [system design draft](docs/system-design.md) checks catalog identities, supports substitutions and missing parts, and uses pin data to propose wiring and check signal paths. It is not an order-ready product.
+Select **Create working copy** to open a separate `.eprj3` project in LCEDA Pro. The original receipt applies only to the original files. A thickness-only revision retains the existing copper. Changing the board dimensions keeps the schematic sheets, component identities and connections, then updates placement and routing. [Verify, copy and compare PCB packages](docs/cli.en.md#verify-a-pcb-package).
+
+Open the pin viewer in the workbench to trace a requirement to a checked pin or net. Click a pad to find its LCSC part number, schematic sheet and related acceptance checks. The original wording and the model's earlier assessment stay on the author's machine. A portable copy uses numbered checks and actual terminals.
+
+Flip the board without losing the selected net or zoom. Compare copper lands, silkscreen lettering, mask openings, paste, plated slots and other holes with the native routing. The USB view measures how much ground copper lies beneath each trace. Continuous return paths and differential impedance still need separate checks.
+
+[PCB acceptance table (中文)](docs/pcb-acceptance.md) · [Three live PCB cases](#three-live-pcb-cases) · [Package checks](docs/cli.en.md#verify-a-pcb-package) · [Makit public project review (中文)](docs/makit-review.md)
+
+New designs default to SoM first (Settings → General → Design preference). See the [module catalog and validation scope](docs/som-catalog.md). [Core boards and separately assembled modules](docs/p0-modules.md) prioritize verified LCSC codes. ALECE recompiles and checks the complete netlist after the selected model submits a repair.
+
+The [system design workflow](docs/system-design.md) checks catalog identities and pin connections and records substitutions and repairs. After confirmation, the workbench creates a separate project and reopens it in LCEDA Pro for ERC, DRC and footprint and pin checks. Studies remain ineligible for ordering.
+
+If an action uses a reset or download switch, the review identifies the affected state, switch and physical pin. When routing stops early, the editable project remains available. The workbench reports ratlines and unconnected DRC items separately. Their counts can overlap. Manufacturing review distinguishes routed vias from footprint vias and identifies plated slots that need JLC confirmation. See the [case records and limitations](docs/pcb-acceptance.md).
+
+**Standard mode produces schematics and a PCB by default.** In Settings → Experimental features, enable Generate enclosure or Generate firmware to add either output. Each unlocks its own optional check, FreeCAD fit check or Compile firmware. Apply settings to save the choices for the selected mode. Review the actual output scope before drawing.
+
+The selected model checks the physical pin table against the original request. ALECE independently tests proposed edits and can return failures to that same model during the design action. Standard mode allows up to four remote calls per system design, including parts selection, wiring and review. Requirements dialogue and architecture selection are metered separately. Drawing still requires confirmation. Reopen the project to compare accepted changes with the schematic, PCB pads and any generated action table. Physical tests and manufacturing approval remain separate.
+
+**Follow a button on the board.** Open the full board in the pin explorer. On designs with a verified action table, step through presses, releases and timer expiry. The markers show which indicators are expected to light at their actual PCB positions. Input-only views trace connected pads, nets and controller pins. These checks run without firmware or a powered board. See the [validation notes](docs/p0-handoff.md).
 
 **ALECE** (Autonomous LCEDA Electronic Circuit Engineer) is a local circuit design assistant for Windows. Start with what the board should do, even if you haven’t chosen a chip or mapped out its pins. ALECE asks about constraints, looks up parts and proposes connections. For supported designs, it creates a native LCEDA Pro project after your approval, then reopens it in a separate session to check what was actually drawn.
 
@@ -59,6 +77,35 @@ To reuse design preferences, open **Settings → Work modes → Custom mode**. F
 - **Credentials:** The workbench encrypts saved keys for the current Windows user. Keep keys out of prompts, project files and issue reports.
 
 </details>
+
+## Three live PCB cases
+
+Use the full source tree on Windows with Python 3.11+ and LCEDA Pro. Open LCEDA once and confirm access to the CLI and system library. In an isolated Python environment at the repository root, run the following commands. Omit `--live` to read just the three user messages for each case without contacting a provider or opening LCEDA.
+
+```powershell
+python -m pip install -e ".[delivery]"
+python -X utf8 -m alece health
+python -X utf8 -m tools.pcb_case timer
+python -X utf8 -m tools.pcb_case buttons
+python -X utf8 -m tools.pcb_case drum
+```
+
+Live runs send requirements and design data to DeepSeek and incur charges. Set `ALECE_DEEPSEEK_API_KEY` locally and keep the key private. Run one case at a time. Read each `preview.json` before typing `DRAW` to confirm a new LCEDA project.
+
+```powershell
+$base = Join-Path $env:LOCALAPPDATA ("ALECE-Cases-" + (New-Guid))
+python -X utf8 -m tools.pcb_case timer --live "$base/timer"
+python -X utf8 -m tools.pcb_case buttons --live "$base/buttons"
+python -X utf8 -m tools.pcb_case drum --live "$base/drum"
+```
+
+| Case | Expected design checks |
+| --- | --- |
+| Timer | 90 × 100 mm, 1.0 mm thick, two layers. Check the 25-minute red light and restart actions. |
+| Two-player light box | Two independent buttons and lights, including both buttons held and all four press and release orders. |
+| Pocket drums | Separate playing keys, keycap allowance, digital audio and left and right headphone paths. Only the three beginner inputs are used. |
+
+Each successful `result.json` includes the model, call counts, version, ZIP path and SHA-256. Expect `review`, zero schematic errors, zero DRC violations and zero ratlines. Check the retained ERC open pins and manufacturing warnings separately. Run `python -X utf8 -m tools.pcb_case timer --audit "$base/timer"` to audit a closed case offline. Substitute both the case name and directory for the other cases. Keep failed runs intact. Real hardware, audio and production approval remain unverified.
 
 ## Board walkthrough
 
@@ -96,7 +143,7 @@ The [Showcase](showcase/README.md) includes both station revisions, an ESP32 pro
 
 ## Try it offline
 
-**Interactive products (experimental, source builds):** The model selects the controller, power source, audio path and firmware framework. [Preferred parts](docs/preferred-parts.md) bind 45 default MPNs to individual LCSC codes, not a whitelist. You can continue with component and wiring checks via LCEDA Pro CLI. There is currently no active backend for generating a PCB, firmware and enclosure together. ALECE keeps the selected architecture rather than switching boards or presenting a partial circuit as a complete product. Existing projects remain available for review. [Scope and validation (Chinese)](docs/interaction.md)
+**Interactive products (experimental, current source)** use the model to select the controller, power source, audio path and firmware framework. [Preferred parts](docs/preferred-parts.md) provide reference parts and LCSC codes. Supported designs can include enclosure sources, button and indicator programs, timers or short synthesized sounds. Input diagnostics are labeled separately. ALECE does not flash devices or order boards. [Scope and validation (Chinese)](docs/interaction.md)
 
 **Already have a PCB?** Select **首板核对** in the workbench and open an LCEDA Pro `.epcb2` board file. Check holes, pads and spacing against component drawings and process rules. Missing dimensions stay unresolved. This read-only check does not require a running EDA session. [Example files and rules →](docs/pcb-rules/README.md)
 

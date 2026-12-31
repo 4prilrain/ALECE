@@ -14,6 +14,17 @@ def direct_use(text):
     ):
         return False
     clauses = list(requirements.user_clauses(text))
+    # A held or timed control is an interaction even in a silent design.
+    if any(
+        requirements.positive(r"按住|持续按压|松开|松手|按下|按一下", c)
+        for c in clauses
+    ) and any(
+        requirements.positive(
+            r"点亮|亮灯|亮起|亮.{0,5}灯|灯亮|熄灭|灯灭|松手就灭|到时|倒计时", c
+        )
+        for c in clauses
+    ):
+        return True
     return any(
         requirements.positive(r"按键|按钮|机械轴|MX轴|快捷键|敲|按下|演奏|旋钮", c)
         for c in clauses

@@ -141,16 +141,21 @@ class GuidanceTests(unittest.TestCase):
             name2 = self.desk.save_brief(result["save_key"])["id"]
             saved = self.desk.result(name2)
             self.assertEqual(saved["description"], result["text"])
-            final = self.ask(
-                saved["description"],
-                continuation=name2,
-                replies=["亮起一盏小灯", "两个不同的工位"],
-            )
+            # Preserve the user's answers even when the last allowed planning
+            # call omitted their effects. Only the remaining budget is constrained.
+            with patch("alece.providers.calls_left", return_value=0):
+                final = self.ask(
+                    saved["description"],
+                    continuation=name2,
+                    replies=["亮起一盏小灯", "两个不同的工位"],
+                )
             self.assertIn(
                 "提醒方式：亮起一盏小灯；使用地点：两个不同的工位", final["text"]
             )
             self.assertNotIn("deferred_questions", self.log[-1][1])
             self.assertEqual(final["state"], "concept")
+            self.assertTrue(final["alignment"]["blocked"])
+            self.assertNotIn("ticket", final)
             self.assertFalse(self.desk.job)
 
     def test_unknown_free_text_reply_cannot_be_considered_approval(self):

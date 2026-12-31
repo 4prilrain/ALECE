@@ -198,6 +198,57 @@ class TestHostReview(unittest.TestCase):
 
 
 class TestBoardRules(unittest.TestCase):
+    def test_domestic_profile_separates_hard_limits_and_review_items(self):
+        def check(ring=0.25, via=(0.3, 0.6), extra=None):
+            pad = {
+                "id": "1",
+                "kind": "pth",
+                "hole": 1.0,
+                "centered": True,
+                "size": [1 + ring * 2] * 2,
+                "xy": [1, 1],
+            }
+            board = {
+                "schema": "alece.pcb/1",
+                "units": "mm",
+                "material": "FR4",
+                "layers": 2,
+                "outer_oz": 1,
+                "thickness": 1.6,
+                "components": [
+                    {"ref": "P1", "pads": [pad] + ([extra] if extra else [])}
+                ],
+                "tracks": [0.1],
+                "vias": [list(via)],
+                "mounts": [3.2],
+            }
+            result = rules.evaluate(board, {"process": "jlc-2l"})
+            self.assertFalse(result["production_ready"])
+            return {
+                k: [item["rule"] for item in rows]
+                for k, rows in result["details"].items()
+            }
+
+        self.assertIn("插件焊环", check(0.17999)["blocked"])
+        for v in (0.18, 0.19985, 0.24999):
+            report = check(v)
+            self.assertIn("插件焊环", report["checked"])
+            self.assertIn("插件焊环建议", report["pending"])
+        self.assertNotIn("插件焊环建议", check()["pending"])
+        self.assertIn("过孔孔径", check(via=(0.14999, 0.3))["blocked"])
+        self.assertIn("过孔外径", check(via=(0.15, 0.24999))["blocked"])
+        self.assertIn("过孔焊环", check(via=(0.2, 0.29999))["blocked"])
+        self.assertIn("过孔建议", check(via=(0.15, 0.25))["pending"])
+        self.assertNotIn("过孔建议", check(via=(0.2, 0.35))["pending"])
+        slot = {"kind": "slot", "id": "2", "slot": [0.8, 1.2]}
+        self.assertIn("槽长建议", check(extra=slot)["pending"])
+        self.assertIn("无铜槽宽", check(extra={**slot, "kind": "npth_slot"})["blocked"])
+        bad = check(extra={**slot, "slot": [0.49, 0.99]})
+        self.assertIn("有铜槽宽", bad["blocked"])
+        self.assertIn("有铜槽长", bad["blocked"])
+        self.assertEqual(rules.JLC["pth_delta"], [-0.08, 0.13])
+        self.assertEqual(rules.JLC["npth_delta"], [-0.1, 0.1])
+
     def test_multi_diameter_non_io(self):
         b, r = example()
         result = rules.evaluate(b, r)

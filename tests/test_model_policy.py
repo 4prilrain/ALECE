@@ -1,10 +1,11 @@
 """Local inference policy, outline probes and safe HTTP error classification."""
 
 import json
+import ssl
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from alece import architecture, providers
 from alece.workbench import Desk, Notice
@@ -130,6 +131,74 @@ class ModelPolicy(unittest.TestCase):
             with providers.time_budget("deepseek", 85):
                 self.assertEqual(providers.remaining(), 45)
                 self.assertEqual(providers.remaining(300), 85)
+
+    def test_slow_response_keeps_existing_budget(self):
+        remote = providers.target_for("deepseek")
+        self.assertEqual(providers.response_timeout(remote, 45), 45)
+        with patch("alece.providers.time.monotonic", return_value=100):
+            with providers.time_budget("deepseek", 85):
+                self.assertEqual(providers.response_timeout(remote, 45), 75)
+                with (
+                    patch("alece.providers.time.monotonic", return_value=172),
+                    providers.time_budget("deepseek", 85),
+                ):
+                    self.assertEqual(providers.response_timeout(remote, 45), 13)
+                with (
+                    patch("alece.providers.time.monotonic", return_value=185),
+                    self.assertRaises(providers.ProviderError),
+                ):
+                    providers.response_timeout(remote, 45)
+            self.assertIsNone(providers.deadline.get())
+
+    def test_connection_failure_never_replays_the_http_request(self):
+        # Exercise transport faults only. No provider response is supplied.
+        for phase in ("connect", "certificate", "send", "response", "body"):
+            with (
+                self.subTest(phase=phase),
+                providers.measure() as calls,
+                providers.time_budget("deepseek", 85),
+                patch("http.client.HTTPSConnection") as client,
+            ):
+                first, second = Mock(), Mock()
+                client.side_effect = [first, second]
+                first.connect.side_effect = TimeoutError()
+                if phase == "certificate":
+                    first.connect.side_effect = ssl.SSLCertVerificationError()
+                elif phase == "connect":
+                    second.connect.side_effect = TimeoutError()
+                elif phase == "send":
+                    second.request.side_effect = ConnectionResetError()
+                elif phase == "response":
+                    second.getresponse.side_effect = TimeoutError()
+                else:
+                    second.getresponse.return_value.status = 200
+                    second.getresponse.return_value.read.side_effect = TimeoutError()
+                with self.assertRaises(providers.ProviderError):
+                    providers.request("deepseek", [], "")
+                first.request.assert_not_called()
+                first.close.assert_called_once()
+                self.assertEqual(client.call_count, 1 if phase == "certificate" else 2)
+                if phase != "certificate":
+                    second.close.assert_called_once()
+                sent = int(phase in ("send", "response", "body"))
+                self.assertEqual(second.request.call_count, sent)
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(
+                    calls[0]["transport_stage"], phase if sent else "connect"
+                )
+                self.assertIsNone(calls[0]["returned"])
+                self.assertIsNone(calls[0]["output_tokens"])
+
+    def test_short_budget_prevents_another_connection(self):
+        with (
+            providers.time_budget("deepseek", 3),
+            patch("http.client.HTTPSConnection") as client,
+        ):
+            client.return_value.connect.side_effect = TimeoutError()
+            with self.assertRaises(providers.ProviderError):
+                providers.request("deepseek", [], "")
+            client.assert_called_once()
+            client.return_value.request.assert_not_called()
 
     def test_test_connection_requires_real_outline_not_ack(self):
         with (

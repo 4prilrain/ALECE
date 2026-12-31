@@ -13,7 +13,7 @@ const styles = {
     name: "常规模式",
     icon: "conversation",
     brief: "用日常语言描述想法",
-    detail: "用日常语言说出想法。生成交互整机时自动调用本机 FreeCAD 检查外壳和按键。",
+    detail: "用日常语言说出想法。默认生成原理图和 PCB，可在「实验性功能」中添加外壳或固件。",
     heading: "你想让它帮你做什么？",
     lead: "说说你在什么情况下，希望发生什么。不用先选芯片，也不用知道怎么接线。",
   },
@@ -47,7 +47,7 @@ const englishStyles = {
   standard: [
     "Standard",
     "Describe the result in plain language",
-    "Describe the result. Interactive builds use local FreeCAD to check the case and keys.",
+    "Start with schematics and a PCB. Add an enclosure or firmware in Experimental features.",
     "What should your board do?",
     "Describe what should happen and when. No need to choose a chip or work out the wiring.",
   ],
@@ -84,7 +84,7 @@ function applyGeneral(general) {
     "#library [data-act=library]": ["收起侧栏", "Close sidebar"],
     "[data-act=reset]": ["清空本版临时对话", "Clear this conversation"],
     ".agent-head [data-act=assistant]": ["收起助手", "Hide assistant"],
-    "#openPcbReview": ["首板核对 · 导入 PCB 或检查当前版本", "Inspect a PCB"],
+    "#openPcbReview": ["首板核对 · 导入 PCB、核对资料包或检查当前版本", "Inspect a PCB or verify packages"],
     "#compose [data-act=tools]": ["查看本地指令", "Local commands"],
   };
   for (const [selector, pair] of Object.entries(labels)) {
@@ -134,11 +134,6 @@ function policyDetail(item) {
     return tr(
       "自主规划和复核。绘制前由你确认。",
       "Plan and review autonomously. You confirm before drawing.",
-    );
-  if (item.base === "standard" && !item.permissions.step)
-    return tr(
-      "用日常语言说出想法。已关闭 FreeCAD 基本装配检查。",
-      "Describe the result in plain language. FreeCAD assembly checks are off.",
     );
   if (item.base === "pro" && !item.permissions.step)
     return tr(
@@ -204,6 +199,7 @@ const tabNames = () => ({
   modes: ["scope", tr("工作模式", "Work modes")],
   controllers: ["board", tr("器件优选", "Preferred parts")],
   tools: ["cable", tr("本机工具", "Local tools")],
+  experimental: ["experiment", tr("实验性功能", "Experimental features")],
   general: ["settings", tr("常规设置", "General")],
 });
 const chosenModel = () => $("#models")?.value || null;
@@ -275,6 +271,7 @@ function permissionSettings(key) {
   );
 }
 function switchPage(page) {
+  if (page === "experimental") experimentalPane();
   for (const b of $all(".pref-nav button")) {
     const active = b.dataset.page === page;
     b.setAttribute("aria-current", active ? "page" : "false");
@@ -426,10 +423,10 @@ function modePane() {
     ],
     [
       "step",
-      tr("调用 FreeCAD", "Run FreeCAD"),
+      tr("允许使用 FreeCAD", "Allow FreeCAD"),
       tr(
-        "生成交互整机时自动检查壳体与键帽干涉，回读 STEP、STL。也可导出板框或手动匹配自购件模型。",
-        "Check case and keycap fit and reopen STEP/STL during interactive builds. Also allow board export and manual part matching.",
+        "用于手动导出板框和匹配自购件。自动装配检查另在「实验性功能」中开启。",
+        "Allows board export and manual part matching. Enable automatic fit checks separately in Experimental features.",
       ),
       base === "teach" && tr("教学模式不可用。", "Unavailable in Teaching mode."),
     ],
@@ -472,11 +469,13 @@ function modePane() {
       current.base = el.value;
       // Changing the base cannot silently elevate previously disabled capabilities.
       if (current.base === "teach") flags.step = false;
+      if (!flags.step) current.outputs.case_check = false;
       if (current.base !== "super") flags.auto = false;
       modePane();
       $("#modeBase").focus({ preventScroll: true });
     } else if (el.dataset.allow) {
       flags[el.dataset.allow] = el.checked;
+      if (!flags.step) current.outputs.case_check = false;
       if (!flags.draw || !flags.parts) flags.auto = false;
       modePane();
       $(`[data-allow=${el.dataset.allow}]`).focus({ preventScroll: true });
@@ -507,6 +506,7 @@ function changePolicy(action) {
     setup.mode = item.base;
   } else if (action === "reset") {
     item.prompt = "";
+    item.outputs = { ...env.settings.output_defaults[item.base] };
     item.permissions = {
       parts: true,
       draw: true,
@@ -522,6 +522,75 @@ function changePolicy(action) {
   prefFeedback(
     tr("点击「应用设置」保存更改。", "Click Apply to save your changes."),
   );
+}
+function outputSummary(flags) {
+  const items = [tr("原理图和 PCB", "Schematics and PCB")];
+  if (flags.case) items.push(tr("外壳设计", "Enclosure design"));
+  if (flags.case_check) items.push(tr("装配检查", "Fit check"));
+  if (flags.firmware) items.push(tr("固件源码", "Firmware source"));
+  if (flags.compile) items.push(tr("编译", "Build"));
+  return items.join(" · ");
+}
+function experimentalPane() {
+  const pane = $("#pane-experimental");
+  const item = setup.modes[setup.mode], flags = item.outputs;
+  const toggle = (key, title, note, parent) =>
+    `<label class="permission${parent ? " dependent" : ""}">
+      <span><b>${title}</b><small id="help-${key}">${note}</small></span>
+      <input type="checkbox" role="switch" data-output="${key}" aria-label="${title}"
+        aria-describedby="help-${key}" ${checked(flags[key])}
+        ${(parent && !flags[parent]) || (key === "case_check" && !item.permissions.step) ? "disabled" : ""}>
+    </label>`;
+  const checkHint = !item.permissions.step
+    ? item.base === "teach"
+      ? tr("教学模式不运行 FreeCAD。", "FreeCAD is unavailable in Teaching mode.")
+      : tr("请先在「工作模式」中允许使用 FreeCAD。", "Allow FreeCAD in Work modes first.")
+    : !flags.case
+      ? tr("开启「生成外壳」后可选。", "Enable enclosure generation first.")
+      : !setup.detected.freecad
+        ? tr("未找到 FreeCAD。可在「本机工具」中配置，缺少时仅保存设计源文件。", "Set up FreeCAD in Local tools. Without it, only source files are saved.")
+        : tr("在本机检查外壳、按键和电路板是否相互挤占。仍需实物试装。", "Check the enclosure, buttons and PCB for overlap locally. A physical fit test is still needed.");
+  pane.innerHTML = `<div class="pref-head"><h3>${tr("实验性功能", "Experimental features")}</h3>
+    <button class="link" type="button" id="resetOutputs">${tr("恢复默认", "Reset defaults")}</button></div>
+    <label class="general-field output-mode"><span><b>${tr("当前工作模式", "Active work mode")}</b>
+      <small>${tr("按模式保存，仅影响新生成的工程。", "Saved per mode for new projects only.")}</small></span>
+      <select id="outputMode">${Object.entries(setup.modes).map(([key, m]) => option(key, m.name || styleFor(m.base).name, setup.mode)).join("")}</select></label>
+    <div class="output-summary">${ic("board")}<span>${esc(outputSummary(flags))}</span></div>
+    <div class="output-group">
+      ${toggle("case", tr("生成外壳", "Generate enclosure"), tr("按实际板框和器件位置生成外壳源文件。缺少器件模型时可能下载原厂公开模型。", "Create enclosure sources from the PCB and part positions. Missing models may be downloaded from the manufacturer."))}
+      ${toggle("case_check", tr("FreeCAD 装配检查", "FreeCAD fit check"), checkHint, "case")}
+    </div>
+    <div class="output-group">
+      ${toggle("firmware", tr("生成固件", "Generate firmware"), tr("支持部分按键、定时、指示灯和短音播放。无法核实动作时只生成输入诊断源码。", "Supports some buttons, timers, indicators and short sounds. Unverified actions are left out of input diagnostics."))}
+      ${toggle("compile", tr("编译固件", "Compile firmware"), flags.firmware
+        ? setup.detected.platformio
+          ? tr("通过本机 PlatformIO 构建，首次可能下载工具链。不会烧录设备。", "Build with local PlatformIO. The first build may download tools. No device is flashed.")
+          : tr("未找到 PlatformIO。可在「本机工具」中选择，缺少时只保存源码。", "Select PlatformIO in Local tools. Without it, only source files are saved.")
+        : tr("开启「生成固件」后可选。", "Enable firmware generation first."), "firmware")}
+    </div>
+    <small class="output-note">${item.permissions.draw
+      ? tr("仅对支持的整机设计生效。PCB 的电气和布线检查始终保留。", "Available for supported system designs. PCB electrical and routing checks stay on.")
+      : tr("当前模式已关闭绘制工程。请先在「工作模式」中开启。", "Project drawing is disabled in Work modes.")}</small>`;
+  pane.onchange = ({ target }) => {
+    const key = target.dataset.output;
+    if (target.id === "outputMode") {
+      setup.mode = target.value;
+      modePane();
+    } else if (key) {
+      flags[key] = target.checked;
+      if (!flags.case) flags.case_check = false;
+      if (!flags.firmware) flags.compile = false;
+    } else return;
+    experimentalPane();
+    $(key ? `[data-output=${key}]` : "#outputMode").focus({ preventScroll: true });
+  };
+  $("#resetOutputs").onclick = () => {
+    item.outputs = { ...env.settings.output_defaults[item.base] };
+    if (!item.permissions.step) item.outputs.case_check = false;
+    experimentalPane();
+    $("#resetOutputs").focus();
+    prefFeedback(tr("已恢复本模式的生成选项。应用设置后生效。", "Output defaults restored for this mode. Apply to save."));
+  };
 }
 function toolsPane() {
   const toolList = [
@@ -549,6 +618,11 @@ function toolsPane() {
       ),
     ],
   ];
+  toolList.push([
+    "platformio", "chip", "PlatformIO",
+    tr("仅编译固件时使用。选择安装目录下的 Scripts/pio.exe。", "Only used to compile firmware. Choose Scripts/pio.exe in the installed environment."),
+    "https://platformio.org/install/cli",
+  ]);
   $("#pane-tools").innerHTML =
     `<div class="pref-head"><h3>${tr("本机工具", "Local tools")}</h3><button type="button" id="diagnose" class="outline">${ic("refresh")}${tr("环境诊断", "Run diagnostics")}</button></div>
     <div class="health-box"><small>${tr("检查已应用的工具路径和当前所选模型，调用 EDA 的 --help。不请求模型，不打开工程。", "Checks applied tool paths and the selected model. Runs EDA --help without contacting models or opening projects.")}</small><div id="healthResult" role="status"></div></div>

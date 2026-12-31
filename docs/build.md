@@ -1,5 +1,26 @@
 # 从源码运行、测试和打包
 
+## PCB 交付回归
+
+使用[三个真实案例](../README.md#三个真实-pcb-案例)生成独立样本。每次绘图都需要确认。并行运行多个编辑器或同时执行使用写入锁的测试会使结果失真，请逐一运行。测试保留输入、失败、原模型修订、两个独立会话和制造资料。归档内容须留在私有目录。
+
+- `python -X utf8 -m unittest tests.test_pcb_atlas tests.test_pcb_changes tests.test_pcb_plane tests.test_pcb_faces tests.test_sheet_index` 检查逐脚定位、网络变更、孔位、圆弧、翻板和原理图跨页引用。请安装 `delivery` 依赖，以便运行制造图形测试。
+- `python -X utf8 -m tests.check_pcb_cross_files <包一.zip> <包二.zip>` 使用原始包旁的 `receipt.json`。在内存副本中分别改变原理图、PCB、BOM、贴装、飞针、制造铜层、孔位和清单，重算外层摘要后仍应拒绝不一致。原件保持只读。
+- 安装本机 Chrome 和测试用 Playwright。执行 `node tests/check_pcb_atlas.cjs <新的截图目录> <解压目录>` 检查离线《逐脚对照》中的内外链接、缩放、各层显隐和窄屏显示。解压前按[原回执核对 ZIP](cli.md#核对收到的-pcb-资料)。
+
+## 整机复核回归
+
+用 `python -m unittest tests.test_model_review tests.test_copper_paths tests.test_system_preflight` 检查纯电路、动作表、请求计数和铜层几何。用 `python -m tests.check_model_review_archive` 后接一份或多份本机保存的真实整机设计记录 JSON（含第五版原模型复核回执），验证回执、逐脚表、动作历史和变更检测。后者直接读取含 `model_review_version` 的设计对象，测试只修改内存副本。两条命令均不调用模型。
+
+下列检查使用本机独立重开的工程目录作为参数。请给每次实验分配独立目录。
+
+- `python -m tests.check_observed_review <工程目录>` 校验原理图、焊盘、固件和制造预审，并对副本逐项改变端点、灯位和证据。原始工程保持只读。
+- `python -m tests.check_control_runtime <工程目录>` 用本机 GCC 或 Clang 编译项目模板和已核实的动作表，核对消抖、定时、再次触发和同次按键变化。
+- `python -m tests.check_sound_runtime <工程目录>` 在本机无声比对按键触发和混音数据。两项运行检查均不执行归档中的任意源码，也不烧录。
+- `python -m unittest tests.test_button_events tests.test_user_quantities tests.test_series_inputs` 检查动作顺序、人数与总数、串联输入及相应的拒绝条件。
+
+端到端验收需经授权使用真实模型和独立 EDA 工程，开启相应附加项后再核对 FreeCAD 与固件编译。分别保留失败记录、原始模型输出、修改后的独立版本及真实重开结果。分享时仅导出脱敏的指标和结论。
+
 [首页](../README.md) · [版本说明](preview.md) · [命令行](cli.md)
 
 用 Windows PowerShell 在仓库根目录运行。无需拉取开发者的运行目录或预先配置密钥。`--check` 只检查资源、启动临时回环服务并验证工作台首页，不会请求模型或打开 EDA。正常启动请去掉 `--check`。
@@ -11,6 +32,10 @@ python -X utf8 -m alece plan-bus examples/i2c.json --out runs/first-bus
 ```
 
 命令行示例需要新的输出目录。单元测试的历史样本在 `tests/fixtures/`，只保留回归需要的结构化输入和预期结果，不需要访问模型服务。`tests/check_*_live.py` 是另行启用的联机试验，不属于单元测试，使用真实服务时可能计费。
+
+当前源码的实验性功能测试可运行 `python -m unittest tests.test_optional_outputs tests.test_system_outputs tests.test_electrical tests.test_ground_review`。已安装 Chrome 和 Node Playwright 时，运行 `python -m tests.check_experimental_ui` 检查独立配置、开关联动、取消、保存与重开。该界面测试不调用模型或绘图。
+
+打包包含外壳生成脚本。嘉立创 EDA 专业版、FreeCAD 和 PlatformIO 需单独安装。可在「本机工具」指定路径，也可通过 `ALECE_FREECAD_PYTHON` 和 `ALECE_PLATFORMIO` 指定本机程序。常规模式默认无需后两项。首次编译可能需要下载工具链，详见[数据与隐私](../PRIVACY.md)。
 
 ## 界面回归
 

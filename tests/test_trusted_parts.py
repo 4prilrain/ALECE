@@ -3,7 +3,14 @@
 from unittest import TestCase
 
 from alece import component_preferences as prefs
-from alece import interaction, primary_sources, requirements, system_design
+from alece import (
+    interaction,
+    knowledge,
+    primary_sources,
+    regulators,
+    requirements,
+    system_design,
+)
 from alece import trusted_parts as trusted
 
 
@@ -16,6 +23,29 @@ class TrustedParts(TestCase):
         self.assertFalse(set(locks.values()) & set(previous.values()))
         self.assertEqual(trusted.LOCKS["PJ-320A"].first, 2)
         self.assertEqual(trusted.LOCKS["PJ-320A-4P"].first, 1)
+
+    def test_regulator_documents_share_the_observed_identity(self):
+        ids = primary_sources.DOCUMENT_CODES | prefs.CODES
+        self.assertEqual(len(ids), len(set(ids.values())))
+        for model, rule in regulators.CATALOG.items():
+            code = trusted.identities()[model]
+            self.assertEqual(ids[model], code)
+            self.assertTrue(primary_sources.known(model, ""))
+            self.assertTrue(primary_sources.known("", code))
+            self.assertIn(model, knowledge.primary_parts(code))
+            row = {"mpn": model, "package": rule.identity[2]}
+            self.assertTrue(primary_sources.wiring_notes({code: row}, []))
+            self.assertFalse(primary_sources.wiring_notes({code + "0": row}, []))
+            self.assertFalse(
+                primary_sources.wiring_notes({code: {**row, "package": "unknown"}}, [])
+            )
+            for name, candidate in ((model, "C99999999"), ("ALT1", code)):
+                groups = prefs.defaults()
+                groups["power"].append(
+                    {"model": name, "code": candidate, "enabled": True}
+                )
+                with self.assertRaises(ValueError):
+                    prefs.validate_bindings([], groups)
 
     def test_custom_preference_not_overwritten(self):
         groups = prefs.defaults()

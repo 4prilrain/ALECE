@@ -13,6 +13,7 @@ from . import (
     controllers,
     design_preference,
     external_parts,
+    jlc_ratings,
     knowledge,
     measurement,
     nominal,
@@ -22,7 +23,7 @@ from . import (
 )
 from .architecture import per_channel_rate
 from .circuit import fields, require
-from .eda.client import LCEDA, write
+from .eda.client import LCEDA, lookup_closed, write
 from .intent import clean
 from .interconnect import is_controller
 from .part_evidence import assess
@@ -289,7 +290,7 @@ def lookup(root: Path, items, *, system=False):
     idx = run / "ALECE-Catalog.eprj3"
     write(idx, {})
     client = LCEDA(run, idx)
-    with client.session("lookup"):
+    with client.session("lookup") as sid:
         # The catalogue and user settings provide lookup keys, never a
         # verified identity. Model suggestions cannot supply a library number.
         from . import trusted_parts
@@ -297,7 +298,7 @@ def lookup(root: Path, items, *, system=False):
         codes = {
             **(trusted_parts.identities() if system else {}),
             **component_preferences.custom_codes(),
-            **primary_sources.CODES,
+            **primary_sources.DOCUMENT_CODES,
             **component_preferences.CODES,
         }
         identities = {q: codes[q] for q in queries if q in codes}
@@ -306,9 +307,11 @@ def lookup(root: Path, items, *, system=False):
             {
                 "name": idx.stem,
                 "queries": queries,
+                **({"ratings": True} if system else {}),
                 **({"identities": identities} if identities else {}),
             },
         )
+    lookup_closed(run, sid)
     for row in result["rows"]:
         if code := identities.get(row["query"]):
             row["requested_code"] = code
@@ -412,6 +415,8 @@ def inspect(row, query, budget, *, system=False):
             "绑定器件缺少厂牌或封装。",
         )
     report["part"] = part
+    if system and "ratings" in row:
+        report["ratings"] = jlc_ratings.validate(row["ratings"])
     if "nominal" in row:
         value = row["nominal"]
         require(

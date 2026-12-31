@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from alece import board_study as board
+from alece import carrier_layout
 from alece import layout_rules as rules
 
 
@@ -117,6 +118,47 @@ def observed(origin=10):
 
 
 class LayoutRulesTests(unittest.TestCase):
+    def test_reopened_ground_needs_the_right_solid_not_only_a_border(self):
+        from alece.carrier_layout import return_border, return_review
+
+        size = [75, 62]
+        vertices = [v / 0.0254 for pair in return_border(size) for v in pair]
+        path = vertices[:2] + ["L"] + vertices[2:]
+        frame = {
+            "layer": 2,
+            "net": "GND",
+            "primitiveId": "b",
+            "pourFillMethod": "solid",
+            "preserveSilos": False,
+            "complexPolygon": {"polygon": path},
+        }
+        filled = {
+            "layer": 2,
+            "pourPrimitiveId": "b",
+            "pourFills": [{"fill": True, "path": {"complexPolygon": [path]}}],
+        }
+
+        def read(border, solid):
+            return return_review(
+                size,
+                {"enabled": [1, 2], "copper": {"borders": [border], "fills": [solid]}},
+            )
+
+        self.assertFalse(read(frame, filled)["continuous_return_verified"])
+        for altered in (
+            {"net": "3V3"},
+            {"primitiveId": "m"},
+            {"layer": 1},
+            {"preserveSilos": True},
+        ):
+            with self.assertRaises(ValueError):
+                read({**frame, **altered}, filled)
+        with self.assertRaises(ValueError):
+            read(frame, {**filled, "pourFills": []})
+        path[-1] += 5
+        with self.assertRaises(ValueError):
+            read(frame, filled)
+
     def test_profile_is_not_required_and_ref_is_not_hardcoded(self):
         spec = {"type": "graph", "items": parts()}
         design = board.compose(spec)
@@ -197,6 +239,193 @@ class LayoutRulesTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(rules.LayoutError):
                 rules.validate(parts(), [48, 46], obs)
 
+    def test_signed_quarter_turns_and_world_space_polygons(self):
+        from alece import panel_native
+
+        row = {
+            "x": 10,
+            "y": 20,
+            "rotation": -90.00000000000001,
+            "shape": ["OVAL", 90.6, 59.1],
+        }
+        self.assertEqual(rules._bounds(row), rules._bounds({**row, "rotation": 270}))
+        self.assertEqual(rules._bounds(row)[2:], (59.1 * 0.0254 / 2, 90.6 * 0.0254 / 2))
+        row["shape"] = ["POLYGON", [1, 10, "L", 19, 10, 19, 30, 1, 30, 1, 10]]
+        self.assertEqual(rules._bounds(row), rules._bounds({**row, "rotation": 0}))
+        for angle in (None, True, 90.01, 45, float("nan"), float("inf")):
+            with self.assertRaises(rules.LayoutError):
+                rules.right_angle(angle)
+        for angle, xy in [(0, (1, 2)), (90, (-2, 1)), (180, (-1, -2)), (270, (2, -1))]:
+            self.assertEqual(panel_native.rotated_offset(1, 2, angle), xy)
+        with self.assertRaises(ValueError):
+            panel_native.rotated_offset(1, 2, 30)
+
+    def test_rotated_plated_slot_covers_the_entire_drill_and_its_offset(self):
+        pad = {
+            "layer": 12,
+            "hole": ["SLOT", 31.496, 59.055],
+            "dx": -0.006,
+            "dy": -0.003,
+            "plated": True,
+            "x": 248.3,
+            "y": 2350.4,
+            "rotation": -90.00000000000001,
+        }
+        obs = {"placed": [{"side": 1, "geometry": [pad]}]}
+        (guard,) = rules.plated_slot_guards(obs, 0.4)
+        self.assertEqual(rules.mixed_slot_guards(obs, 0.4), [])
+        self.assertGreater(rules.slot_clearance(obs, 0.4), 0.75)
+        obs["placed"][0]["geometry"].append({"layer": 1})
+        self.assertEqual(rules.mixed_slot_guards(obs, 0.4), [guard])
+        self.assertEqual(guard[:3], [2, 248.3, 2350.4])
+        self.assertGreater(guard[3], 59.055 / 2 + 0.4 / 0.0254)
+        self.assertGreater(guard[4], 31.496 / 2 + 0.4 / 0.0254)
+        self.assertLess(abs(292.079 - guard[1]), guard[3])
+        pad["rotation"] = 0
+        self.assertEqual(rules.plated_slot_guards(obs, 0.4)[0][3:], guard[3:][::-1])
+        pad["plated"] = False
+        with self.assertRaises(rules.LayoutError):
+            rules.plated_slot_guards(obs, 0.4)
+
+    def test_polygon_guides_stay_inside_land_and_reject_notches(self):
+        pad = {
+            "layer": 1,
+            "net": "POWER",
+            "x": 50,
+            "y": 25,
+            "rotation": -90,
+            "shape": ["POLYGON", [10, 15, "L", 90, 15, 90, 35, 10, 35, 10, 15]],
+        }
+        obs = {"placed": [{"side": 1, "geometry": [pad]}]}
+        (guide,) = rules.polygon_spines(obs)
+        self.assertFalse(rules.polygon_spines(obs, {"POWER"}))
+        name, side, x, y, u, v, width = guide
+        self.assertEqual((name, side), ("POWER", 1))
+        self.assertGreater(x - width / 2, 10)
+        self.assertLess(u + width / 2, 90)
+        self.assertEqual(y, v)
+        self.assertLess(width, 20)
+        pad["shape"][1][5:5] = [90, 23, 30, 23, 30, 27, 90, 27]
+        self.assertFalse(rules.polygon_spines(obs))
+        del pad["shape"][1][5:13]
+        pad["net"] = ""
+        self.assertFalse(rules.polygon_spines(obs))
+
+    def test_direct_digitals_crossing_to_a_fine_land(self):
+        def pad(n, net, x, y, width=10):
+            return {
+                "number": str(n),
+                "net": net,
+                "x": x,
+                "y": y,
+                "layer": 1,
+                "rotation": 0,
+                "shape": ["RECT", width, 24, 0],
+            }
+
+        pins = [
+            pad(1, "BUS_A", 0, 400),
+            pad(2, "BUS_B", 0, 300),
+            pad(3, "", 800, 0),
+            pad(4, "", 800, 800),
+            pad(5, "SOURCE", 800, 350),
+        ]
+        peer = [
+            pad(1, "BUS_A", 1200, 360),
+            pad(2, "BUS_B", 1300, 320),
+            pad(3, "SOURCE", -300, 300),
+        ]
+        obs = {
+            "placed": [{"ref": "M1", "geometry": pins}, {"ref": "U2", "geometry": peer}]
+        }
+
+        def priority():
+            return carrier_layout.crossing_signals(obs, "M1", {"1", "2"})
+
+        self.assertEqual(priority(), ["BUS_B", "BUS_A"])
+        peer.append(pad(4, "BUS_A", 1010, 800))
+        self.assertEqual(priority(), ["BUS_B"])
+        peer[1]["shape"][1] = 23
+        self.assertEqual(priority(), [])
+        peer[1]["shape"][1] = 10
+        peer[1]["x"] = -1100
+        self.assertEqual(priority(), [])
+        peer[1]["x"] = 1100
+        peer[1]["layer"] = 2
+        self.assertEqual(priority(), [])
+        peer[1]["layer"] = 1
+        pins[1]["net"] = peer[1]["net"] = "D*"
+        self.assertEqual(priority(), [])
+
+    def test_adjacent_long_escapes_require_a_matching_crossing(self):
+        def pad(n, net, x, y):
+            return {
+                "number": str(n),
+                "net": net,
+                "x": x,
+                "y": y,
+                "layer": 1,
+                "rotation": 0,
+                "shape": ["OVAL", 10, 23],
+            }
+
+        source = [
+            pad(0, "", 800, 800),
+            pad(1, "WEST", 0, 100),
+            pad(2, "SOUTH", 300, 0),
+            pad(3, "NEAR", 550, 0),
+            pad(4, "OTHER", 200, 0),
+            pad(5, "SHORT", 310, 0),
+            pad(6, "INSIDE", 250, 300),
+            pad(7, "SUPPLY", 0, 300),
+        ]
+        peer = [
+            pad(0, "WEST", 1020, 100),
+            pad(1, "SOUTH", 1430, 150),
+            pad(2, "NEAR", 1560, 120),
+            pad(3, "SHORT", 910, 30),
+            pad(4, "INSIDE", 1300, 120),
+            pad(5, "SUPPLY", 1200, 300),
+        ]
+        other = [pad(0, "OTHER", 1570, 30)]
+        rows = [
+            {"ref": r, "geometry": pins}
+            for r, pins in (("M1", source), ("Q", peer), ("Q2", other))
+        ]
+
+        def priority(excluded=("SUPPLY",), *, alternate=False):
+            return carrier_layout.crossing_signals(
+                {"placed": rows},
+                "M1",
+                {str(n) for n in range(1, 8)},
+                excluded=excluded,
+                alternate=alternate,
+            )
+
+        self.assertEqual(priority(), ["SOUTH", "WEST"])
+        self.assertEqual(priority(("SUPPLY", "WEST")), [])
+        self.assertEqual(priority(("SUPPLY", "WEST"), alternate=True), [])
+        peer.append(other.pop())
+        self.assertEqual(priority(("SUPPLY", "WEST")), [])
+        self.assertEqual(
+            priority(("SUPPLY", "WEST"), alternate=True), ["OTHER", "SOUTH"]
+        )
+        self.assertEqual(priority(("SUPPLY", "WEST", "OTHER"), alternate=True), [])
+        other.append(peer.pop())
+        peer[1]["shape"][1] = 18
+        self.assertEqual(priority(), ["WEST"])
+        peer[1]["shape"][1] = 10
+        other.append(pad(1, "SOUTH", 1000, 100))
+        self.assertEqual(priority(), ["WEST"])
+        other.pop()
+        peer[0]["x"] = -1100
+        self.assertEqual(priority(), [])
+        peer[0]["x"] = 1020
+        for row in rows:
+            for p in row["geometry"]:
+                p["x"], p["y"] = p["y"], -p["x"]
+        self.assertEqual(priority(), ["SOUTH", "WEST"])
+
     def test_failed_live_measurement_stops_before_router(self):
         with (
             TemporaryDirectory() as tmp,
@@ -223,3 +452,41 @@ class LayoutRulesTests(unittest.TestCase):
             {"state": "failed", "partial": False},
         ]:
             self.assertFalse(board.routing_complete(receipt))
+
+    def test_completed_router_still_requires_independent_connectivity(self):
+        route = {"state": "completed", "partial": False}
+        rat = {"items": [], "hasMore": False, "total": 0}
+        drc = {"state": "passed", "totalCount": 0, "failedItems": 0, "violations": []}
+        obs = {"rat": rat, "drc": drc}
+        self.assertTrue(board.routing_verified(route, obs))
+        self.assertFalse(board.routing_verified(dict(route, partial=True), obs))
+        for changed in (
+            {"total": 1},
+            {"hasMore": True},
+            {"items": [{"net": "SUPPLY"}]},
+        ):
+            self.assertFalse(
+                board.routing_verified(route, dict(obs, rat=rat | changed))
+            )
+        for changed in (
+            {"state": "failed"},
+            {"totalCount": 2},
+            {"failedItems": 1},
+            {"violations": [{}]},
+        ):
+            self.assertFalse(
+                board.routing_verified(route, dict(obs, drc=drc | changed))
+            )
+        for record in (rat, drc):
+            for key in record:
+                self.assertFalse(
+                    board.routing_verified(
+                        route,
+                        {
+                            **obs,
+                            "rat" if record is rat else "drc": {
+                                k: v for k, v in record.items() if k != key
+                            },
+                        },
+                    )
+                )

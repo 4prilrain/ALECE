@@ -11,7 +11,8 @@ from ..board_rules import check, num, text
 from ..pcb_review import identity, mm, pad, parse
 
 
-def documents(data):
+def _documents(data, *, symbols, schematic=False):
+    """Read the latest revision of each primitive, including tombstones."""
     docs = {}
     records = None
     # LCEDA omits the record terminator on the final JSON object only.
@@ -33,16 +34,35 @@ def documents(data):
             records = docs[doc] = {}
             continue
         check(records is not None, "板文件缺少文档头。")
-        if doc[0] not in ("DEVICE", "FOOTPRINT", "PCB"):
-            continue
-        if kind not in (
+        if schematic and doc[0] == "SCH_PAGE":
+            check(
+                kind in ("META", "COMPONENT", "ATTR", "WIRE", "LINE", "RECT", "TEXT"),
+                "图页包含未核实的图元。",
+            )
+        elif symbols and doc[0] == "SYMBOL":
+            # Keep the entire symbol on both sides of the library comparison.
+            # PART/BBOX and drawing primitives are needed to measure text
+            # clearance. Omitting an unfamiliar primitive would also defeat
+            # the safety checks for symbols without a native BBOX.
+            pass
+        elif doc[0] not in ("DEVICE", "FOOTPRINT", "PCB") or kind not in (
             "META",
             "COMPONENT",
             "ATTR",
+            "STRING",
             "VIA",
             "PAD",
             "LINE",
+            "POLY",
+            "POUR",
+            "POURED",
+            "FILL",
+            "RECT",
+            "CIRCLE",
             "LAYER",
+            "LAYER_PHYS",
+            "RULE",
+            "REGION",
             "ARC",
             "PAD_NET",
         ):
@@ -56,6 +76,18 @@ def documents(data):
             if old >= ticket:
                 continue
         records[key] = (ticket, body)
+    return docs
+
+
+def sheet_documents(data):
+    docs = _documents(data, symbols=True, schematic=True)
+    pages = [(uid, r) for (kind, uid), r in docs.items() if kind == "SCH_PAGE"]
+    check(len(pages) == 1 and not any(k == "PCB" for k, _ in docs), "原理图页不唯一。")
+    return docs, *pages[0]
+
+
+def documents(data, *, symbols=False):
+    docs = _documents(data, symbols=symbols)
     boards = [r for (kind, _), r in docs.items() if kind == "PCB"]
     check(len(boards) == 1, "请选择仅含一块 PCB 的文件。")
     return docs, boards[0]
@@ -67,16 +99,75 @@ def rows(records, kind):
             yield idx, body
 
 
-def land(p, c):
+def terminal_bindings(board, footprints):
+    """Resolve PAD_NET by component, number AND local primitive identity.
+
+    The native editor also binds vias embedded in a footprint this way.
+    Those use the local via id in both slots. A hole does not stand in for
+    a pad, even if they share a position or net.
+    """
+    owners = {uid for uid, _ in rows(board, "COMPONENT")}
+    check(
+        owners == footprints.keys() and all(type(k) is str and k for k in owners),
+        "原生器件与封装归属不符。",
+    )
+    expected = {}
+    for owner, fp in footprints.items():
+        seen = set()
+        for kind in ("PAD", "VIA"):
+            for local, item in rows(fp, kind):
+                check(
+                    type(local) is str and local and local not in seen,
+                    "同一封装内的焊盘与过孔标识冲突。",
+                )
+                seen.add(local)
+                number = item["num"] if kind == "PAD" else local
+                check(type(number) is str, "焊盘编号无效。")
+                expected[owner, number, local] = kind
+        check(len(expected) <= 200_000, "焊盘和过孔数量超出核对范围。")
+    result = {}
+    for token, item in rows(board, "PAD_NET"):
+        parts = parse(token)
+        check(
+            type(parts) is list
+            and len(parts) == 4
+            and parts[0] == "PAD_NET"
+            and all(type(v) is str for v in parts),
+            "原生焊盘网络编号无效。",
+        )
+        key = tuple(parts[1:])
+        kind = expected.pop(key, None)
+        net = item.get("padNet")
+        check(
+            kind and type(net) is str and (kind != "VIA" or net.strip()),
+            "焊盘或封装过孔的网络指向未知图元、重复或缺失。",
+        )
+        result[key] = net
+    check(not expected, "焊盘或封装过孔缺少独立网络记录。")
+    return result
+
+
+def library_id(doc):
+    """The project-local UUID and the source library identity are distinct."""
+    ((_, meta),) = rows(doc, "META")
+    return meta["source"].split("|")[0]
+
+
+def placed_xy(c, local_x, local_y):
+    """Place a footprint point in board millimetres, mirroring the back first."""
     angle = radians(num(c["angle"], signed=True))
-    x = mm(p["centerX"])
-    y = mm(p["centerY"])
+    x = mm(local_x)
+    y = mm(local_y)
     if c["layerId"] == 2:
         x = -x
-    xy = [
+    return [
         round(mm(c["x"]) + cos(angle) * x - sin(angle) * y, 7),
         round(mm(c["y"]) + sin(angle) * x + cos(angle) * y, 7),
     ]
+
+
+def land(p, c):
+    xy = placed_xy(c, p["centerX"], p["centerY"])
     shape = p.get("defaultPad") or {}
     h = p.get("hole")
     # In 4.1.128, a surface pad has explicit null or a zero-size ROUND

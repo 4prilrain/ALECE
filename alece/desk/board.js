@@ -124,16 +124,37 @@ function boardMap({ board, proposal, materials }) {
 
 // One transform for both the original exports and the vector placement view.
 // Base size is object-fit:contain; pointer coordinates are relative to its centre.
-function viewport(port, onPick) {
-  const picture = port.querySelector("#drawing"),
-    label = $("#zoom-label");
+function nativePreview(picture) {
+  const port = picture.parentNode;
+  picture.draggable = false;
+  port.tabIndex = 0;
+  port.setAttribute("aria-label",tr("嘉立创原图。点击放大，拖动平移。键盘可用加减号、方向键和数字 0。","LCEDA drawing. Click to enlarge, drag to pan, or use +, -, arrows and 0."));
+  const tools = document.createElement("div");
+  tools.className = "native-tools";
+  tools.innerHTML = `<span class="preview-name"></span><span class="spacer"></span>
+    <span class="native-hint">${tr("点图放大，拖动查看","Click to zoom, drag to pan")}</span>
+    ${iconBtn("zoom",tr("缩小","Zoom out"),"minus",.8)}
+    <output></output>${iconBtn("zoom",tr("放大","Zoom in"),"plus",1.25)}
+    ${iconBtn("zoom",tr("显示完整图纸","Fit drawing"),"fit",0)}`;
+  port.before(tools);
+  const change = viewport(port, null, picture, tools.querySelector("output"));
+  change.reset = () => {
+    tools.querySelector(".preview-name").textContent = picture.alt;
+    change(0);
+  };
+  change.reset();
+  return change;
+}
+
+function viewport(port, onPick, picture = port.querySelector("#drawing"), label = $("#zoom-label")) {
+  const native = !onPick;
   let z = 1,
     x = 0,
     y = 0,
     drag;
   function draw() {
-    const limitX = ((z - 1) * port.clientWidth) / 2,
-      limitY = ((z - 1) * port.clientHeight) / 2;
+    const limitX = Math.max(0, (z * picture.clientWidth - port.clientWidth) / 2),
+      limitY = Math.max(0, (z * picture.clientHeight - port.clientHeight) / 2);
     x = Math.min(limitX, Math.max(-limitX, x));
     y = Math.min(limitY, Math.max(-limitY, y));
     picture.style.transform = `translate(${x}px,${y}px) scale(${z})`;
@@ -148,7 +169,7 @@ function viewport(port, onPick) {
     draw();
   }
   port.onwheel = (e) => {
-    if (e.ctrlKey || e.metaKey) return;
+    if (e.ctrlKey || e.metaKey || (native && z===1 && !e.shiftKey)) return;
     e.preventDefault();
     const b = port.getBoundingClientRect();
     zoom(
@@ -181,13 +202,17 @@ function viewport(port, onPick) {
   };
   port.onpointerup = (e) => {
     if (!e.isPrimary || !drag) return;
-    if (!drag.moved) onPick(drag.ref);
+    if (!drag.moved && native) {
+      const b = port.getBoundingClientRect();
+      zoom(z>1 ? 0 : 2, e.clientX-b.left-b.width/2, e.clientY-b.top-b.height/2);
+    } else if (!drag.moved) onPick(drag.ref);
     drag = null;
   };
   port.onlostpointercapture = () => (drag = null);
   port.onkeydown = (e) => {
     const ref = e.target.closest("[data-ref]")?.dataset.ref;
-    if (ref && ["Enter", " "].includes(e.key)) onPick(ref);
+    if (native && ["Enter", " "].includes(e.key)) zoom(z>1 ? 0 : 2);
+    else if (ref && ["Enter", " "].includes(e.key)) onPick(ref);
     else if (e.key === "+" || e.key === "=") zoom(1.25);
     else if (e.key === "-") zoom(0.8);
     else if (e.key === "0") zoom(0);

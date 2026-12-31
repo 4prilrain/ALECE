@@ -5,16 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>ALECE · 本地硬件工作台</title>
     <link rel="icon" href="/favicon.ico" />
-    <link rel="stylesheet" href="/desk.css" />
-    <script defer src="/board.js"></script>
-    <script defer src="/changes.js"></script>
-    <script defer src="/projects.js"></script>
-    <script defer src="/guide.js"></script>
-    <script defer src="/wiring.js"></script>
-    <script defer src="/pads.js"></script>
-    <script defer src="/settings.js"></script>
-    <script defer src="/modes.js"></script>
-    <script defer src="/desk.js"></script>
+    <!-- ALECE styles -->
   </head>
   <body>
     <svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -38,6 +29,10 @@
         </symbol>
         <symbol id="bolt" viewBox="0 0 24 24">
           <path d="M14.5 2 4 14h7l-1.5 8L20 10h-7Z" />
+        </symbol>
+        <symbol id="experiment" viewBox="0 0 24 24">
+          <path d="M8 3h8M10 3v6L4 19a1.4 1.4 0 0 0 1.2 2h13.6a1.4 1.4 0 0 0 1.2-2L14 9V3M7.5 13.5h9" />
+          <circle cx="11" cy="17" r=".7" />
         </symbol>
         <symbol id="cube" viewBox="0 0 24 24">
           <path d="m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10" />
@@ -365,7 +360,7 @@
                 hidden
               ></div>
               <div class="spacer"></div>
-              <button id="openPcbReview" type="button" class="icon" data-act="inspectPcb" title="首板核对 · 导入 PCB 或检查当前版本" aria-label="首板核对">
+              <button id="openPcbReview" type="button" class="icon" data-act="inspectPcb" title="首板核对 · 导入 PCB、核对资料包或检查当前版本" aria-label="首板核对">
                 <svg class="ic" aria-hidden="true"><use href="#inspect" /></svg>
               </button>
               <button
@@ -395,5 +390,6 @@
     <footer id="statusbar" aria-label="工作区状态"></footer>
     <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
     <div role="alert" id="error" hidden></div>
+    <!-- ALECE scripts -->
   </body>
 </html>

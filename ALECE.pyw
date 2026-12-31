@@ -3,6 +3,9 @@
 import sys
 from pathlib import Path
 
+require_packages = sys.argv[1:] == ["--check", "--pcb-packages"]
+checking = require_packages or sys.argv[1:] == ["--check"]
+
 try:
     from alece.workbench import launch
 
@@ -11,7 +14,7 @@ try:
         .resolve()
         .parent
     )
-    if sys.argv[1:] == ["--check"]:
+    if checking:
         from alece.workbench import ASSETS, FILES
 
         if not all((ASSETS / name).is_file() for name, _ in FILES.values()):
@@ -38,7 +41,12 @@ try:
                 mechanical.SCRIPT.with_name("case_step.py"),
                 mechanical.SCRIPT.with_name("pcba_step.py"),
                 mechanical.SCRIPT.with_name("explode.py"),
+                mechanical.SCRIPT.with_name("external_step.py"),
+                mechanical.SCRIPT.with_name("system_case.py"),
                 ASSETS.parent / "assembly_page.html",
+                ASSETS.parent / "case_guide.html",
+                ASSETS.parent / "pcb_atlas.html",
+                ASSETS.parent / "system_handoff.html",
                 ASSETS.parent / "station_profiles.json",
             )
         ):
@@ -62,6 +70,8 @@ try:
                 "compose.js",
                 "study_route.js",
                 "graph_route.js",
+                "blank_stack.js",
+                "refine_ground.js",
             )
         ):
             sys.exit(7)
@@ -78,7 +88,7 @@ try:
             worker.start()
             try:
                 conn = HTTPConnection("127.0.0.1", app.server_port, timeout=8)
-                for asset in ("", "desk.js", "projects.js", "modes.js"):
+                for asset in ("", "desk.js", "projects.js", "modes.js", "receiving.js"):
                     conn.request("GET", "/" + asset)
                     resp = conn.getresponse()
                     body = resp.read()
@@ -102,6 +112,7 @@ try:
                     or "samples" in data
                 ):
                     sys.exit(10)
+                inspected = 0
                 for item in data["items"]:
                     if item.get("kind") != "study":
                         continue
@@ -123,6 +134,52 @@ try:
                         or len(data.get("pages", [])) != data["study"]["pages"]
                     ):
                         sys.exit(11)
+                    package = (data.get("preflight") or {}).get("package")
+                    if require_packages:
+                        if not package or package.get("status") != "verified":
+                            sys.exit(12)
+                        # An optional offline check for builds tested with an
+                        # existing reviewed board. Never grant an EDA approval.
+                        from alece import pcb_delivery, pcb_receiving, system_preflight
+
+                        study = app.desk.resolve(item["id"])
+                        folder = pcb_delivery.location(system_preflight.location(study))
+                        raw = pcb_delivery._bytes(
+                            folder / pcb_delivery.name(data["version"]),
+                            pcb_delivery.MAX_BYTES,
+                        )
+                        conn.timeout = 120
+                        conn.request(
+                            "POST",
+                            pcb_receiving.PATH,
+                            raw,
+                            {
+                                "Content-Type": pcb_receiving.MIME,
+                                "Origin": "http://" + app.host,
+                                "X-ALECE": app.key,
+                                "X-ALECE-First-Size": str(len(raw)),
+                                "X-ALECE-First-SHA256": package["sha256"],
+                            },
+                        )
+                        resp = conn.getresponse()
+                        check = json.loads(resp.read())
+                        if (
+                            resp.status != 200
+                            or check.get("order_ready") is not False
+                            or check.get("status") != "verified"
+                            or len(check["packages"]) != 1
+                            or check["packages"][0]["reopened"] is not False
+                            or check["packages"][0]["receipt"]
+                            != json.loads(
+                                pcb_delivery._bytes(folder / "receipt.json", 4096)
+                            )
+                        ):
+                            sys.exit(12)
+                        if ticket := check.get("reopen_ticket"):
+                            app.desk.receiver.discard(ticket)
+                        inspected += 1
+                if require_packages and not inspected:
+                    sys.exit(12)
                 conn.close()
             finally:
                 app.shutdown()
@@ -130,7 +187,7 @@ try:
     else:
         launch(home / "runs")
 except (ImportError, OSError, RuntimeError):
-    if sys.argv[1:] == ["--check"]:
+    if checking:
         sys.exit(4)
     if sys.platform != "win32":
         raise

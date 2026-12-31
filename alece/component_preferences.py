@@ -261,7 +261,7 @@ def custom_codes():
 
 
 def validate_bindings(mcus, groups):
-    from .primary_sources import CODES as sources
+    from .primary_sources import DOCUMENT_CODES as sources
 
     codes = {**sources, **CODES}
     reverse = {c: m for m, c in codes.items()}

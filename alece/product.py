@@ -13,6 +13,7 @@ from . import (
     controllers,
     fabrication,
     hardware_design,
+    modes,
     pad_check,
     panel_archive,
     panel_case,
@@ -30,6 +31,14 @@ from .workflow import read, single_writer
 
 # A backend may lower a decision, but may never choose a different architecture.
 ADAPTERS = ()
+
+
+def requested(card):
+    # Historical product records always included both sources. Do not reinterpret
+    # their files using a modern user's preferences.
+    flags = card.get("outputs", modes.default_outputs("pro"))
+    require(modes.valid_outputs(flags), "工程生成选项异常")
+    return flags
 
 
 def adapter(hardware):
@@ -52,6 +61,7 @@ def proposal(text, plan, provider, spacing, hardware, prior=None):
         "功能与选定的音频路径冲突",
     )
     panel = driver.layout(spec)
+    flags = modes.outputs() if modes.active.get() else modes.default_outputs("pro")
     return {
         "kind": "product",
         "state": "confirm",
@@ -59,8 +69,11 @@ def proposal(text, plan, provider, spacing, hardware, prior=None):
         "hardware": hardware,
         "product": spec,
         "panel": panel,
-        "case_mm": panel_case.footprint(panel["width"], panel["height"]),
-        "message": "已组合按键、输出和控制方式。可直接补充修改，或生成电路、程序与外壳。",
+        "outputs": flags,
+        "case_mm": panel_case.footprint(panel["width"], panel["height"])
+        if flags["case"]
+        else None,
+        "message": "已组合按键、输出和控制方式。请核对生成内容，可直接补充修改。",
     }
 
 
@@ -70,9 +83,18 @@ def save(path, value):
     )
 
 
-def verify(root, spec, panel, bindings):
+def verify(root, spec, panel, bindings, *, case=True):
     assigned = {**panel["pins"], **{k["ref"] + "_IN": k["gpio"] for k in panel["keys"]}}
     require(len(set(assigned.values())) == len(assigned), "GPIO 冲突")
+    if case:
+        for name, groups in panel_case.shapes(panel).items():
+            require(
+                (root / "case" / (name + ".scad")).read_text("ascii")
+                == panel_case.scad(groups),
+                "外壳与板框不一致",
+            )
+    if bindings is None:
+        return
     tree = ast.parse((root / "firmware/code.py").read_text("ascii"))
     actual = {
         line.targets[0].id: ast.literal_eval(line.value)
@@ -91,15 +113,11 @@ def verify(root, spec, panel, bindings):
         require(
             (root / "firmware" / (action + ".wav")).stat().st_size > 100, "缺少音色"
         )
-    for name, groups in panel_case.shapes(panel).items():
-        require(
-            (root / "case" / (name + ".scad")).read_text("ascii")
-            == panel_case.scad(groups),
-            "外壳与板框不一致",
-        )
 
 
 def case_note(solid, status, mx=False):
+    if status == "not_requested":
+        return ""
     if solid and mx:
         return (
             "FreeCAD 已回读结构件并检查定位板和键帽预留行程。尚需匹配自购模型及试装。"
@@ -107,13 +125,13 @@ def case_note(solid, status, mx=False):
     if solid:
         return "FreeCAD 已回读 STEP 和 STL，壳体与键帽静止、按下位置的干涉检查通过。"
     reason = {
-        "disabled": "当前模式关闭了 FreeCAD，请在「设置 → 工作模式」中启用后重新生成。",
-        "unavailable": "未找到可用的 FreeCAD，请在「设置 → 本机工具」中配置后重新生成。",
+        "disabled": "可在「设置 → 实验性功能」中选择装配检查。",
+        "unavailable": "未找到可用的 FreeCAD，可在「设置 → 本机工具」中配置。",
     }.get(status, "")
     return "仅生成了 OpenSCAD 源文件，未执行基本装配检查。" + reason
 
 
-def guide(spec, panel, solid, status=None):
+def guide(spec, panel, solid, status=None, *, firmware=True):
     lines = [
         "# 装配与验收 · 设计待复核，非下单许可",
         "先在嘉立创 EDA 专业版中打开 core/project 下的原生工程。核对 audit.json 中的布线、飞线、图纸和 ERC/DRC 结果。有未通过项时禁止生产。即使生成了制造预审文件，仍须逐层检查 CAM、槽孔、极性、库存和回流路径。",
@@ -140,26 +158,34 @@ def guide(spec, panel, solid, status=None):
         lines.append(
             "仅有线 TRS 双耳同声，不配扬声器。PWM 无源滤波和隔直输出尚未实测，低阻耳机可能音量不足。先用假负载测直流偏置、幅度、瞬态、噪声和失真，未确认安全前不要佩戴耳机。"
         )
+    lines += ["## 上电前核对", "先由工程人员检查短路、极性与供电。"]
+    if firmware:
+        lines.extend(
+            [
+                "按实际主控和固件框架核对程序版本、引脚与安装方式。没有自动烧录。",
+                "查串口有无报错，依按键表逐个操作，检查连击、同时触发、旋钮方向和显示刷新。程序未经过真机验收。",
+            ]
+        )
+    if status == "not_requested":
+        return "\n\n".join(lines) + "\n"
     lines += [
-        "## 程序与装配",
-        "1. 先由工程人员检查短路、极性与供电。按实际主控和固件框架核对程序版本、引脚与安装方式。没有自动烧录。",
-        "2. 查串口有无报错，依按键表逐个操作，检查连击、同时触发、旋钮方向和显示刷新。程序未经过真机验收。",
-        "3. "
+        "## 外壳与装配",
+        "1. "
         + case_note(solid, status)
         + f"打印 base 和 lid 各 1 件、cap 共 {len(panel['keys'])} 件。方形键面边长 {panel.get('cap_mm', 16)} mm。先试打一个键帽。核对装配间隙、按键行程、接口插拔、模块高度及螺柱尺寸。",
-        f"4. 断电后将键帽从上盖内侧穿出，板放入下壳，接口对准开孔；合盖后从底部用 {len(panel['mounts'])} 颗 M2×14 塑料自攻螺钉固定，确认不压迫元件。复测各操作。",
+        f"2. 断电后将键帽从上盖内侧穿出，板放入下壳，接口对准开孔。合盖后从底部用 {len(panel['mounts'])} 颗 M2×14 塑料自攻螺钉固定，确认不压迫元件。复测各操作。",
     ]
     if mx := panel.get("mx"):
         n = len(panel["keys"])
         lines[-2:] = [
-            f"3. 自购 {n} 颗 {mx['legs']} 脚常规 MX 机械轴、{n} 个同规格 1U 键帽。核实柄型、行别和行程。原生全量 BOM 仅作位号对照，不是代购授权。",
+            f"1. 自购 {n} 颗 {mx['legs']} 脚常规 MX 机械轴、{n} 个同规格 1U 键帽。核实柄型、行别和行程。原生全量 BOM 仅作位号对照，不是代购授权。",
             (
                 f"底面 {n} 只 Kailh CPG151101S11（C2803348）。轴座先焊，再托住轴座插轴。注意该库接触孔约 3.00 mm，处于图纸公差下限；库焊盘 2.90 × 2.50 mm 与图纸建议 2.55 × 2.50 mm 不同。确认板厚 1.6 mm、成孔公差、焊盘、工艺和实际供货后再打样。"
                 if mx["socket"]
                 else "焊接轴使用 CHERRY MX1A-11NW（C3316924）库封装；三脚轴不使用侧定位孔。库料号不是对自购轴型号的认定。先装定位板再焊轴，不要重复采购。"
             ),
-            "4. case 中的 base、lid、plate 各 1 件，spacer 共 4 件。定位板厚 1.5 mm，开口 14 mm，四个 3.5 mm 隔套垫在定位板和 PCB 间。板面上方 5 mm 为定位板上表面。量测加工误差与卡扣，先试做单孔。",
-            "5. 断电组装，螺钉按实测柱高和咬合深度选择。试按至全行程，核对回弹、键帽互碰及壳体干涉。静态模型不证明触点接合、轴芯运动和实物配合。",
+            "2. case 中的 base、lid、plate 各 1 件，spacer 共 4 件。定位板厚 1.5 mm，开口 14 mm，四个 3.5 mm 隔套垫在定位板和 PCB 间。板面上方 5 mm 为定位板上表面。量测加工误差与卡扣，先试做单孔。",
+            "3. 断电组装，螺钉按实测柱高和咬合深度选择。试按至全行程，核对回弹、键帽互碰及壳体干涉。静态模型不证明触点接合、轴芯运动和实物配合。",
         ]
     return "\n\n".join(lines) + "\n"
 
@@ -226,6 +252,10 @@ def binding(measured, design, obs):
 
 
 def build(dest, card, update, allow_step):
+    flags = requested(card)
+    if modes.active.get():
+        require(flags == modes.outputs(), "生成选项已变化")
+    check = flags["case_check"] and allow_step
     hardware = hardware_design.validate(card["description"], card["hardware"])
     driver = adapter(hardware)
     require(driver is not None, "整机执行器与硬件方案不符")
@@ -267,21 +297,35 @@ def build(dest, card, update, allow_step):
         {
             "state": "building",
             "stage": "audit",
-            "message": "按原生工程回读的引脚和安装位置生成固件与外壳。",
+            "message": "核对原生工程回读的引脚、安装位置和生成选项。",
         }
     )
-    bindings = driver.firmware.generate(dest / "firmware", spec, actual)
+    bindings = None
+    if flags["firmware"]:
+        bindings = driver.firmware.generate(dest / "firmware", spec, actual)
+        require(isinstance(bindings, dict) and bindings, "缺少固件绑定")
     try:
-        solid = panel_case.generate(dest / "case", actual, allow_step)
+        solid = flags["case"] and panel_case.generate(dest / "case", actual, check)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ValueError("外壳文件生成或 FreeCAD 检查失败，未交付工程。") from exc
-    status = "passed" if solid else "unavailable" if allow_step else "disabled"
+    status = (
+        "passed"
+        if solid
+        else "unavailable"
+        if check
+        else "disabled"
+        if flags["case"]
+        else "not_requested"
+    )
     if panel.get("mx"):
         panel_native.mechanical_holes(dest / "core/project", design)
-        save(dest / "case/mx.json", binding(actual, design, obs))
-    verify(dest, spec, actual, bindings)
-    firmware = driver.firmware.inspect(dest, bindings)
-    save(dest / "firmware.json", firmware)
+        if flags["case"]:
+            save(dest / "case/mx.json", binding(actual, design, obs))
+    verify(dest, spec, actual, bindings, case=flags["case"])
+    firmware = {"status": "not_requested"}
+    if flags["firmware"]:
+        firmware = driver.firmware.inspect(dest, bindings)
+        save(dest / "firmware.json", firmware)
     cam = {"status": "skipped"}
     assembly = {
         "status": "skipped" if solid else status,
@@ -302,7 +346,7 @@ def build(dest, card, update, allow_step):
             {
                 "state": "building",
                 "stage": "audit",
-                "message": "核对制造层、实装模型和外壳，生成装配视图。",
+                "message": "核对制造预审资料。",
             }
         )
         try:
@@ -327,7 +371,8 @@ def build(dest, card, update, allow_step):
         elif solid:
             assembly["status"] = "export_failed"
     (dest / "ASSEMBLY.md").write_text(
-        guide(spec, actual, solid, status) + review_notes(cam, assembly, firmware),
+        guide(spec, actual, solid, status, firmware=flags["firmware"])
+        + review_notes(cam, assembly, firmware),
         "utf8",
     )
     save(
@@ -343,6 +388,7 @@ def build(dest, card, update, allow_step):
             cam=cam,
             assembly=assembly,
             runtime=firmware["status"],
+            compilation="unsupported" if flags["compile"] else "not_requested",
             **{
                 k: report[k]
                 for k in (
@@ -383,10 +429,16 @@ def issues(report):
 def review_notes(cam, fit, firmware):
     lines = [
         "## 制作前复核",
-        f"- 程序状态：{firmware['status']}。依赖和校验值见 firmware.json，未自动烧录。",
         f"- Gerbonara：{cam['status']}。分层图（如有）见 cam/，不等同于完整 CAM 审核。",
-        f"- PCBA：{fit['status']}。装配图为库模型示意，缺失或无效实体不能通过试装验收。",
     ]
+    if firmware["status"] != "not_requested":
+        lines.append(
+            f"- 程序状态为 {firmware['status']}，依赖和校验值见 firmware.json，未自动烧录。"
+        )
+    if fit["status"] != "not_requested":
+        lines.append(
+            f"- PCBA 装配检查状态为 {fit['status']}。缺失或无效实体不能通过试装验收。"
+        )
     if "matched" in fit:
         lines.append(
             f"- 位号匹配 {fit['matched']}/{fit['expected']}；详见 assembly/fit.json。"
@@ -424,11 +476,7 @@ def export(root, design, obs, solid):
                 "studyPages": len(design["pages"]),
                 "dest": dest.as_posix(),
                 "gerber": True,
-                "boardStep": solid
-                or any(
-                    p["code"] in (panel_native.MX, panel_native.SOCKET)
-                    for p in design["parts"]
-                ),
+                "boardStep": solid,
             },
         )
     require(
@@ -549,6 +597,7 @@ def result(root, expected=None):
     require((root / "study.json").is_file(), "缺少原生工程验收记录")
     require(hashes(root) == read(root / "manifest.json"), "文件变更或缺失")
     card = read(root / "decision.json")
+    flags = requested(card)
     audit = read(root / "audit.json")
     spec = card["product"]
     native = board_study.result(root, expected)
@@ -567,7 +616,7 @@ def result(root, expected=None):
     else:
         panel_archive.verify_layout(card)
     mx_info = None
-    if card["panel"].get("mx"):
+    if card["panel"].get("mx") and flags["case"]:
         data = read(root / "case/mx.json")
         design = board_study.compose(card["spec"])
         obs = read(root / "core/observe.json")
@@ -616,9 +665,10 @@ def result(root, expected=None):
         "hardware": card.get("hardware"),
         "initial_hardware": card.get("initial_hardware"),
         "panel": card["panel"],
-        "case_mm": panel_case.footprint(
-            card["panel"]["width"], card["panel"]["height"]
-        ),
+        "outputs": flags,
+        "case_mm": panel_case.footprint(card["panel"]["width"], card["panel"]["height"])
+        if flags["case"]
+        else None,
         "audit": audit,
         "layout": native["layout"],
         "pages": native["pages"],

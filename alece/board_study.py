@@ -1,6 +1,7 @@
 """Editable native layout drafts. No manufacturing, automatic energizing or signoff."""
 
 import hashlib
+import json
 import re
 import uuid
 import zipfile
@@ -8,11 +9,23 @@ from base64 import b64encode
 from collections import Counter
 from unicodedata import normalize
 
-from . import bridge_escape, controllers, layout_rules
-from .eda.client import LCEDA, write
+from . import (
+    board_stack,
+    bridge_escape,
+    controllers,
+    jlc_process,
+    jlc_ratings,
+    layout_rules,
+    pcb_request,
+    pcb_route_origin,
+    sheet_index,
+    sheet_labels,
+)
+from .eda import display_review, memory
+from .eda.client import LCEDA, RejectedObservation, write
 from .intent import clean
 from .requirements import negated, number
-from .sheet import Sheet, require
+from .sheet import Sheet, ordered_sheets, require
 from .workflow import fingerprint, read, single_writer
 
 # Supplier records cross-checked against the host; pin functions per SLLSFQ3 Table 7-1 and CSD18540Q5B pinout.
@@ -156,6 +169,10 @@ def descriptor(text, rows=()):
 
 
 def graph_board(spec):
+    if spec.get("connection_source") == "system":
+        from .system_study import compose as system_board
+
+        return system_board(spec)
     if spec.get("connection_source") == "interaction":
         # Reserve a whole page for the selected controller; keep each control group legible.
         parts = [
@@ -432,8 +449,195 @@ def compose(spec):
     return board
 
 
+def _drawing_library_rows(design):
+    """References may have different nets but one LCSC code has one catalog identity."""
+    expected = {}
+    bindings = {}
+    for part in design["parts"]:
+        code = part["code"]
+        labels = part["labels"]
+        shared = part.get("pad_counts", {})
+        identity = {
+            key: part.get(key)
+            for key in (
+                "mpn",
+                "device",
+                "maker",
+                "package",
+                "nominal",
+                "symbol",
+                "footprint",
+                "labels",
+                "pad_counts",
+            )
+        }
+        require(
+            bindings.setdefault(code, identity) == identity,
+            "同一立创料号的型号、库绑定、物料值或脚表不一致",
+        )
+        require(
+            set(shared) <= labels.keys()
+            and all(type(v) is int and 1 < v <= 512 for v in shared.values())
+            and labels.keys() == part["pins"].keys(),
+            "实查符号与焊盘编号不符",
+        )
+        row = {
+            "code": code,
+            "pins": len(labels),
+            "pads": sum(shared.get(n, 1) for n in labels),
+        }
+        require(expected.setdefault(code, row) == row, "同料号的焊盘数不一致")
+    return list(expected.values())
+
+
+def verify_drawing_library(design, drawing):
+    """Check the live, pre-placement library readback against the accepted proposal."""
+    found = drawing.get("libraryReadback")
+    expected = _drawing_library_rows(design)
+    require(
+        type(found) is dict
+        and set(found) == {"verified", "readinessReads"}
+        and type(found["readinessReads"]) is int
+        and 0 <= found["readinessReads"] <= 24 * len(design["parts"])
+        and fingerprint(found["verified"]) == fingerprint(expected),
+        "绘图时的系统库料号、逻辑脚数或实体焊盘数与确认方案不符",
+    )
+
+
+def _check_pads(design, measured):
+    """Count duplicate pad numbers separately, including unconnected pads."""
+    expected = {
+        p["ref"]: (
+            p["code"],
+            Counter(
+                {
+                    (n, net): p.get("pad_counts", {}).get(n, 1)
+                    for n, net in p["pins"].items()
+                }
+            ),
+        )
+        for p in design["parts"]
+    }
+    require(
+        type(measured) is list
+        and len(measured) == len(expected) == len(design["parts"])
+        and {
+            p["ref"]: (
+                p["code"],
+                Counter((n, net if net != "" else None) for n, net in p["pads"]),
+            )
+            for p in measured
+        }
+        == expected,
+        "导入前后器件、物理脚或焊盘网络与确认的电路不符",
+    )
+
+
+def verify_transfer(design, drawing, *, keep, reuse=False):
+    """Compare the pre-placement LCEDA read with the approved physical pads."""
+    durations = drawing.get("durationsMs")
+    require(type(durations) is dict, "缺少绘图阶段用时记录")
+    imported = {"importChanges", "importReadback"}
+    existing = {"existingNets", "existingPads"}
+    common = {"sourceNets", "savedNets"}
+    require(
+        (
+            drawing.get("reusedComponents") is True
+            if reuse
+            else "reusedComponents" not in drawing
+        )
+        and ("reusedGeometry" in drawing) == reuse
+        and not (keep and reuse),
+        "原版器件的复用方式与改版要求不符",
+    )
+    if keep:
+        require(
+            drawing.get("keptRouting") is True
+            and "transfer" not in drawing
+            and not durations.keys() & (common | imported | existing),
+            "保留布线时不得重新导入电路",
+        )
+        return
+    stages = common | (existing if reuse else imported)
+    require(
+        not durations.keys() & (imported if reuse else existing)
+        and all(type(durations.get(k)) is int and durations[k] >= 0 for k in stages),
+        "导入或保存前后的网表核对用时记录缺失或无效",
+    )
+    transfer = drawing.get("transfer")
+    if reuse:
+        require(
+            type(transfer) is dict
+            and set(transfer) == {"parts", "confirmed"}
+            and drawing.get("reusedSheets") is True
+            and "keptRouting" not in drawing,
+            "改板缺少原版器件复核或意外重新导入",
+        )
+        for key in ("parts", "confirmed"):
+            _check_pads(design, transfer[key])
+        attached = drawing["reusedGeometry"]
+        require(
+            type(attached) is dict
+            and set(attached) == {"pads", "vias"}
+            and all(
+                type(group) is list
+                and all(type(v) is str and v for v in group)
+                and group == sorted(set(group))
+                for group in attached.values()
+            )
+            and not set(attached["pads"]).intersection(attached["vias"])
+            and len(attached["pads"]) == sum(len(p["pads"]) for p in transfer["parts"]),
+            "原版封装的焊盘或过孔标识缺失或重复",
+        )
+        return
+    require(
+        type(transfer) is dict
+        and (type(transfer.get("flag")) is bool or transfer.get("flag") == "undefined")
+        and "keptRouting" not in drawing,
+        "缺少可辨识的导入状态",
+    )
+    readings = ["parts"]
+    if transfer["flag"] is not True:
+        readings.append("confirmed")
+    require(set(transfer) == {"flag", *readings}, "导入回读次数与状态不符")
+    for key in readings:
+        _check_pads(design, transfer[key])
+
+
+def transfer_report(design, drawing, observed, *, keep, reuse=False):
+    """Recheck the sealed independent measurement without changing study versions."""
+    verify_transfer(design, drawing, keep=keep, reuse=reuse)
+    require(
+        observed["identity"] == drawing["identity"] and observed["identity"]["pcb"],
+        "导入记录和独立重开的 PCB 不一致",
+    )
+    _check_pads(design, observed["placed"])
+    facts = {
+        "retained": keep,
+        "parts": len(observed["placed"]),
+        "pads": sum(len(p["pads"]) for p in observed["placed"]),
+    }
+    if keep:
+        return {**facts, "reads": 0}
+    if reuse:
+        return {**facts, "reads": 2, "reused_components": True}
+    transfer = drawing["transfer"]
+    return {
+        **facts,
+        "flag": transfer["flag"],
+        "reads": 2 if "confirmed" in transfer else 1,
+        "import_ms": drawing["durationsMs"]["importChanges"],
+    }
+
+
 def build(path, card, progress=lambda x: None, *, read_controller=None):
+    from . import pcb_native_revision, pcb_plane
+
     design = compose(card["spec"])
+    if design.get("system"):
+        _drawing_library_rows(design)
+    if layout_rules.system_layout(card["spec"], since=17):
+        pcb_request.bind(card, design)
     # Reopening old studies is read-only. A study ticket may never replay an
     # archived board as a new graph or a placement-only project.
     require(
@@ -449,23 +653,132 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
     path.mkdir(exist_ok=False, parents=True)
     write(path / "decision.json", card)
     name = "ALECE-Design-" + uuid.uuid4().hex[:8]
+    revision = card["pcb_revision"]["steps"][-1] if "pcb_revision" in card else {}
+    keep = pcb_route_origin.inherited(revision)
+    retained = pcb_native_revision.retained(revision)
     root = path / "core"
     project = root / "project"
     project.mkdir(parents=True)
     index = project / (name + ".eprj3")
-    write(index, {})
+    if design.get("system"):
+        memory.defer(root, "design", progress)
     progress(
         {
             "state": "building",
             "stage": "design",
-            "message": "正在由嘉立创 EDA 绘制原理图并导入 PCB。",
+            **(
+                {
+                    "expected_sheets": len(design["pages"]),
+                    "expected_parts": len(design["parts"]),
+                }
+                if design.get("system") and "native" not in revision
+                else {}
+            ),
+            **(
+                {
+                    "expected_pads": sum(
+                        p.get("pad_counts", {}).get(n, 1)
+                        for p in design["parts"]
+                        for n in p["pins"]
+                    )
+                }
+                if design.get("system") and not (keep or retained)
+                else {}
+            ),
+            "message": "正在用嘉立创 EDA 核对新板厚和保留的原版图页与布线。"
+            if keep
+            else "正在用嘉立创 EDA 复核原版图页、板上器件与焊盘，按新尺寸重新布局。"
+            if retained
+            else "正在用嘉立创 EDA 核对原版图页并导入新版 PCB。"
+            if "native" in revision
+            else "正在由嘉立创 EDA 绘制原理图并导入 PCB。",
         }
     )
-    with single_writer(wait=90 if card.get("kind") == "product" else 0):
+    with single_writer(
+        wait=90 if design.get("system") or card.get("kind") == "product" else 0
+    ):
+        seed = None
+        reuse = {}
+        if "native" in revision:
+            require(
+                layout_rules.system_layout(card["spec"], since=17),
+                "不支持的原板布局版本",
+            )
+            reuse = {
+                "studyPages": len(design["pages"]),
+                "reuse": pcb_native_revision.initialize(
+                    root, index, revision, design["nominal_mm"]
+                ),
+            }
+        elif design.get("nominal_mm", pcb_request.DEFAULT_MM) != pcb_request.DEFAULT_MM:
+            seed = board_stack.initialize(root, index, design["nominal_mm"], progress)
+            memory.defer(root, "design", progress)
+        else:
+            write(index, {})
         client = LCEDA(root, index)
-        with client.session("write") as writer:
-            drawing = client.invoke("compose", {"name": name, "design": design})
-            routing_options = {}
+        with client.session(
+            "write", close_progress=progress if design.get("system") else None
+        ) as writer:
+            drawing = client.invoke(
+                "compose",
+                {
+                    "name": name,
+                    "design": design,
+                    **(
+                        {"mounts": pcb_plane.mounting(design["board_mm"])}
+                        if design.get("system")
+                        else {}
+                    ),
+                    **({"blank": seed} if seed else {}),
+                    **reuse,
+                },
+            )
+            routing_options = {"checkPour": True} if keep else {}
+            if design.get("system"):
+                verify_drawing_library(design, drawing)
+                verify_transfer(design, drawing, keep=keep, reuse=retained)
+                if layout_rules.system_layout(card["spec"], since=17):
+                    jlc_process.stack_thickness(drawing["layout"], design["nominal_mm"])
+            if keep:
+                require(
+                    design.get("system")
+                    and drawing.get("keptRouting") is True
+                    and card["spec"]["type"] == "graph",
+                    "没有读到原板走线",
+                )
+            elif design.get("system"):
+                from .carrier_layout import routing
+                from .panel_native import exclusions
+
+                routing_options["smdBackGuards"] = layout_rules.polygon_guards(
+                    drawing["layout"]
+                )
+                if layout_rules.system_layout(card["spec"]):
+                    routing_options.update(routing(design["parts"], drawing["layout"]))
+                if layout_rules.system_layout(card["spec"], since=3):
+                    from .carrier_layout import return_border
+
+                    routing_options["returnBorder"] = return_border(design["board_mm"])
+                if layout_rules.system_layout(card["spec"], since=6):
+                    # A 0.15 mm nominal annulus leaves more allowance for drill
+                    # registration than the router's 0.50 / 0.30 mm via.
+                    from .pcb_contract import ROUTED_VIA
+
+                    routing_options["viaMm"] = dict(ROUTED_VIA)
+                    if layout_rules.system_layout(card["spec"], since=16):
+                        routing_options["recordViaRule"] = True
+                if layout_rules.system_layout(card["spec"], since=8):
+                    routing_options["checkPour"] = True
+                if layout_rules.system_layout(card["spec"], since=10):
+                    routing_options["alternateLayers"] = True
+                routing_options["noPadDrills"] = max(design["board_mm"]) + 1
+                if design.get("via_guard_version"):
+                    from . import via_guards
+
+                    routing_options.update(via_guards.request(drawing["layout"]))
+                routing_options["exclusions"] = exclusions(
+                    project, {**design, "library": drawing["systemLibrary"]}
+                )
             if design.get("panel"):
                 from .panel_native import exclusions, measured
 
@@ -473,17 +786,29 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
                 routing_options["exclusions"] = exclusions(project, design)
             if design.get("measure_layout"):
                 layout_rules.validate(
-                    design["parts"], design["board_mm"], drawing.get("layout")
+                    design["parts"],
+                    design["board_mm"],
+                    drawing.get("layout"),
+                    reserve_posts=layout_rules.system_layout(card["spec"], since=11),
                 )
-            if card["spec"]["type"] == "graph":
+            if card["spec"]["type"] == "graph" and not keep:
+                if routing_options.get("alternateLayers"):
+                    memory.defer(root, "route", progress)
                 progress(
                     {
                         "state": "building",
                         "stage": "route",
-                        "message": "正在用嘉立创 EDA 连接模型设计的网络。",
+                        "message": (
+                            "已核对原版器件、逐脚接线和重新布局后的网表。"
+                            if retained
+                            else "已核对导入前后的网表和全部焊盘。"
+                            if design.get("system")
+                            else ""
+                        )
+                        + "正在用嘉立创 EDA 连接模型设计的网络。",
                     }
                 )
-                client.invoke(
+                routed = client.invoke(
                     "graph_route",
                     {
                         "name": name,
@@ -493,6 +818,58 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
                         "studyPages": len(design["pages"]),
                     },
                 )
+                if routing_options.get("checkPour") and routing_complete(routed):
+                    from . import pcb_corners, pour_review
+
+                    initial = routed["initialCopper"]
+                    if layout_rules.system_layout(card["spec"], since=17):
+                        initial = pcb_corners.apply(
+                            client,
+                            project,
+                            routed,
+                            drawing["layout"],
+                            routing_options["pairs"],
+                            len(design["pages"]),
+                            progress,
+                        )
+                    centres = pour_review.plan(
+                        initial,
+                        design["board_mm"],
+                        drawing["layout"],
+                        routing_options["pairs"],
+                        multiple=layout_rules.system_layout(card["spec"], since=12),
+                        exterior=layout_rules.system_layout(card["spec"], since=13),
+                        inputs=pour_review.static_inputs(card["spec"])
+                        if layout_rules.system_layout(card["spec"], since=15)
+                        else None,
+                    )
+                    if centres:
+                        tracks = pour_review.native_tracks(
+                            project, drawing["identity"]["pcb"]
+                        )
+                        write(root / "tracks_before.json", tracks)
+                        client.invoke(
+                            "refine_ground",
+                            {
+                                "name": name,
+                                "expected": drawing["identity"],
+                                "studyPages": len(design["pages"]),
+                                "border": initial["borders"][0]["primitiveId"],
+                                "centres": centres,
+                                "radius": pour_review.HALF_SIDE,
+                            },
+                        )
+                if design.get("silk_version") and routing_complete(routed):
+                    from . import pcb_silk
+
+                    progress(
+                        {
+                            "state": "building",
+                            "stage": "route",
+                            "message": "正在避开焊盘、过孔和器件，排列位号与维护键标记。",
+                        }
+                    )
+                    pcb_silk.apply(client, project, name, drawing["identity"], design)
             if card["spec"]["type"] == "bridge":
                 progress(
                     {
@@ -513,6 +890,17 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
                         "holes": bridge_escape.VIAS,
                     },
                 )
+        if design.get("system"):
+            if display_review.enabled(card):
+                progress(
+                    {
+                        "state": "building",
+                        "stage": "verify",
+                        "message": "正在用嘉立创 EDA 校验新工程的原生记录，核对缺失的显示字段。",
+                    }
+                )
+                display_review.prepare(root, drawing, writer)
+            memory.defer(root, "verify", progress)
         progress(
             {
                 "state": "building",
@@ -520,39 +908,93 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
                 "message": "正在独立重开并核对封装和引脚。",
             }
         )
-        with client.session("read") as reader:
-            if reader == writer:
-                raise ValueError("Session reuse")
-            client.invoke(
-                "observe",
-                {
-                    "name": name,
-                    "expected": drawing["identity"],
-                    "studyPages": len(design["pages"]),
-                    "preview": root.as_posix(),
-                    "module_map": True,
-                },
+        from .eda import read_recovery
+
+        request = observe_request(root, name, design, drawing, routing_options)
+        baseline = (
+            read_recovery.snapshot(project)
+            if design.get("system")
+            and layout_rules.system_layout(card["spec"], since=11)
+            else None
+        )
+        try:
+            with client.session("read") as reader:
+                if reader == writer:
+                    raise ValueError("Session reuse")
+                client.invoke("observe", request)
+            sessions = {"reader": reader, "writer": writer}
+        except RejectedObservation:
+            if not baseline:
+                raise
+            sessions = read_recovery.recover(
+                client, writer, request, baseline, progress
             )
-        write(root / "sessions.json", {"reader": reader, "writer": writer})
+        write(root / "sessions.json", sessions)
+        if design.get("system") and layout_rules.system_layout(card["spec"], since=11):
+            # Only after both owned sessions have closed. A failed local audit
+            # must not cause a second native drawing or an ambiguous save notice.
+            previews(root, len(design["pages"]))
+            write(path / "pending-review.json", closed_evidence(path))
     return record(path)
+
+
+def observe_request(root, name, design, drawing, routing_options):
+    return {
+        "name": name,
+        "expected": drawing["identity"],
+        "studyPages": len(design["pages"]),
+        "preview": root.as_posix(),
+        "module_map": True,
+        "lettering": bool(design.get("silk_version")),
+        "checkPour": routing_options.get("checkPour", False),
+        **({"checkTrackGuards": True} if design.get("via_guard_version") else {}),
+        **(
+            {
+                "verifyMarkers": drawing["sheetIds"],
+                "detailSheets": bool(design.get("label_version")),
+            }
+            if design.get("system")
+            else {}
+        ),
+    }
 
 
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
-def previews(root, count):
+def preview_data(root, count):
     # Native export is a single PNG or a ZIP of pages. Never extract archive paths.
     source = root / "schematic.png"
     if zipfile.is_zipfile(source):
         with zipfile.ZipFile(source) as z:
-            entries = sorted(
-                (m for m in z.infolist() if not m.is_dir()), key=lambda m: m.filename
-            )
+            entries = [m for m in z.infolist() if not m.is_dir()]
             require(
                 len(entries) == count
                 and all(m.file_size <= 8_000_000 for m in entries),
                 "原理图预览页数异常",
             )
+            # Native names contain the page number before a date, e.g.
+            # SCH_Schematic1_10-P10_2026-12-25.png. Lexical order puts 10 before 2.
+            indices = [
+                re.search(r"_(\d+)-P(\d+)(?:_|\.png$)", m.filename) for m in entries
+            ]
+            if any(indices):
+                require(
+                    all(x and x[1] == x[2] for x in indices)
+                    and {int(x[1]) for x in indices} == set(range(1, count + 1)),
+                    "原理图预览的图页编号不完整或重复",
+                )
+                entries = [
+                    m
+                    for _, m in sorted((int(x[1]), m) for x, m in zip(indices, entries))
+                ]
+            else:
+                entries.sort(
+                    key=lambda m: [
+                        int(s) if i % 2 else s
+                        for i, s in enumerate(re.split(r"(\d+)", m.filename))
+                    ]
+                )
             data = [z.read(m) for m in entries]
     else:
         data = [source.read_bytes()]
@@ -560,13 +1002,25 @@ def previews(root, count):
         len(data) == count and all(x.startswith(PNG) for x in data),
         "原理图预览类型错误",
     )
-    for k, x in enumerate(data, 1):
+    return data
+
+
+def previews(root, count):
+    for k, x in enumerate(preview_data(root, count), 1):
         (root / f"schematic-{k}.png").write_bytes(x)
 
 
 def check_nets(design, obs):
     parts = {p["ref"]: p for p in design["parts"]}
     require(len(parts) == len(design["parts"]), "重复位号")
+    if design.get("system"):
+        require("ncPins" in obs, "缺少逐页未连接标记回读")
+        expected_nc = [
+            p["ref"] + "." + n for p in design["parts"] for n in p["confirmedNC"]
+        ]
+        require(
+            sorted(obs["ncPins"]) == sorted(expected_nc), "未连接标记与核实清单不一致"
+        )
     for side in ["schematic", "pcb"]:
         components = obs[side]["components"]
         require(len(components) == len(parts), "回读数量不一致")
@@ -580,6 +1034,14 @@ def check_nets(design, obs):
                 and props["Supplier Part"] == part["code"]
                 and props["Manufacturer Part"] == part["mpn"]
                 and props["Supplier Footprint"] == part["package"]
+                and (
+                    "ratings" not in part
+                    or (
+                        props.get("Manufacturer") == part["maker"]
+                        and jlc_ratings.extract(props)
+                        == jlc_ratings.validate(part["ratings"])
+                    )
+                )
                 and ("nominal" not in part or props.get("Value") == part["nominal"]),
                 "器件与工程不符：" + ref,
             )
@@ -610,7 +1072,11 @@ def check_nets(design, obs):
             and row["side"] == part.get("side", 1)
             and abs(x * 0.0254 - px) < 0.01
             and abs(y * 0.0254 - py) < 0.01
-            and r == rotation,
+            and (
+                layout_rules.right_angle(r) == layout_rules.right_angle(rotation)
+                if design.get("system")
+                else r == rotation
+            ),
             "布局与回读不符：" + ref,
         )
         pads = row["pads"]
@@ -632,11 +1098,74 @@ def check_nets(design, obs):
             require(not any(net for _, net in pads), "封装研究中存在意外的网络")
 
 
+def verify_attempts(receipt):
+    """Require a confirmed stop and unchanged board before a second pass."""
+    attempts = receipt["attempts"]
+    require(
+        isinstance(attempts, list) and 1 <= len(attempts) <= 2, "布线过程记录不完整"
+    )
+    for index, run in enumerate(attempts):
+        require(
+            run["top"] == ("H" if index else "V")
+            and type(run["elapsedMs"]) is int
+            and run["elapsedMs"] >= 0,
+            "布线方向或耗时记录不符",
+        )
+        if index:
+            previous = attempts[0]
+            cancelled = (
+                previous["state"] in ("cancelled", "canceled")
+                and previous["cancelRequested"] is True
+            )
+            exhausted = (
+                previous["state"] == "failed"
+                and previous["cancelRequested"] is False
+                and previous.get("recovery") == "buffer_allocation"
+                and type(previous.get("logTail")) is list
+                and previous["logTail"][-1:] == ["Array buffer allocation failed"]
+                and type(previous.get("waitMs")) is int
+                and previous["waitMs"] >= 15000
+                and receipt["elapsedMs"]
+                >= previous["waitMs"] + sum(item["elapsedMs"] for item in attempts)
+            )
+            require(
+                (cancelled or exhausted)
+                and previous["partial"] is False
+                and previous["unchanged"] is True
+                and run["distinctJob"] is True,
+                "没有证实原生布线已安全结束且原版未变",
+            )
+    last = attempts[-1]
+    require(
+        last["state"] == receipt["state"]
+        and last["partial"] is receipt["partial"]
+        and sum(a["elapsedMs"] for a in attempts) <= receipt["elapsedMs"],
+        "布线终态与过程不符",
+    )
+
+
 def routing_complete(receipt):
     return receipt.get("state") == "completed" and receipt.get("partial") is False
 
 
+def routing_verified(receipt, observed):
+    """A completed LCEDA job can still leave ratlines and open pad pairs."""
+    rat, drc = observed["rat"], observed["drc"]
+    return (
+        routing_complete(receipt)
+        and rat.get("total") == 0
+        and rat.get("items") == []
+        and rat.get("hasMore") is False
+        and drc.get("state") == "passed"
+        and drc.get("totalCount") == 0
+        and drc.get("failedItems") == 0
+        and drc.get("violations") == []
+    )
+
+
 def review(path):
+    from . import pcb_native_revision
+
     root = path / "core"
     project = root / "project"
     card = read(path / "decision.json")
@@ -644,6 +1173,16 @@ def review(path):
     design = compose(spec)
     obs = read(root / "observe.json")
     draw = read(root / "compose.json")
+    if design.get("system") and (
+        "libraryReadback" in draw or "drawing_library_check" in spec
+    ):
+        if "drawing_library_check" in spec:
+            require(
+                type(spec["drawing_library_check"]) is int
+                and spec["drawing_library_check"] == 1,
+                "未知的绘图查库版本",
+            )
+        verify_drawing_library(design, draw)
     sessions = read(root / "sessions.json")
     count = len(design["pages"])
     require(
@@ -664,17 +1203,85 @@ def review(path):
     )
     files = sorted(project.rglob("*.esch2"))
     require(len(files) == count, "缺少图纸")
+    if design.get("system"):
+        files = ordered_sheets(files, draw["sheetIds"])
     checks = {}
+    if display_review.enabled(card):
+        checks["native_display"] = display_review.audit(root, draw, sessions["writer"])
+    steps = card.get("pcb_revision", {}).get("steps", [])
+    keep = bool(steps and pcb_route_origin.inherited(steps[-1]))
+    if "transfer_check" in spec or "transfer" in draw:
+        require(
+            type(spec.get("transfer_check", 1)) is int
+            and spec.get("transfer_check", 1) == 1,
+            "未知的 PCB 导入核对版本",
+        )
+        transfer_report(
+            design,
+            draw,
+            obs,
+            keep=keep,
+            reuse=bool(steps and pcb_native_revision.retained(steps[-1])),
+        )
+    if layout_rules.system_layout(spec, since=17):
+        from . import pcb_readback
+        from .eda.native_pcb import documents
+
+        native = next(project.rglob("*.epcb2")).read_text(encoding="utf-8-sig")
+        docs, board = documents(native)
+        pcb_readback.verify(docs, board, obs)
+        if design.get("silk_version") and (
+            keep or routing_complete(read(root / pcb_route_origin.JOB))
+        ):
+            from . import pcb_silk
+
+            checks["silk"] = pcb_silk.observed(
+                root, docs, board, design, obs, inherited=keep
+            )
+        request = pcb_request.bind(card, design)
+        revision = card["pcb_revision"]["steps"][-1] if "pcb_revision" in card else {}
+        if "native" in revision:
+            checks["original_sheets"] = pcb_native_revision.verify(
+                root, revision, design["nominal_mm"], draw
+            )
+        elif design["nominal_mm"] != pcb_request.DEFAULT_MM:
+            board_stack.check(root, draw, design["nominal_mm"], sessions)
+        for observed in (draw["layout"], obs):
+            layout_rules.check_rectangle(observed["outline"], design["board_mm"])
+        checks["board"] = {
+            "request": request,
+            "nominal_mm": design["nominal_mm"],
+            "board_mm": design["board_mm"],
+            "stack": jlc_process.native_stack(
+                project, draw["layout"], obs, design["nominal_mm"]
+            ),
+            **pcb_request.PROFILE,
+        }
     if design.get("measure_layout"):
-        for stage, data in [("before_route", draw.get("layout")), ("reopened", obs)]:
+        for stage, data in [
+            ("retained" if keep else "before_route", draw.get("layout")),
+            ("reopened", obs),
+        ]:
             checks[stage] = layout_rules.validate(
-                design["parts"], design["board_mm"], data
+                design["parts"],
+                design["board_mm"],
+                data,
+                reserve_posts=layout_rules.system_layout(spec, since=11),
             )
     check_nets(design, obs)
     sheets = []
     for k, file in enumerate(files):
         page = Sheet.from_page(file, {**obs["identity"], "page": draw["sheetIds"][k]})
         report = page.inspect()
+        if "sheet_index_version" in spec:
+            plan = design["pages"][k]
+            labels = plan.get("references", [])
+            sheet_index.check_page(
+                plan["frames"], labels, page.page["RECT"], page.page["TEXT"]
+            )
+            sheet_index.check_clearance(page, labels)
+            if design.get("label_version"):
+                sheet_labels.check_geometry(page)
         require(
             set(page.parts) == {p["ref"] for p in design["parts"] if p["page"] == k},
             "原理图分组错误",
@@ -689,8 +1296,111 @@ def review(path):
             "未回读到主回路走线",
         )
     elif spec["type"] == "graph":
-        route = read(root / "graph_route.json")
-        require(route["identity"] == obs["identity"], "布线会话工程不符")
+        proof = pcb_route_origin.evidence(root, steps)
+        route = proof["route"]
+        route_identity = obs["identity"]
+        if keep:
+            origin = proof["origin"]
+            require(
+                checks["original_sheets"]["only_dielectric_changed"]
+                and route_identity["project"] != origin["project"]
+                and routing_complete(route),
+                "原板布线未完成或改板身份不独立",
+            )
+            route_identity = {**route_identity, "project": origin["project"]}
+            checks["inherited_route"] = {**origin, "attempts": route["attempts"]}
+        require(route["identity"] == route_identity, "布线会话工程不符")
+        if spec.get("connection_source") == "system" and layout_rules.system_layout(
+            spec, since=10
+        ):
+            verify_attempts(route)
+            if not keep:
+                checks["route_attempts"] = route["attempts"]
+            if layout_rules.system_layout(spec, since=16):
+                from . import pcb_contract
+
+                pcb_contract.check_requests(route["attempts"])
+            if design.get("via_guard_version"):
+                from . import via_guards
+
+                checks["via_guards"] = via_guards.audit(
+                    draw["layout"], obs, board, route["attempts"], design["board_mm"]
+                )
+        if (
+            spec.get("connection_source") == "system"
+            and layout_rules.system_layout(spec, since=3)
+            and routing_complete(route)
+        ):
+            from .carrier_layout import return_review
+
+            checks["ground"] = return_review(design["board_mm"], obs)
+            if layout_rules.system_layout(spec, since=8):
+                from . import carrier_layout, pour_review
+
+                before = route["initialCopper"]
+                pairs = carrier_layout.routing(design["parts"], draw["layout"])["pairs"]
+                if "corners" in proof:
+                    from . import pcb_corners
+
+                    require(
+                        layout_rules.system_layout(spec, since=17), "未知的走线修订版本"
+                    )
+                    edits = pcb_corners.plan(project, pairs, before, draw["layout"])
+                    tracks = pour_review.native_tracks(project, obs["identity"]["pcb"])
+                    checks["corners"] = pcb_corners.verify(
+                        before,
+                        route_identity,
+                        proof["prior_tracks"],
+                        proof["corners"],
+                        tracks,
+                        edits,
+                        obs,
+                        project,
+                    )
+                    before = proof["corners"]["copper"]
+                return_review(
+                    design["board_mm"], {"copper": before, "enabled": obs["enabled"]}
+                )
+                centres = pour_review.plan(
+                    before,
+                    design["board_mm"],
+                    draw["layout"],
+                    pairs,
+                    multiple=layout_rules.system_layout(spec, since=12),
+                    exterior=layout_rules.system_layout(spec, since=13),
+                    inputs=pour_review.static_inputs(spec)
+                    if layout_rules.system_layout(spec, since=15)
+                    else None,
+                )
+                additions = []
+                saved = {}
+                if keep:
+                    require(
+                        bool(centres) == (proof["adjust"] is not None),
+                        "原覆铜修订与重新计算的范围不符",
+                    )
+                if centres:
+                    receipt = proof["adjust"]
+                    require(
+                        receipt and receipt["identity"] == route_identity,
+                        "局部覆铜修订工程不符",
+                    )
+                    additions = receipt["additions"]
+                    saved = pour_review.native_tracks(project, obs["identity"]["pcb"])
+                    require(
+                        saved == proof["tracks"],
+                        "覆铜修订改变了原生走线或过孔",
+                    )
+                checks["ground"]["refinement"] = pour_review.verify(
+                    before,
+                    obs,
+                    centres,
+                    additions,
+                    saved,
+                    project,
+                    multiple=layout_rules.system_layout(spec, since=12),
+                    exterior=layout_rules.system_layout(spec, since=13),
+                )
     else:
         require(not lines, "封装研究不应有走线")
     drc = obs["drc"]
@@ -711,10 +1421,19 @@ def review(path):
         "sheet_errors": sum(len(s["errors"]) for s in sheets),
         "sheets": sheets,
         "manufacturing": False,
+        **(
+            {"drill_risks": layout_rules.drill_risks(obs)}
+            if design.get("system")
+            else {}
+        ),
         "notes": notes(spec),
         **({"layout_checks": checks} if checks else {}),
         **(
-            {"routing_complete": routing_complete(route)}
+            {
+                "routing_complete": routing_verified(route, obs)
+                if layout_rules.system_layout(spec, since=7)
+                else routing_complete(route)
+            }
             if spec["type"] == "graph"
             else {}
         ),
@@ -760,10 +1479,33 @@ def digest(path, report):
         root / "layout.png",
     ]
     files.extend(root / f"schematic-{k + 1}.png" for k in range(report["pages"]))
+    if "native_display" in report.get("layout_checks", {}):
+        files.extend(
+            p for p in sorted((root / display_review.FOLDER).rglob("*")) if p.is_file()
+        )
+    if "board" in report.get("layout_checks", {}):
+        files.extend(board_stack.evidence(root))
+        if "original_sheets" in report["layout_checks"]:
+            from . import pcb_native_revision
+
+            files.extend(
+                root / k
+                for k in (pcb_native_revision.ORIGINAL, pcb_native_revision.SEED)
+            )
     if report["type"] == "bridge":
         files.append(root / "study_route.json")
     if report["type"] == "graph":
-        files.append(root / "graph_route.json")
+        keep = "inherited_route" in report.get("layout_checks", {})
+        files.append(root / (pcb_route_origin.ORIGIN if keep else pcb_route_origin.JOB))
+        if not keep and "corners" in report.get("layout_checks", {}):
+            files.extend(root / name for name in pcb_route_origin.CORNERS)
+        if not keep and "silk" in report.get("layout_checks", {}):
+            files.append(root / "lettering.json")
+        if not keep and report.get("layout_checks", {}).get("ground", {}).get(
+            "refinement", {}
+        ).get("sites_mm"):
+            files.append(root / "refine_ground.json")
+            files.append(root / "tracks_before.json")
     files.extend(
         p
         for p in sorted(project.rglob("*"))
@@ -780,14 +1522,159 @@ def digest(path, report):
     )
 
 
-def record(path):
+def closed_evidence(path):
+    """Bind the complete native write and independent read, before local review."""
+    from .eda import read_recovery
+
+    root = path / "core"
+    card = read(path / "decision.json")
+    require(
+        card["kind"] == "study"
+        and card["spec"].get("connection_source") == "system"
+        and layout_rules.system_layout(card["spec"], since=11),
+        "缺少可复核的整机版本",
+    )
+    sessions = read(root / "sessions.json")
+    writer, reader = sessions["writer"], sessions["reader"]
+    require(writer and reader and reader != writer, "读写会话异常")
+    (index,) = (root / "project").glob("*.eprj3")
+    events = [
+        json.loads(s) for s in (root / "events.jsonl").read_text("utf8").splitlines()
+    ]
+    events = read_recovery.verify(root, events, sessions, index)
+    require(
+        display_review.enabled(card) == (root / display_review.FOLDER).exists(),
+        "原生显示校验版本或存档目录不符",
+    )
+    if display_review.enabled(card):
+        display_review.audit(root, read(root / "compose.json"), writer)
+    refinement = (root / "refine_ground.json").is_file()
+    steps = card.get("pcb_revision", {}).get("steps", [])
+    keep = bool(steps and pcb_route_origin.inherited(steps[-1]))
+    if keep:
+        pcb_route_origin.evidence(root, steps)
+    else:
+        require(not (root / pcb_route_origin.ORIGIN).exists(), "布线来源记录不符")
+    lettering = bool(
+        not keep
+        and card["spec"].get("silk_version")
+        and routing_complete(read(root / pcb_route_origin.JOB))
+    )
+    require(
+        all(
+            (root / f"lettering.{ext}").is_file() == lettering for ext in ("js", "json")
+        ),
+        "丝印写入记录缺失或改板时重复写入",
+    )
+    expected = [
+        ("open", "write", writer),
+        ("invoke", "compose", writer),
+        *([] if keep else [("invoke", "graph_route", writer)]),
+        *(
+            [("invoke", "align_corners", writer)]
+            if pcb_route_origin.aligned(root)
+            else []
+        ),
+        *([("invoke", "refine_ground", writer)] if refinement else []),
+        *([("invoke", "lettering", writer)] if lettering else []),
+        ("closed", "write", writer),
+        ("open", "read", reader),
+        ("invoke", "observe", reader),
+        ("closed", "read", reader),
+    ]
+    require(
+        [
+            (e["event"], e.get("operation") or e.get("stage"), e["session"])
+            for e in events
+        ]
+        == expected
+        and all(e["project"] == index.name for e in events if e["event"] == "open")
+        and refinement == (root / "tracks_before.json").is_file(),
+        "读写未明确关闭或操作记录不完整",
+    )
+    files = [
+        path / "decision.json",
+        *(
+            p
+            for p in root.rglob("*")
+            if p.is_file() and not board_stack.discarded_placeholder(root, p)
+        ),
+    ]
+    required = {
+        "compose.json",
+        pcb_route_origin.ORIGIN if keep else pcb_route_origin.JOB,
+        "observe.json",
+        "sessions.json",
+        "events.jsonl",
+    }
+    require(
+        required <= {p.name for p in files if p.parent == root},
+        "缺少原始绘图或独立回读数据",
+    )
+    require(all(p.resolve() == p for p in files), "复核文件路径变化")
+    return {
+        "digest": fingerprint(
+            {
+                p.relative_to(path).as_posix(): hashlib.sha256(
+                    p.read_bytes()
+                ).hexdigest()
+                for p in files
+            }
+        )
+    }
+
+
+def verify_closed(path, spec):
+    """A completed two-session check is required for studies that record one."""
+    if spec.get("connection_source") != "system" or not layout_rules.system_layout(
+        spec, since=11
+    ):
+        return
+    seal = path / "reviewed.json"
+    require(
+        seal.resolve() == seal
+        and seal.is_file()
+        and seal.stat().st_size < 1024
+        and not (path / "pending-review.json").exists()
+        and read(seal) == closed_evidence(path),
+        "封存的绘图与独立回读记录不完整或已变化",
+    )
+
+
+def record(path, *, resume=False):
+    pending = path / "pending-review.json"
+    sealed = pending.is_file()
+    require(not resume or sealed, "缺少已确认的独立回读记录")
+    if sealed:
+        require(
+            pending.resolve() == pending
+            and not any(
+                (path / n).exists()
+                for n in ("study.json", "reviewed.json", "outputs", "outputs.json")
+            ),
+            "当前工程已有处理记录",
+        )
+        seal = read(pending)
+        require(seal == closed_evidence(path), "回读证据已变化，无法继续复核")
     report = review(path)
-    previews(path / "core", report["pages"])
-    write(path / "study.json", {"summary": report, "version": digest(path, report)})
+    if not sealed:
+        previews(path / "core", report["pages"])
+    version = digest(path, report)
+    if sealed:
+        require(seal == read(pending) == closed_evidence(path), "复核过程中工程已变化")
+    write(path / "study.json", {"summary": report, "version": version})
+    if sealed:
+        pending.rename(path / "reviewed.json")
+    if report.get("routing_complete") is False:
+        return {
+            "state": "review",
+            "message": "已保留工程。布线或独立检查未通过，暂勿打样。",
+        }
     return {"state": "review", "message": "PCB 初版已重开，点击查看工程。"}
 
 
 def result(path, expected=None):
+    from . import pcb_native_revision
     from .design_agent import usage
 
     entry = read(path / "study.json")
@@ -806,18 +1693,57 @@ def result(path, expected=None):
     decision = read(path / "decision.json")
     # Re-evaluate archived geometry without rewriting the original snapshot.
     spec = decision["spec"]
+    verify_closed(path, spec)
+    pages = [image(f"schematic-{k + 1}.png") for k in range(summary["pages"])]
+    if summary["pages"] >= 10 and spec.get("connection_source") == "system":
+        # Interrupted older builds sealed the extracted previews in filename
+        # order. Display the same images in page order without rewriting evidence.
+        ordered = [
+            "data:image/png;base64," + b64encode(raw).decode("ascii")
+            for raw in preview_data(path / "core", summary["pages"])
+        ]
+        require(Counter(ordered) == Counter(pages), "图页预览与原始导出不一致")
+        pages = ordered
     layout = None
+    transfer = None
     if spec["type"] == "graph":
-        route = read(path / "core" / "graph_route.json")
+        route = pcb_route_origin.route(path / "core")
         summary = {**summary, "routing_complete": routing_complete(route)}
+        if spec.get("connection_source") == "system":
+            observed = read(path / "core" / "observe.json")
+            summary["routing_complete"] = routing_verified(route, observed)
+            summary["unrouted_nets"] = sorted(
+                {r["net"] for r in observed["rat"]["items"] if r.get("net")}
+            )
     if spec["type"] in ("graph", "placement"):
         parts = spec.get("items", [])
+        if spec.get("connection_source") == "system" and spec.get("layout_version"):
+            design = compose(spec)
+            parts = design["parts"]
+            history = decision.get("pcb_revision", {}).get("steps", [])
+            reuse = bool(history and pcb_native_revision.retained(history[-1]))
+            if spec["type"] == "graph" and ("transfer_check" in spec or reuse):
+                require(
+                    type(spec.get("transfer_check", 1)) is int
+                    and spec.get("transfer_check", 1) == 1,
+                    "未知的 PCB 导入核对版本",
+                )
+                transfer = transfer_report(
+                    design,
+                    read(path / "core" / "compose.json"),
+                    observed,
+                    keep="inherited_route" in summary.get("layout_checks", {}),
+                    reuse=reuse,
+                )
         if spec["type"] == "placement":
             parts = [dict(p, ref=f"U{i + 1}") for i, p in enumerate(parts)]
         try:
             if layout_rules.radio(parts):
                 layout = layout_rules.validate(
-                    parts, summary["board_mm"], read(path / "core" / "observe.json")
+                    parts,
+                    summary["board_mm"],
+                    read(path / "core" / "observe.json"),
+                    reserve_posts=layout_rules.system_layout(spec, since=11),
                 )
         except layout_rules.LayoutError as exc:
             layout = {"passed": False, "message": str(exc)}
@@ -830,8 +1756,14 @@ def result(path, expected=None):
         "description": decision["description"],
         "version": version,
         "study": summary,
+        **(
+            {"read_recovered": True}
+            if (path / "core/failed-read/record.json").is_file()
+            else {}
+        ),
+        **({"pcb_transfer": transfer} if transfer else {}),
         "layout": image("layout.png"),
-        "pages": [image(f"schematic-{k + 1}.png") for k in range(summary["pages"])],
+        "pages": pages,
         "open_pins": [
             f"{part['ref']}.{pin}"
             for part in decision["spec"].get("items", [])

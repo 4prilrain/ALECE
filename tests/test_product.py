@@ -342,6 +342,8 @@ class Product(TestCase):
 
     def test_conversation_to_new_version(self):
         self.offline()
+        # The preview and confirmation must use the same saved output policy.
+        self.desk.configure("super", None, False)
         with patch(
             "alece.providers.post",
             side_effect=[response("deepseek-flash", v) for v in (PLAN, GRAPH)],
