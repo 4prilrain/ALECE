@@ -1,0 +1,7 @@
+collection,label,placed,pad_count,traces,vias,erc_entries,drc_state,drc,ratlines,rat_has_more,sha256
+electrical,case-09,38,189,594,87,127,failed,2,0,false,9393e1996d776d07e6e74bbb33c7f8cd80c096d309e4765aeeb6cc7d9717e168
+electrical,case-10,38,189,593,88,2,passed,0,0,false,4eeb73363ef75ed3c5e6cc939b2d074af23d19272da8771ea0d8babb6e2247ed
+electrical,case-11,38,189,595,82,1,passed,0,0,false,dc3558364fcf5ea20e245ea4853ec5576601959ba2bbf2e40455137a66148164
+electrical,case-12,38,188,570,77,1,passed,0,0,false,49c33344dd34c103a6bf4fa8e9af88d0cf41c4ea8aa9a06d90f3cd3956a5b745
+electrical,case-13,38,188,600,79,1,passed,0,0,false,819fc0ae67d6b2a1754ce101f9c040b46d0592e936051a989d0ba143746d5b4e
+electrical,case-14,38,188,641,94,1,passed,0,0,false,817431883c31b42eebe6d2069bf97252f1bd5f3468985c619b32f9a95550e08f
