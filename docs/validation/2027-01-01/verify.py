@@ -167,6 +167,44 @@ def harness_proof(row):
         assert sample == "free"
 
 
+def elapsed_breakdown(boards, groups, native):
+    """Only include runs reaching manual design, including the rejected review."""
+    active = {
+        r["case"]: round(1000 * float(r["wall_s"]))
+        for r in boards
+        if int(r["design_calls"])
+    }
+    assert len(active) == 11 and sum(active.values()) == 517904
+    costs = Counter()
+    sessions = 0
+    for case, wall in active.items():
+        steps = Counter()
+        for r in groups[case]:
+            stage = "preview" if r["action"] == "preview" else r["stage"]
+            steps[stage] += int(r["elapsed_ms"])
+        for r in native:
+            if r["case"] == case and r["session_ms"]:
+                steps["lookup"] += int(r["session_ms"])
+                sessions += 1
+        assert steps.total() <= wall
+        steps["other"] = wall - steps.total()
+        costs.update(steps)
+    assert sessions == 22 and costs == {
+        "lookup": 241662,
+        "system_review": 86720,
+        "system_wiring": 61641,
+        "preview": 43861,
+        "system_bom": 31437,
+        "pin_allocation": 5532,
+        "other": 47051,
+    }
+    print(
+        "Elapsed ms / share",
+        costs.total(),
+        {k: (v, round(100 * v / costs.total(), 1)) for k, v in costs.items()},
+    )
+
+
 def validate_runs():
     data = calls("calls", [262, 650233, 95483, 434291])
     assert Counter(r["status"] for r in data) == {"ok": 261, "schema": 1}
@@ -269,6 +307,7 @@ def validate_runs():
         )
     print("Lookup sessions / rows", len(batches), len(native))
     boards = rows("boards")
+    elapsed_breakdown(boards, groups, native)
     for r in boards:
         group = groups[r["case"]]
         assert sum(v["action"] == "design" for v in group) == int(r["design_calls"])
