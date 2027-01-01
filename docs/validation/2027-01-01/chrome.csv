@@ -1,0 +1,4 @@
+case,model,initial_calls,repeat_calls,repeat_reused,initial_width,repeat_width,reset_cancelled
+chrome-01,TMP102AIDRLR,2,0,True,1280,640,True
+chrome-02,TMP102AIDRLR,2,0,True,1280,640,True
+chrome-03,TMP102AIDRLR,2,0,True,1280,640,True

@@ -280,7 +280,8 @@ def identities():
     return {
         m: l.code
         for m, l in LOCKS.items()
-        if m not in custom and l.code not in custom.values()
+        if custom.get(m) == l.code
+        or (m not in custom and l.code not in custom.values())
     }
 
 

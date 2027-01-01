@@ -1,0 +1,32 @@
+case,category,expand,requirements,model,code,status,pins,pads,outcome,adopted,reason,wall_s
+sel-builtin-4,resistors,False,只选 0603 封装的 10kΩ 电阻，要求 0603WAF1002T5E，用于逻辑上拉。,0603WAF1002T5E,C25804,observed,2,2,approved,True,,11.813
+sel-c6-3,controllers,True,使用乐鑫 ESP32-C6-WROOM-1-N8 模组，要求 8MB Flash、USB 串口下载，外接 3.3V 稳压器。,ESP32-C6-WROOM-1-N8,C5366877,observed,37,37,approved,True,,12.063
+sel-ina-1,sensors,True,指定 INA226AIDGSR 测 12V 母线电流和功率，主控 I2C 3.3V。,INA226AIDGSR,C49851,observed,10,10,evidence_rejected,False,6 脚：库名 VS+，手册 VS / 9 脚：库名 VIN-，手册 IN- / 10 脚：库名 VIN+，手册 IN+,13.031
+sel-ina-3,sensors,True,指定 INA226AIDGSR 测 12V 母线电流和功率，主控 I2C 3.3V。,INA226AIDGSR,C49851,observed,10,10,evidence_rejected,False,6 脚：库名 VS+，手册 VS / 9 脚：库名 VIN-，手册 IN- / 10 脚：库名 VIN+，手册 IN+,11.422
+sel-lux-1,sensors,False,选用 3.3V 供电的 I2C 环境光照度传感器，采用 OPT3001DNPR。,OPT3001DNPR,C90462,observed,7,7,approved,True,,13.766
+sel-lux-3,sensors,True,选用 3.3V 供电的 I2C 环境光照度传感器，采用 OPT3001DNPR。,OPT3001DNPR,C90462,observed,7,7,approved,True,,11.687
+sel-power-3,power,True,线性降压，使用 TLV1117LV33DCYR，输入 5V，输出 3.3V，常温连续负载 50mA。,TLV75733PDRVR,C2868428,observed,7,7,evidence_rejected,False,采购快照没有现货，需重新核实,12.875
+sel-power-3,power,True,线性降压，使用 TLV1117LV33DCYR，输入 5V，输出 3.3V，常温连续负载 50mA。,TLV1117LV33DCYR,C15578,observed,4,4,approved,True,,12.875
+sel-preferred-3,sensors,False,板载 I2C 环境光传感器，工作电压 3.3V，优先已启用的 OPT3001DNPR。,OPT3001DNPR,C90462,observed,7,7,approved,True,,13.0
+sel-preferred-3,sensors,False,板载 I2C 环境光传感器，工作电压 3.3V，优先已启用的 OPT3001DNPR。,BH1750FVI-TR,C78960,observed,7,7,review_rejected,False,独立复核未通过,13.0
+sel-stock-3,power,True,指定 TLV75733PDRVR 降压，5V 输入，3.3V 输出。,AMS1117-3.3,C2891839,observed,4,4,evidence_rejected,False,缺少该分类的采购、替代项、原厂或案例证据,11.985
+sel-stock-3,power,True,指定 TLV75733PDRVR 降压，5V 输入，3.3V 输出。,AP2112K-3.3,,family,0,0,evidence_rejected,False,没有取得唯一且一致的符号与焊盘 / 缺少该分类的采购、替代项、原厂或案例证据,11.985
+sel-stock-4,power,True,指定 TLV75733PDRVR 降压，5V 输入，3.3V 输出。,TLV75733PDRVR,C2868428,observed,7,7,evidence_rejected,False,采购快照没有现货，需重新核实,11.265
+sel-tlv-1,power,True,限定使用 TLV75733PDRVR 线性稳压，输入 5V，输出 3.3V，负载 50mA。,TLV75733PDRVR,C2868428,observed,7,7,evidence_rejected,False,采购快照没有现货，需重新核实,11.703
+sel-tmp-1,sensors,True,3.3V 主板用 I2C 本地温度传感器，SOT-563 封装，只需测温。,TMP102AIDRLR,C99269,observed,6,6,approved,True,,14.25
+sel-tmp-3,sensors,True,3.3V 主板用 I2C 本地温度传感器，SOT-563 封装，只需测温。,TMP102AIDRLR,C99269,observed,6,6,approved,True,,13.171
+sel-tmp-3,sensors,True,3.3V 主板用 I2C 本地温度传感器，SOT-563 封装，只需测温。,TMP112AIDRLR,C28927,observed,6,6,evidence_rejected,False,缺少该分类的采购、替代项、原厂或案例证据,13.171
+sel-unknown-3,sensors,True,指定 SHT40-AD1B-R2，3.3V 供电，I2C 温湿度测量。,SHT40-AD1B-R2,C2909890,observed,5,5,evidence_rejected,False,缺少该分类的采购、替代项、原厂或案例证据,12.657
+sel-unknown-3,sensors,True,指定 SHT40-AD1B-R2，3.3V 供电，I2C 温湿度测量。,SHT41-AD1B-R2,C7461861,observed,4,4,evidence_rejected,False,缺少该分类的采购、替代项、原厂或案例证据,12.657
+sel-unknown-3,sensors,True,指定 SHT40-AD1B-R2，3.3V 供电，I2C 温湿度测量。,SHT45-AD1B-R2,C5221601,observed,5,5,evidence_rejected,False,缺少该分类的采购、替代项、原厂或案例证据,12.657
+sel-voltage-4,sensors,True,指定 TMP102AIDRLR，芯片电源必须直接接 5V，不能另加稳压。,TMP102AIDRLR,C99269,observed,6,6,review_rejected,False,独立复核未通过,11.563
+selection-controller-pro-05,controllers,True,使用乐鑫 ESP32-C6-WROOM-1-N8 模组，要求 8MB Flash、USB 串口下载，外接 3.3V 稳压器。,ESP32-C6-WROOM-1-N8,C5366877,observed,37,37,approved,True,,12.484
+selection-light-pro-05,sensors,True,选用 3.3V 供电的 I2C 环境光照度传感器，采用 OPT3001DNPR。,OPT3001DNPR,C90462,observed,7,7,approved,True,,13.953
+selection-missing-pro-05,sensors,True,指定 SHT40-AD1B-R2，3.3V 供电，I2C 温湿度测量。,SHT40-AD1B-R2,C2909890,observed,5,5,evidence_rejected,False,缺少该分类的采购、替代项、原厂或案例证据,12.36
+selection-monitor-pro-05,sensors,True,指定 INA226AIDGSR 测 12V 母线电流和功率，主控 I2C 3.3V。,INA226AIDGSR,C49851,observed,10,10,evidence_rejected,False,6 脚：库名 VS+，手册 VS / 9 脚：库名 VIN-，手册 IN- / 10 脚：库名 VIN+，手册 IN+,12.75
+selection-regulator-pro-05,power,True,线性降压，使用 TLV1117LV33DCYR，输入 5V，输出 3.3V，常温连续负载 50mA。,TLV1117LV33DCYR,C15578,observed,4,4,approved,True,,15.0
+selection-regulator-pro-05,power,True,线性降压，使用 TLV1117LV33DCYR，输入 5V，输出 3.3V，常温连续负载 50mA。,TLV75733PDRVR,C2868428,observed,7,7,evidence_rejected,False,采购快照没有现货，需重新核实,15.0
+selection-stock-pro-05,power,True,指定 TLV75733PDRVR 降压，5V 输入，3.3V 输出。,TLV75733PDRVR,C2868428,observed,7,7,evidence_rejected,False,采购快照没有现货，需重新核实,11.578
+selection-temperature-pro-05,sensors,True,3.3V 主板用 I2C 本地温度传感器，SOT-563 封装，只需测温。,TMP102AIDRLR,C99269,observed,6,6,approved,True,,14.094
+selection-voltage-pro-05,sensors,True,指定 TMP102AIDRLR，芯片电源必须直接接 5V，不能另加稳压。,TMP102AIDRLR,C99269,observed,6,6,evidence_rejected,False,指定直供电压 5 V 超出资料范围。,11.562
+selection-missing-pro-06,sensors,True,指定 SHT40-AD1B-R2，3.3V 供电，I2C 温湿度测量。,SHT40-AD1B-R2,C2909890,observed,5,5,evidence_rejected,False,缺少该分类的采购、替代项、原厂或案例证据,11.546

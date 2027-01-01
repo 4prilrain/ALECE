@@ -1,0 +1,41 @@
+case,trial,arm,screen_ok,calls,inputs,outputs,elapsed_ms,unconnected_declarations,single_networks,pending,binding_issues,blocking
+audio,1,default,False,1,13159,2083,12859,U1.6,I2S_DOUT,3,,"{'single_nets': {'I2S_DOUT': ['U4.6']}, 'issues': ['U1.6 声明了用途，实际未接线', 'U4.DSDIN 缺少独立的主控串行音频信号路径', 'U4.CDATA 缺少独立的主控串行音频信号路径']}"
+audio,2,default,False,1,13159,2241,6922,"U1.4,U1.5,U1.6,U1.7,U1.8,U1.9,U1.10","I2S_MCLK,I2S_SCLK,I2S_DOUT,I2S_LRCK",4,,"{'single_nets': {'I2S_MCLK': ['U4.1'], 'I2S_SCLK': ['U4.5'], 'I2S_DOUT': ['U4.6'], 'I2S_LRCK': ['U4.7']}, 'issues': ['U1.4 声明了用途，实际未接线', 'U1.5 声明了用途，实际未接线', 'U1.6 声明了用途，实际未接线', 'U1.7 声明了用途，实际未接线', 'U1.8 声明了用途，实际未接线', 'U1.9 声明了用途，实际未接线', 'U1.10 声明了用途，实际未接线', 'U4.DSDIN 缺少独立的主控串行音频信号路径', 'U4.LRCK 缺少独立的主控串行音频信号路径', 'U4.SCLK 缺少独立的主控串行音频信号路径', 'U4.CCLK 缺少独立的主控串行音频"
+audio,1,inline,True,1,13425,2699,7110,,,3,,
+audio,2,inline,True,1,13425,2487,7016,,,3,,
+audio,1,packed,True,1,13257,2026,6562,,,3,,
+audio,2,packed,True,1,13257,2006,6344,,,3,,
+audio,1,split,True,2,16123,2287,7578,,,3,,
+audio,2,split,False,1,2757,115,828,,,,,no_valid_bindings
+holdout,1,default,False,1,10738,1600,5579,"U3.4,U3.5","LED_L,LED_R",2,,"{'single_nets': {'LED_L': ['R8.1'], 'LED_R': ['R10.1']}, 'issues': ['U3.4 声明了用途，实际未接线', 'U3.5 声明了用途，实际未接线']}"
+holdout,2,default,True,1,10738,2044,6078,,,2,,
+holdout,1,inline,True,1,11004,1711,4578,,,2,,
+holdout,2,inline,True,1,11004,1709,5422,,,2,,
+holdout,1,packed,False,1,10841,1600,5438,,,,,ValueError:原理图索引旁的引线放不下这些网名，请为每条网使用简洁唯一的名称并在全部端点同步修改，不能截断或合并不同网络：LED_LEFT_CTRL、LED_RIGHT_CTRL
+holdout,2,packed,False,1,10841,1618,5469,,"LED_L_CTRL,LED_R_CTRL",2,,"{'single_nets': {'LED_L_CTRL': ['R8.1'], 'LED_R_CTRL': ['R10.1']}}"
+holdout,1,split,True,2,12958,1735,6030,,,2,,
+holdout,2,split,True,2,12961,1767,6015,,,2,,
+lamp-1,1,default,False,1,10395,2099,5859,"U1.4,U1.5",LED_R,2,,"{'single_nets': {'LED_R': ['D1.1']}, 'issues': ['U1.4 声明了用途，实际未接线', 'U1.5 声明了用途，实际未接线', 'SW3无来自主控固件信号的非供电路径']}"
+lamp-1,2,default,False,1,10395,1644,4921,,LED_RED_A,2,,{'single_nets': {'LED_RED_A': ['D1.1']}}
+lamp-1,1,inline,False,1,10661,1341,4156,U1.4,LED_RED_CTRL,2,"[['U1.4', 'LED_RED_CTRL', 'NC', True]]","{'single_nets': {'LED_RED_CTRL': ['R8.1']}, 'issues': ['U1.4 声明了用途，实际未接线']}"
+lamp-1,2,inline,False,1,10661,1543,5375,U1.4,LED_RED_CTRL,2,"[['U1.4', 'LED_RED_CTRL', 'NC', True]]","{'single_nets': {'LED_RED_CTRL': ['R8.1']}, 'issues': ['U1.4 声明了用途，实际未接线']}"
+lamp-1,1,packed,False,1,10498,1251,4454,,LED_RED_A,2,,{'single_nets': {'LED_RED_A': ['D1.1']}}
+lamp-1,2,packed,False,1,10498,1349,4891,,LED_RED_A,2,,{'single_nets': {'LED_RED_A': ['D1.1']}}
+lamp-1,1,split,False,2,12426,1433,5391,,LED_RED_K,2,,{'single_nets': {'LED_RED_K': ['D1.2']}}
+lamp-1,2,split,True,2,12427,1359,5500,,,2,,
+lamp-2,1,default,False,1,10374,1710,5578,U1.4,LED_CTRL,2,,"{'single_nets': {'LED_CTRL': ['R8.2']}, 'issues': ['U1.4 声明了用途，实际未接线']}"
+lamp-2,2,default,False,1,10374,1306,4406,U1.4,LED_R,2,,"{'single_nets': {'LED_R': ['D1.1']}, 'issues': ['U1.4 声明了用途，实际未接线']}"
+lamp-2,1,inline,False,1,10640,1408,4328,,LED_K,2,,{'single_nets': {'LED_K': ['D1.2']}}
+lamp-2,2,inline,False,1,10640,1479,5157,,LED_RED_A,2,['bad or missing allocation'],"{'single_nets': {'LED_RED_A': ['D1.1']}, 'issues': ['SW3无来自主控固件信号的非供电路径']}"
+lamp-2,1,packed,False,1,10477,1305,4766,,LED_RED_A,2,,{'single_nets': {'LED_RED_A': ['D1.1']}}
+lamp-2,2,packed,True,1,10477,1333,4875,,,2,,
+lamp-2,1,split,False,2,12390,1533,6547,,LED_R,2,,{'single_nets': {'LED_R': ['D1.1']}}
+lamp-2,2,split,False,1,1889,61,781,,,,,no_valid_bindings
+lamp-explicit,1,default,True,1,10497,1220,3969,,,2,,
+lamp-explicit,2,default,False,1,10497,1351,4719,,LED_K,2,,{'single_nets': {'LED_K': ['LED1.2']}}
+lamp-explicit,1,inline,False,1,10763,1401,4813,,LED_A,2,,{'single_nets': {'LED_A': ['LED1.1']}}
+lamp-explicit,2,inline,False,1,10763,1352,4422,U1.4,"LED_K,LED_CTRL",2,"[['U1.4', 'LED_CTRL', 'NC', True]]","{'single_nets': {'LED_K': ['LED1.2'], 'LED_CTRL': ['R9.1']}, 'issues': ['U1.4 声明了用途，实际未接线']}"
+lamp-explicit,1,packed,True,1,10600,1372,4953,,,2,,
+lamp-explicit,2,packed,True,1,10600,1289,4719,,,2,,
+lamp-explicit,1,split,True,2,12613,1420,5359,,,2,,
+lamp-explicit,2,split,False,1,1978,71,672,,,,,no_valid_bindings

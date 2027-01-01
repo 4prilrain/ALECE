@@ -80,6 +80,7 @@ function modeSheet(d) {
     c = d.board?.checks,
     r = d.run,
     list = [];
+  if (r?.hardware_reuse) list.push(r.hardware_reuse);
   if (r?.corrections.length)
     list.push(r.corrections[0].startsWith('规划格式有误') ? r.corrections[0]+'。' : `已按原话重新规划一次：${r.corrections.join("、")}。`);
   if (workMode === "super" && !d.board) {
@@ -113,6 +114,8 @@ function modeSheet(d) {
       `系统分解 ${a.plan.blocks.length} 项 · 待定 ${questionSlots(d).length} 项 · 待核对 ${a.pending.length} 项`,
     );
   }
+  if (r?.calls.some(row => row.stage === "wiring_requirements"))
+    list.push(d.state === "confirm" ? "已独立提取线束要求，按排针脚号与实际开关位号核对。" : "已调用线束要求复核，方案仍待确认。");
   if (r?.calls.length) {
     const total = (k) =>
       r.calls.some((row) => row[k] == null)
@@ -212,6 +215,11 @@ function pilotWait(run, seconds) {
     interaction_graph: "组合按键、输出和程序",
     system_outline: "核对需求和方案",
     part_queries: "选型并到嘉立创查库",
+    wiring_requirements: "提取线束原话和物理脚序",
+    system_bom: "核对整机物料",
+    pin_allocation: "分配主控引脚资源",
+    system_wiring: "设计整机接线",
+    system_review: "独立复核整机网表",
     native_graph: "设计并核对真实引脚连接",
     circuit_plan: "合成并试算接线",
     circuit_review: "独立复核接线",

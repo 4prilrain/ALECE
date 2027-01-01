@@ -8,6 +8,29 @@
 2. 按能用于复核的资料种类判断资料是否充足，不把重复转载或搜索条数当作独立证据。同名替代厂牌的外部案例只能参考电路用途，不能沿用另一厂牌的参数。电源、总线和保护器件优先查数据手册、评估板和应用电路；传感器还看驱动、示例和公开板图；阻容和连接器看精确料号的 BOM 及尺寸、额定值。
 3. 下表把公开 BOM、作者实物记录与厂商测试分开。**BOM** 只说明项目列出该料号；**实物** 表示作者有实物或演示记录，不保证实装批次与 BOM 完全相同；**板级** 表示有该芯片的成品板资料，不证明使用了相同包装后缀或商城编号。厂商测试说明只适用于对应评估板。均不代表 ALECE 已做实物验证。
 
+## 独立选型与扩库
+
+打开「设置 → 器件优选」，选分类，展开「硬件选型代理」。例如选「传感器」，填入「3.3V 主板用 I2C 本地温度传感器，SOT-563 封装，只需测温。」选型不要求先设计电路。若有未应用的偏好，请先应用。
+
+1. 「按需求选型」先查本机已采纳的相同条件。「扩展本类」跳过复用，只查当前清单外的型号。新选型由所选模型提出至多三个候选，程序对明确指定的完整订货号单独核对。停用项和主控形态限制仍生效。
+2. 在临时空工程只读查库，核对完整型号、立创编号、厂牌、封装、符号、脚号和焊盘。扩库还核对采购采样、对比型号、原厂资料与应用依据。允许提出表外型号。缺资料、无现货采样支持或脚表冲突时显示原因，不能通过此入口直接加入。
+3. 通过资料检查的候选由同一模型在新上下文中复核。它只看原始条件、相关资料和模式偏好，收不到首轮建议理由。选择一项，点「加入优选」或「记住本次选型」，再「应用设置」。不会改写内置清单或已有工程。
+4. 相同分类、需求、基础模式、补充提示词和主控形态偏好可跨重启复用一次已采纳的选择。每组条件只保留最近一项，最多保留 128 组。停用时跳过，移除并应用后清除对应记录。订货号、编号、资料或规则变化可能使旧选择失效。复用页提供「重新选型并查库」。
+5. 新需求仍会从相关已启用型号中构造偏好，再由整机流程复核功能、供电、脚位和连接。手动添加依旧可用，不能据此获得复核记录。现货仅为静态采样，重新查库只更新原生资料，采购前请另查商城。
+
+### 2027-01-01 候选资料
+
+以下六项有独立[资料清单](../alece/selection_catalog.py)，不增加默认项。编号链接指向当日商城采样页，数量取 `stockNumber`。表中脚号按原生系统库记录，含底部焊盘。完整[逐脚标签、厂牌、备选及两次库存读数](validation/2027-01-01/evidence.csv)和[实测结论](validation/2027-01-01/README.md)可单独核对。
+
+| 完整型号及封装 | 编号与采样件数 | 原厂依据与案例 | 引脚与限制 |
+|---|---|---|---|
+| TMP102AIDRLR · SOT-563 | [C99269](https://item.szlcsc.com/100482.html) · 26,997 | [TI SBOS397I 第 3 页](https://www.ti.com/lit/ds/symlink/tmp102.pdf#page=3) · [SparkFun 模块示例](https://learn.sparkfun.com/tutorials/tmp102-digital-temperature-sensor-hookup-guide/all) | 1–6 为 SCL、GND、ALERT、ADD0、V+、SDA。芯片供电 1.4–3.6 V，5 V 直供被拦截。 |
+| OPT3001DNPR · USON-6-EP (2.1 × 2.1 mm) | [C90462](https://item.szlcsc.com/91649.html) · 30,000 | [TI SBOS681C 第 3、33 页](https://www.ti.com/lit/ds/symlink/opt3001.pdf#page=3) · [TI 评估板](https://www.ti.com/tool/OPT3001EVM) | 1–7 为 VDD、ADDR、GND、SCL、INT、SDA、EP。核对底部焊盘接地与光窗。 |
+| INA226AIDGSR · VSSOP-10 | [C49851](https://item.szlcsc.com/50860.html) · 5,068，复查 5,066 | [TI SBOS547C 第 3 页](https://www.ti.com/lit/ds/symlink/ina226.pdf#page=3) · [TI 评估板](https://www.ti.com/tool/INA226EVM) | 1–10 为 A1、A0、Alert、SDA、SCL、VS+、GND、VBUS、VIN−、VIN+。6、9、10 脚手册写 VS、IN−、IN+。名称差异尚未放行。 |
+| ESP32-C6-WROOM-1-N8 · SMD (25.5 × 18 mm) | [C5366877](https://item.szlcsc.com/6203223.html) · 1,085 | [Espressif v1.4 第 10–11 页](https://documentation.espressif.com/esp32-c6-wroom-1_wroom-1u_datasheet_en.pdf#page=10) · [DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html) | 1、28 接地，2 供电，3 使能，22 为 NC，29–37 为底部地焊盘。其余 IO、串口逐脚见上表链接。核对绑带和 USB 串口/JTAG 限制。 |
+| TLV1117LV33DCYR · SOT-223 | [C15578](https://item.szlcsc.com/16257.html) · 16,328 | [TI SBVS160C 第 3 页](https://www.ti.com/lit/ds/symlink/tlv1117lv.pdf#page=3) · [TI 评估板](https://www.ti.com/tool/TLV1117LV33EVM-714) | 1 为 ADJ/GND，本固定版本接地。2 输出，3 输入，4 输出散热片。按实际负载复核压差与温升。 |
+| TLV75733PDRVR · WSON-6 (2 × 2 mm) | [C2868428](https://item.szlcsc.com/3073105.html) · 0 | [TI SBVS322C 第 3 页及应用电路](https://www.ti.com/lit/ds/symlink/tlv757p.pdf#page=3) | 1–7 为 OUT、NC、GND、EN、NC、IN、EP。商城现货快照为零，暂缓采纳。 |
+
 ## 采购快照及案例
 
 2026-12-22（北京时间）读取立创商城商品详情的 `stockNumber`，单位为件；不含在途、合作库存和单独的 SMT 库存。点击编号重新核对。数字仅为文档快照，程序不会把它作为实时库存发送给模型。

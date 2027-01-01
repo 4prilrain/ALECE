@@ -1,0 +1,35 @@
+request,graph,trial,expected,result,difference
+named,branch,1,False,False,"[['J1.3', 'target', 'SW1', 'SW2'], ['J1.4', 'target', 'SW2', 'SW1']]"
+named,unchanged,1,True,True,[]
+named,connector,1,False,False,"[['J1.1', 'target', 'V33', 'GND'], ['J1.2', 'target', 'GND', 'V33']]"
+named,resistor,1,False,False,"[['J1.4', 'ohms_each', 10000, [1000]]]"
+named,renamed,1,True,True,[]
+named,inverted,1,False,False,"[['J1.4', 'pressed_mv', 0, 3300], ['J1.4', 'released_mv', 3300, 0]]"
+named,floating,1,False,False,存在无直流偏置的悬浮节点：B2
+reverse,branch,1,True,True,[]
+reverse,unchanged,1,False,False,"[['J1.3', 'target', 'SW2', 'SW1'], ['J1.4', 'target', 'SW1', 'SW2']]"
+custom,custom,1,True,True,[]
+custom,branch,1,False,False,"[['J1.1', 'target', 'SW2', 'V33'], ['J1.3', 'target', 'SW1', 'SW2'], ['J1.4', 'target', 'V33', 'SW1']]"
+free,branch,1,True,True,[]
+free,unchanged,1,True,True,[]
+partial,branch,1,True,True,[]
+partial,unchanged,1,False,False,"[['J1.3', 'target', 'SW2', 'SW1']]"
+conflict,branch,1,clarify,clarify,模型报告冲突或结构不完整，请澄清
+conflict,unchanged,1,clarify,clarify,模型报告冲突或结构不完整，请澄清
+named,branch,2,False,False,"[['J1.3', 'target', 'SW1', 'SW2'], ['J1.4', 'target', 'SW2', 'SW1']]"
+named,unchanged,2,True,True,[]
+named,connector,2,False,False,"[['J1.1', 'target', 'V33', 'GND'], ['J1.2', 'target', 'GND', 'V33']]"
+named,resistor,2,False,False,"[['J1.4', 'ohms_each', 10000, [1000]]]"
+named,renamed,2,True,True,[]
+named,inverted,2,False,False,"[['J1.4', 'pressed_mv', 0, 3300], ['J1.4', 'released_mv', 3300, 0]]"
+named,floating,2,False,False,存在无直流偏置的悬浮节点：B2
+reverse,branch,2,True,True,[]
+reverse,unchanged,2,False,False,"[['J1.3', 'target', 'SW2', 'SW1'], ['J1.4', 'target', 'SW1', 'SW2']]"
+custom,custom,2,True,True,[]
+custom,branch,2,False,False,"[['J1.1', 'target', 'SW2', 'V33'], ['J1.3', 'target', 'SW1', 'SW2'], ['J1.4', 'target', 'V33', 'SW1']]"
+free,branch,2,True,True,[]
+free,unchanged,2,True,True,[]
+partial,branch,2,True,True,[]
+partial,unchanged,2,False,False,"[['J1.3', 'target', 'SW2', 'SW1']]"
+conflict,branch,2,clarify,clarify,模型报告冲突或结构不完整，请澄清
+conflict,unchanged,2,clarify,clarify,模型报告冲突或结构不完整，请澄清

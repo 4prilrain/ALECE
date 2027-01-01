@@ -1,0 +1,7 @@
+case,preview,wall_s,count,input,output,model_ms,sessions,models,devices,nets,status,review,pin_changes,order_ready,lookup_open_close_ms
+system-audio,main-audio,48.281,3,37455,6779,19390,2,15,42,28,incomplete,applied,7,False,24140
+system-holdout,main-holdout,40.61,3,32132,4689,15437,2,13,25,18,incomplete,applied,1,False,20982
+system-lamp-1,main-lamp,42.359,3,30036,3955,13563,2,13,21,15,incomplete,applied,2,False,23792
+system-lamp-2,main-lamp,43.313,3,29840,4771,16141,2,13,21,15,incomplete,applied,2,False,22799
+system-lamp-explicit,main-lamp-explicit,42.343,3,29722,3949,13719,2,13,21,15,incomplete,applied,1,False,23962
+system-workspace-lamp,workspace-lamp-explicit,40.703,4,20203,3660,11109,2,13,0,,incomplete,,0,False,25151

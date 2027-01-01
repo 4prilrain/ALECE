@@ -167,6 +167,37 @@ def complete(raw, instances, rows, items, root, contract, description):
     return trial, allocated, changes
 
 
+def series_contact(path, terminal, series, chip, old, changed):
+    """Find the untouched resistor end in an independently traced indicator path."""
+    # GPIO -> LED -> resistor -> rail. The driver and the opened lamp pad were
+    # two separate singleton nets. Closing the gap may not move any other pad.
+    direct = changed[terminal] == path["net"]
+    if direct:
+        pin = path["pin"]
+        require(
+            pin not in changed
+            and old[pin] == path["net"]
+            and sum(v == path["net"] for v in old.values()) == 1
+            and path["screened"]
+            and all(
+                f"{path['series']}.{n}" not in changed
+                and old[f"{path['series']}.{n}"] == net
+                for n, net in series["pins"].items()
+            ),
+            "直连灯端须保留原有独立输出和限流电阻两端",
+        )
+        target = "GND" if path["active_level"] else electrical.named(chip)["3V3"]
+    else:
+        # GPIO -> resistor -> LED -> rail.
+        target = path["net"]
+    ends = [n for n, v in series["pins"].items() if v == target]
+    require(
+        len(ends) == 1 and old[path["series"] + "." + ends[0]] == target,
+        "不能同时改动限流电阻的控制端或电源端",
+    )
+    return {"series_pin": ends[0], **({"rail": target} if direct else {})}
+
+
 def bind(changes, graph):
     """Keep both names and both pins when the compiler assigns short net labels."""
     raw = graph["nets"]
@@ -177,11 +208,14 @@ def bind(changes, graph):
     result = {}
     for ref, change in changes.items():
         control = labels[change["net"]]
-        power = labels[change["to"]]
+        direct = "rail" in change
+        power = labels[change.get("rail", change["to"])]
+        resistor = change["series"] + "." + change["series_pin"]
         require(
             set(control["pins"])
-            == {change["output"], change["series"] + "." + change["series_pin"]}
-            and change["pin"] in power["pins"],
+            == {change["output"], change["pin"] if direct else resistor}
+            and (resistor if direct else change["pin"]) in power["pins"]
+            and (not direct or change["to"] == change["net"]),
             "指示灯端点与修订记录不符",
         )
         result[ref] = {
@@ -189,7 +223,8 @@ def bind(changes, graph):
             "raw_net": change["net"],
             "raw_to": change["to"],
             "net": control["name"],
-            "to": power["name"],
+            "to": control["name"] if direct else power["name"],
+            **({"rail": power["name"]} if direct else {}),
         }
     return result
 
@@ -203,15 +238,30 @@ def verify(parts, changes):
     for ref, change in changes.items():
         path = paths.get(ref)
         owner, n = change["pin"].split(".")
+        direct = "rail" in change
+        resistor_net = change.get("rail", change["net"])
+        rail = change.get("rail", change["to"])
         require(
             path
             and owner == ref
             and placed[ref]["pins"][n] == change["to"]
             and change["series"] == path["series"]
             and change["net"] == path["net"]
-            and placed[change["series"]]["pins"][change["series_pin"]] == path["net"]
+            and placed[change["series"]]["pins"][change["series_pin"]] == resistor_net
             and change["output"] == path["pin"]
-            and (change["to"] == "GND") == bool(path["active_level"])
+            and (rail == "GND") == bool(path["active_level"])
+            and (
+                not direct
+                or (
+                    path["screened"]
+                    and change["to"] == path["net"]
+                    and sources.get(
+                        electrical.named(placed[path["pin"].split(".")[0]])["3V3"],
+                        (None, None),
+                    )[1]
+                    == change["source"]
+                )
+            )
             and change["source"] in {r for _, r in sources.values()},
             "指示灯端点修订与最终网表不一致",
         )
@@ -254,7 +304,13 @@ def reconcile(parts, notes, changes):
 
 
 def summary(change):
-    level = "高" if change["to"] == "GND" else "低"
+    level = "高" if change.get("rail", change["to"]) == "GND" else "低"
+    if "rail" in change:
+        return (
+            f"已补齐指示灯支路。{change['output']} 直连 {change['pin']}，"
+            f"灯另一端经 {change['series']} 接 {change['rail']}，{level}电平点亮。"
+            "仍需实测上电状态、电流和亮度。"
+        )
     return (
         f"已补齐指示灯支路。{change['pin']} 接 {change['to']}，"
         f"{change['output']} 经 {change['series']} 控制，{level}电平点亮。"

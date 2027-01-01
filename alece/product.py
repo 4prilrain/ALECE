@@ -47,8 +47,10 @@ def adapter(hardware):
     return next((a for a in ADAPTERS if a.matches(hardware)), None)
 
 
-def decide(text, plan, provider, previous=None):
-    return hardware_design.choose(text, plan, provider, previous)
+def decide(text, plan, provider, previous=None, *, cache=None, scope=None, reuse=None):
+    return hardware_design.choose(
+        text, plan, provider, previous, cache=cache, scope=scope, reuse=reuse
+    )
 
 
 def proposal(text, plan, provider, spacing, hardware, prior=None):

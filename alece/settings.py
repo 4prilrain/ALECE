@@ -344,7 +344,7 @@ class Settings:
 
     def _read(self):
         if not self.path.exists():
-            return modes.DEFAULT, None, {}, defaults()
+            return modes.DEFAULT, None, {}, defaults(), []
         try:
             obj = json.loads(self.path.read_text("utf8"))
             if (
@@ -388,7 +388,18 @@ class Settings:
             selected = obj.get("active_mode", obj["mode"])
             if options["modes"][selected]["base"] != obj["mode"]:
                 raise ValueError
-            return selected, startup, rows, options
+            from . import part_selection
+
+            records = obj.get("part_selections", [])
+            if not isinstance(records, list) or len(records) > 128:
+                raise ValueError
+            return (
+                selected,
+                startup,
+                rows,
+                options,
+                part_selection.retain(records, options),
+            )
         except (OSError, ValueError, KeyError, TypeError, ConfigError):
             raise ConfigError(
                 "本机设置文件无法读取。请先检查或备份 settings.json。"
@@ -396,10 +407,11 @@ class Settings:
 
     def public(self):
         with self.lock:
-            mode, startup, rows, options = self._read()
+            mode, startup, rows, options, records = self._read()
             return {
                 "mode": mode,
                 "options": options,
+                "part_selections": records,
                 "startup": startup,
                 "profiles": [
                     {
@@ -435,7 +447,17 @@ class Settings:
                 )
             return _target(row, _secret(row))
 
-    def update(self, mode, provider, remember, form=None, remove=None, options=None):
+    def update(
+        self,
+        mode,
+        provider,
+        remember,
+        form=None,
+        remove=None,
+        options=None,
+        *,
+        adoptions=(),
+    ):
         if (
             not isinstance(mode, str)
             or type(remember) is not bool
@@ -444,12 +466,47 @@ class Settings:
         ):
             raise ConfigError("请检查工作模式和连接配置。")
         with self.lock:
-            _, _, rows, existing = self._read()
+            from . import part_selection
+
+            prior, _, rows, existing, records = self._read()
             options = (
                 existing if options is None else validate_options(options, existing)
             )
             if mode not in options["modes"]:
                 raise ConfigError("请选择有效的工作模式。")
+            try:
+                if adoptions:
+                    if (
+                        prior != mode
+                        or not options["modes"][mode]["permissions"]["parts"]
+                        or options["modes"][mode] != existing["modes"][mode]
+                        or options["tools"] != existing["tools"]
+                        or options["general"]["design_preference"]
+                        != existing["general"]["design_preference"]
+                        or any(
+                            stamp != part_selection.version(prior, existing)
+                            for stamp, _ in adoptions
+                        )
+                    ):
+                        raise ValueError("模式或器件偏好已变更，请重新选型。")
+                    with (
+                        controllers.use(options["controllers"]),
+                        component_preferences.use(options["components"]),
+                    ):
+                        if any(
+                            component_preferences.disabled(r["model"])
+                            for _, r in adoptions
+                        ):
+                            raise ValueError("不能采纳已停用的器件。")
+                    additions = part_selection.retain(
+                        [record for _, record in adoptions],
+                        options,
+                        adopting=True,
+                    )
+                    records.extend(additions)
+                records = part_selection.retain(records, options)
+            except ValueError as exc:
+                raise ConfigError(str(exc)) from None
             if remove is not None:
                 if remove not in rows:
                     raise ConfigError("此模型配置已移除。")
@@ -483,6 +540,7 @@ class Settings:
                 "mode": options["modes"][mode]["base"],
                 "active_mode": mode,
                 "mode_defaults_version": 2,
+                "part_selections": records,
                 "options": options,
                 "startup": provider if remember else None,
                 "profiles": list(rows.values()),

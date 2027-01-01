@@ -1,0 +1,14 @@
+case,terminal,before,after,declared,category
+system-audio,U1.4,NC,I2S_MCLK,True,已声明用途但物理脚未接
+system-audio,U1.5,NC,I2S_SCLK,True,已声明用途但物理脚未接
+system-audio,U1.6,NC,I2S_LRCK,True,已声明用途但物理脚未接
+system-audio,U1.7,NC,I2S_DOUT,True,已声明用途但物理脚未接
+system-audio,U1.8,NC,I2C_SCL,True,已声明用途但物理脚未接
+system-audio,U1.9,NC,I2C_SDA,True,已声明用途但物理脚未接
+system-audio,U1.10,NC,KEY_USER,True,已声明用途但物理脚未接
+system-holdout,U3.5,NC,KEY_R,False,补接控制器输入
+system-lamp-1,U1.4,NC,LED_CTRL,True,已声明用途但物理脚未接
+system-lamp-1,D1.2,LED_K,GND,False,修复指示灯单端网络
+system-lamp-2,U1.4,NC,KEY_USER,True,已声明用途但物理脚未接
+system-lamp-2,U1.5,NC,LED_R,True,已声明用途但物理脚未接
+system-lamp-explicit,LED1.2,LED_K,GND,False,修复指示灯单端网络

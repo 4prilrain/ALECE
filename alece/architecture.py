@@ -14,6 +14,7 @@ from . import (
     providers,
     requirements,
     synthesis,
+    wiring_requirements,
 )
 from .circuit import fields, require
 from .intent import clean
@@ -534,6 +535,17 @@ def design(
         and (clarification := quantity_clarification(text, provider))
     ):
         return clarification
+    if (
+        source is None
+        and previous is None
+        and previous_questions is None
+        and not revise
+        and not deferred
+        and wiring_requirements.direct(text)
+    ):
+        return synthesis.synthesize(
+            text, provider, evidence=evidence, work_mode=work_mode
+        )
     if previous_questions:
         body["previous_questions"] = entries(previous_questions, 1, 3)
     if revise:
@@ -628,6 +640,11 @@ def design(
             "不自行增加用户没有要求的调节、录制、联网等功能。涉及佩戴或输出能量时先用仪器和假负载验证安全。"
             "仅在用途未明、明确条件冲突、安全条件缺失或有 deferred_questions 时保留问题。"
         )
+        if "按住" in text and re.search(r"松开|松手|释放|放开", text):
+            prompt += (
+                "\n原话区分持续按住和释放。在操作输入模块的 incoming 直接写出‘按住’与‘松开’"
+                "以及对应对象，不能简写为按压或单击。outgoing 写清两种状态的不同效果。"
+            )
         if "按钮" in totals:
             prompt += f"\n请在交互模块 incoming 明写‘{totals['按钮']}个按钮’及每个按钮的动作，不能只列举名称。"
 

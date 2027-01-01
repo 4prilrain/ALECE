@@ -7,6 +7,7 @@ from itertools import zip_longest
 from typing import NamedTuple
 
 from . import controllers, requirements
+from .selection_catalog import OPTIONS
 
 
 class Part(NamedTuple):
@@ -179,6 +180,7 @@ def _index():
 
 CODES, BY_CODE = _index()
 _active = ContextVar("component_preferences", default=None)
+_selected = ContextVar("selected_components", default=frozenset())
 
 
 def catalog():
@@ -244,12 +246,20 @@ def normalize(data, mcus, previous=None):
 
 
 @contextmanager
-def use(groups):
+def use(groups, selections=()):
     token = _active.set(groups)
+    selected = _selected.set(frozenset(row["model"] for row in selections))
     try:
         yield
     finally:
+        _selected.reset(selected)
         _active.reset(token)
+
+
+def current(category):
+    if category == "controllers":
+        return controllers.current()
+    return (_active.get() or defaults())[category]
 
 
 def custom_codes():
@@ -319,17 +329,29 @@ def preferences(text):
         ]
 
         relevant = {m for m, p in group.parts.items() if _matches(p.match, scope)}
+        extensions = {
+            row["model"]: OPTIONS[row["model"]]
+            for row in groups[key]
+            if row["enabled"]
+            and row["model"] in OPTIONS
+            and OPTIONS[row["model"]].category == key
+        }
+        matched = {m for m, p in extensions.items() if _matches(p.match, scope)}
         # A negated specific role (e.g. 不要N沟道MOS管) must not fall
         # through to a shorter, seemingly positive category name (MOS管).
-        if not relevant and not (
-            group.match
-            and any(
-                requirements.positive(group.match, c)
-                and not any(
-                    p.match and re.search(p.match, c, re.IGNORECASE)
-                    for p in group.parts.values()
+        if (
+            not relevant
+            and not matched
+            and not (
+                group.match
+                and any(
+                    requirements.positive(group.match, c)
+                    and not any(
+                        p.match and re.search(p.match, c, re.IGNORECASE)
+                        for p in group.parts.values()
+                    )
+                    for c in scope
                 )
-                for c in scope
             )
         ):
             continue
@@ -343,11 +365,15 @@ def preferences(text):
             name = row["model"]
             if not row["enabled"] or controllers.disabled(name):
                 continue
+            if name in extensions:
+                if name in matched:
+                    candidates.append((name, extensions[name].role))
+                continue
             part = group.parts.get(name)
             if (
                 part
                 and name not in relevant
-                and (relevant or key in {"controls", "protection"})
+                and (relevant or matched or key in {"controls", "protection"})
             ):
                 continue
             candidates.append(
@@ -358,6 +384,8 @@ def preferences(text):
                     else group.zh + " · 自定义",
                 )
             )
+        # Keep a confirmed matching choice in the shared twelve-item budget.
+        candidates.sort(key=lambda item: item[0] not in _selected.get())
         queues.append(candidates)
     result = {}
     for batch in zip_longest(*queues):

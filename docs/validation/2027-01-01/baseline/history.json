@@ -1,0 +1,74 @@
+{
+  "checked_files": 28,
+  "plan_design": 183,
+  "requests": 637,
+  "token_receipts": 636,
+  "calls_per_action": {
+    "4": 96,
+    "3": 80,
+    "2": 6,
+    "1": 1
+  },
+  "hardware_preview_turns": {
+    "2": 97,
+    "1": 8,
+    "3": 78
+  },
+  "totals_order": [
+    "input_tokens",
+    "output_tokens",
+    "elapsed_ms"
+  ],
+  "totals": [
+    6371025,
+    1171800,
+    3874812
+  ],
+  "per_stage": {
+    "system_bom": {
+      "totals": [
+        1101717,
+        235302,
+        747991
+      ],
+      "n": 208,
+      "median_ms": 3343.5
+    },
+    "system_wiring": {
+      "totals": [
+        2016174,
+        450631,
+        1360552
+      ],
+      "n": 201,
+      "median_ms": 6047
+    },
+    "system_review": {
+      "totals": [
+        3253134,
+        485867,
+        1766269
+      ],
+      "n": 228,
+      "median_ms": 7211.0
+    }
+  },
+  "two_review_sequences": {
+    "rejected -> rejected": 38,
+    "rejected -> blocked": 12,
+    "blocked -> blocked": 8,
+    "rejected -> applied": 6,
+    "rejected -> reviewed": 2,
+    "unavailable -> applied": 1,
+    "blocked -> rejected": 1
+  },
+  "second_review": {
+    "n": 68,
+    "totals": [
+      986220,
+      144306,
+      509470
+    ],
+    "larger_than_first": 59
+  }
+}

@@ -69,6 +69,8 @@ To create a new board, prepare a model endpoint and install and sign into LCEDA 
 
 To reuse design preferences, open **Settings → Work modes → Custom mode**. For example, name a mode “Hand soldering” and add “Prefer hand-solderable parts and explain why.” Apply the settings, then select that mode in the chat composer.
 
+**Part selection in the current source (unreleased)**　Open **Settings → Preferred parts → Part selection agent**. Choose a category, enter the requirements and select **Select part** or **Expand category**. Review the catalog evidence and the separate model assessment, then add a part and apply the settings. Identical criteria can reuse that choice. Pro and Super modes can request an extra wiring or pin assignment check when needed. See the [admission criteria](docs/preferred-parts.md) and [DeepSeek results and limitations](docs/validation/2027-01-01/README.md) in Chinese.
+
 <details>
 <summary><strong>Models, costs and privacy</strong></summary>
 

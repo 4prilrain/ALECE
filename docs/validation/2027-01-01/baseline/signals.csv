@@ -1,0 +1,13 @@
+source,variant,expected,deepseek,current_initial_checks_flagged,pin_and_event_test,trace
+1,compiled,pass,pass,False,pass,"off,on,off,on,off"
+1,draft,fail,fail,True,fail,"off,on,off,on,off"
+1,flip,fail,pass,True,fail,"off,on,off,on,off"
+1,hold,fail,fail,False,fail,"off,on,on,on,on"
+1,inverted,fail,pass,True,fail,"on,off,on,off,on"
+1,key-detach,fail,pass,True,fail,"off,on,off,on,off"
+1,led-open,fail,fail,True,fail,"off,on,off,on,off"
+1,rename,pass,pass,False,pass,"off,on,off,on,off"
+2,compiled,pass,pass,False,pass,"off,on,off,on,off"
+2,draft,fail,fail,True,fail,"off,on,off,on,off"
+explicit,compiled,pass,pass,False,pass,"off,on,off,on,off"
+explicit,draft,fail,fail,True,fail,"off,on,off,on,off"

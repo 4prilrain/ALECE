@@ -1,0 +1,6 @@
+case,source,review_step,status,stop,strap_actions,repeated_program,led_pads,led_active,devices,nets,recompile,order_ready
+boards-holdout-super-04,boards-holdout-super-04,1,rejected,fix_without_edit,fix verify,True,D1.1 D2.1,-1 -1,0,,,False
+boards-holdout-super-04,boards-holdout-super-04,2,rejected,fix_without_edit,fix verify,True,D1.1 D2.1,-1 -1,0,,,False
+review-holdout-01,boards-holdout-super-04,1,rejected,resistor_orientation,verify,False,D1.1 D2.1,1 1,0,,,False
+review-holdout-01,boards-holdout-super-04,2,rejected,resistor_orientation,verify,False,D1.1 D2.1,1 1,0,,,False
+review-holdout-02,boards-holdout-super-04,1,applied,,verify,False,D1.1 D2.1,-1 -1,24,18,ok,False

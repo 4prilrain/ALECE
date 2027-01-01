@@ -1,0 +1,168 @@
+{
+  "actions": {
+    "workbench_preview": {
+      "n": 32,
+      "inputs": 53237,
+      "outputs": 7816,
+      "total_ms": 48096,
+      "elapsed_median_ms": 1484.5
+    },
+    "direct": {
+      "n": 8,
+      "inputs": 5182,
+      "outputs": 1287,
+      "total_ms": 8266,
+      "elapsed_median_ms": 1180.0
+    },
+    "passive_blind": {
+      "n": 8,
+      "inputs": 4452,
+      "outputs": 251,
+      "total_ms": 4422,
+      "elapsed_median_ms": 547.5
+    },
+    "workbench_design": {
+      "n": 19,
+      "inputs": 179388,
+      "outputs": 27803,
+      "total_ms": 89359,
+      "elapsed_median_ms": 4828
+    },
+    "requirements": {
+      "n": 12,
+      "inputs": 4926,
+      "outputs": 1858,
+      "total_ms": 8234,
+      "elapsed_median_ms": 680.0
+    },
+    "specified_pin_preview": {
+      "n": 10,
+      "inputs": 8625,
+      "outputs": 1711,
+      "total_ms": 11578,
+      "elapsed_median_ms": 1375.0
+    },
+    "prompt_experiment": {
+      "n": 46,
+      "inputs": 33371,
+      "outputs": 9871,
+      "total_ms": 53782,
+      "elapsed_median_ms": 1195.5
+    },
+    "natural_fault": {
+      "n": 3,
+      "inputs": 1617,
+      "outputs": 119,
+      "total_ms": 2156,
+      "elapsed_median_ms": 516
+    },
+    "signal_blind": {
+      "n": 12,
+      "inputs": 23598,
+      "outputs": 2832,
+      "total_ms": 17547,
+      "elapsed_median_ms": 1406.5
+    },
+    "wiring_experiment": {
+      "n": 47,
+      "inputs": 433180,
+      "outputs": 61358,
+      "total_ms": 210439,
+      "elapsed_median_ms": 4921
+    }
+  },
+  "stages": {
+    "system_outline": {
+      "n": 19,
+      "inputs": 24377,
+      "outputs": 5249,
+      "total_ms": 30799,
+      "elapsed_median_ms": 1437
+    },
+    "circuit_plan": {
+      "n": 46,
+      "inputs": 39269,
+      "outputs": 11437,
+      "total_ms": 60532,
+      "elapsed_median_ms": 1297.5
+    },
+    "circuit_review": {
+      "n": 20,
+      "inputs": 10709,
+      "outputs": 460,
+      "total_ms": 10624,
+      "elapsed_median_ms": 484.0
+    },
+    "hardware_architecture": {
+      "n": 10,
+      "inputs": 29291,
+      "outputs": 2453,
+      "total_ms": 16344,
+      "elapsed_median_ms": 1640.0
+    },
+    "system_bom": {
+      "n": 6,
+      "inputs": 34007,
+      "outputs": 5071,
+      "total_ms": 14750,
+      "elapsed_median_ms": 2219.0
+    },
+    "system_wiring": {
+      "n": 45,
+      "inputs": 484635,
+      "outputs": 71478,
+      "total_ms": 240204,
+      "elapsed_median_ms": 4953
+    },
+    "system_review": {
+      "n": 5,
+      "inputs": 72768,
+      "outputs": 11928,
+      "total_ms": 38563,
+      "elapsed_median_ms": 7375
+    },
+    "pin_contract_extract": {
+      "n": 12,
+      "inputs": 4926,
+      "outputs": 1858,
+      "total_ms": 8234,
+      "elapsed_median_ms": 680.0
+    },
+    "prompt_editor": {
+      "n": 12,
+      "inputs": 2838,
+      "outputs": 1456,
+      "total_ms": 10001,
+      "elapsed_median_ms": 804.5
+    },
+    "signal_path_audit": {
+      "n": 12,
+      "inputs": 23598,
+      "outputs": 2832,
+      "total_ms": 17547,
+      "elapsed_median_ms": 1406.5
+    },
+    "io_allocator": {
+      "n": 10,
+      "inputs": 21158,
+      "outputs": 684,
+      "total_ms": 6281,
+      "elapsed_median_ms": 586.0
+    }
+  },
+  "total": {
+    "n": 197,
+    "inputs": 747576,
+    "outputs": 114906,
+    "total_ms": 453879,
+    "elapsed_median_ms": 1375
+  },
+  "returned": {
+    "deepseek-flash": 197
+  },
+  "status": {
+    "ok": 195,
+    "format": 1,
+    "schema": 1
+  }
+}

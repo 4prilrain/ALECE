@@ -5,6 +5,7 @@ import re
 from . import board_modules, controllers, modes, requirements, som_catalog
 from .circuit import fields, require
 from .intent import clean
+from .selection_catalog import OPTIONS
 
 MODULES = frozenset(controllers.BUILTINS.keys() & som_catalog.CATALOG.keys())
 CHIPS = frozenset({"STM32F103C8T6", "RP2040", "NRF52840-QIAA-F-R7"})
@@ -25,6 +26,9 @@ def guidance():
 
 def candidates(text):
     prefs = controllers.preferences()
+    for m in prefs.keys() & OPTIONS.keys():
+        if OPTIONS[m].category == "controllers":
+            prefs[m] = OPTIONS[m].role
     if current() == "balanced":
         return prefs
     return {
