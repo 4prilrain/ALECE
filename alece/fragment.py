@@ -29,7 +29,7 @@ class Instance:
 
 
 def _mv(value):
-    require(type(value) is int and 0 <= value <= 24000, "请检查电压数值。")
+    require(type(value) is int and 0 <= value, "请检查电压数值。")
 
 
 def resolve(report, settings):
@@ -43,7 +43,7 @@ def resolve(report, settings):
     _mv(settings["io_mv"])
     require(settings["pullups"] in ("local", "external", "none"), "上拉配置无效。")
     slots = settings["slots"]
-    require(type(slots) is list and 1 <= len(slots) <= 4, "请选择 1–4 个器件实例。")
+    require(type(slots) is list and slots, "请选择要试接的器件实例。")
     used = set()
     records = []
     for slot in slots:

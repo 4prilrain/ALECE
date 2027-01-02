@@ -5,12 +5,20 @@ and a matching I/O in a completed plan. Only the user's explicit choice starts
 an isolated lookup; the browser can supply neither the BOM nor a wiring graph.
 """
 
+import math
 import re
 from dataclasses import dataclass
 from decimal import Decimal
 from unicodedata import normalize
 
-from . import active_sheet, fragment, providers, requirements
+from . import (
+    active_sheet,
+    fragment,
+    hosted_sheet,
+    interconnect,
+    providers,
+    requirements,
+)
 from .active_devices import DEVICES
 from .circuit import require
 
@@ -49,7 +57,7 @@ SENSORS = (
 )
 MCU = ("STM32F103C8T6", "C8734")
 POWER = re.compile(
-    r"(?<![.\d])([0-9]{1,6}(?:\.\d{1,3})?)\s*(?:伏特?|V)(?![A-Z])", re.IGNORECASE
+    r"(?<![.\d])([0-9]+(?:\.\d+)?)\s*(?:伏特?|V)(?![A-Z])", re.IGNORECASE
 )
 
 
@@ -65,7 +73,7 @@ def _positive(pattern, part):
     ):
         return False
     return not re.search(
-        r"(?:不|别|无需|不要|取消|去掉|不再)(?:需要|用|再|想|关心|检测|监测|记录|测量|测|看|读|提供|安装|加|带|接|板载|外接|任何|和|及|、|与|的|温度|光照|电流|室温|环境光|传感器){0,8}$",
+        r"(?:不|别|无需|不要|取消|去掉|不再)(?:需要|用|再|想|关心|检测|监测|记录|测量|测|看|读|提供|安装|加|带|接|板载|外接|任何|和|及|、|与|的|温度|光照|电流|室温|环境光|传感器)*+$",
         part[: match.start()],
     )
 
@@ -77,7 +85,7 @@ def _match(sensor, facts, blocks):
     quote = mentions[-1]
     if sensor.name == "直流电流" and not any(
         re.search(
-            r"(?:测|采集|监控|读|记录|查看|感知|监视)(?:(?!供电|驱动|额定|功耗|限制|恒流).){0,16}电流"
+            r"(?:测|采集|监控|读|记录|查看|感知|监视)(?:(?!供电|驱动|额定|功耗|限制|恒流|不测|取消|不需要|无需).)*电流"
             r"|电流(?:有)?(?:多大|多少|读数|测量|监测|检测|采集)",
             p,
         )
@@ -105,11 +113,13 @@ def _match(sensor, facts, blocks):
 def _analog_port(part):
     analog = r"模拟(?:信号|电压|量)"
     # Match a qualified output too, e.g. 输出与室温对应的模拟信号.
-    if _positive(rf"(?:输出|引出).{{0,16}}?{analog}(?:$|给|送|至|到)", part):
+    if _positive(
+        rf"(?:输出|引出)(?:(?!不|取消|无需).)*?{analog}(?:$|给|送|至|到)", part
+    ):
         return True
     return _positive(
         rf"(?:输出|引出)(?:一路|一个|的)?{analog}|{analog}(?:输出|接口)"
-        rf"|{analog}.{{0,8}}(?:送[往至到给]|引出|接入)|ADC\s*输入端?",
+        rf"|{analog}(?:(?!不|取消|无需).)*?(?:送[往至到给]|引出|接入)|ADC\s*输入端?",
         part,
     )
 
@@ -131,7 +141,9 @@ def _supply(facts):
             ):
                 continue  # e.g. 测12V电源的电流，另用3.3V供电
             if not requirements.negated(before):
-                values.add(int(Decimal(match[1]) * 1000))
+                # Shift the exponent exactly. Multiplication rounds inputs
+                # longer than the active decimal context's precision.
+                values.add(Decimal(match[1] + "e3"))
     return values
 
 
@@ -190,7 +202,7 @@ def options(card):
     voltages = _supply(normalized)
     mv = next(iter(voltages)) if len(voltages) == 1 else 3300
     excluded = any(
-        requirements.negated(p[: m.start()]) and int(Decimal(m[1]) * 1000) == mv
+        requirements.negated(p[: m.start()]) and Decimal(m[1] + "e3") == mv
         for p in normalized
         for m in POWER.finditer(p)
     )
@@ -198,9 +210,14 @@ def options(card):
         problems.append(
             "还不能确定能直接给器件用的电源。请说明稳压后的供电，或先核对电源转换。"
         )
+    # Never truncate a fractional millivolt to a supported supply. Keep
+    # the report JSON-compatible even when the request cannot be applied.
+    mv = int(mv) if mv in (1800, 3300, 5000) else float(mv)
+    if not math.isfinite(mv):
+        mv = None
     for item in items:
         device = DEVICES[item["mpn"]]
-        if not any(lo <= mv <= hi for lo, hi in device.digital):
+        if mv is not None and not any(lo <= mv <= hi for lo, hi in device.digital):
             problems.append(
                 f"{item['name']}候选不能直接用 {mv / 1000:g} V 供电。需要先核对稳压与电平转换。"
             )
@@ -249,7 +266,7 @@ def options(card):
     )
     if onboard and (external or mv != 3300):
         problems.append("独立读数需要板载主控和稳定的 3.3 V。请先核对供电或由谁读取。")
-    # A single-page trial has room for 14 bypass and pull-up parts with a host.
+    # Reuse the actual host BOM and the available space in its support column.
     support = (
         sum(
             len(DEVICES[m["mpn"]].bypass)
@@ -260,12 +277,19 @@ def options(card):
     )
     count = len(items) + support + 1 + sum(m["code"] == "C49851" for m in items)
     if not problems:
-        if not external and mv == 3300 and support <= 6:
+        if (
+            not external
+            and mv == 3300
+            and hosted_sheet.fits_support(support + len(interconnect.CONTROLLER_CAPS))
+        ):
             paths.append(
                 {
                     "id": "onboard",
                     "title": "让这块板自己读数",
-                    "count": count + 11,
+                    "count": count
+                    + 1
+                    + len(interconnect.BOOT_PINS)
+                    + len(interconnect.CONTROLLER_CAPS),
                     "tradeoff": "多装一颗主控和配套元件，板上占用更多空间。还要写入程序，不必另接控制板。",
                 }
             )

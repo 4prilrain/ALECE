@@ -45,7 +45,7 @@ for (const p of parts) {
         if (core && p.pins[no] === null) {
             check(typeof pin.setState_NoConnected === 'function' && typeof pin.done === 'function', 'NC API unavailable: '+Object.getOwnPropertyNames(Object.getPrototypeOf(pin)).filter(n=>/connect|done|nc/i.test(n)).join(','));
             pin.setState_NoConnected(true);
-            await pin.done();
+            await commitPrimitive(pin,'sch_PrimitivePin');
             continue;
         }
         contacts[p.ref+'.'+no] = {x, y, a, net:p.pins[no]};
@@ -228,13 +228,7 @@ check(await PD.save(), 'PCB not saved');
 const job = await PD.startAutoRouting({optimization:2, existingPrimitiveMode:'keep',
     engineConfig:{layers:[{id:1,dir:'V'},{id:2,dir:'H'}],
                   classes:[{name:'POWER',nets:[circuit ? 'V33' : 'VCC_3V3','GND'],width:14,priority:20}]}});
-check(job?.jobId, 'Routing did not start');
-let route;
-for (let i=0; i<65; i++) {
-    await pause(500);
-    route = await PD.getAutoJobStatus(job.jobId);
-    if (['completed','failed','cancelled'].includes(route?.state)) break;
-}
+const route = await routingResult(PD,job);
 check(route?.state === 'completed' && route.partial === false, 'Routing incomplete: '+JSON.stringify(route));
 await pause(750);
 if (bank) {

@@ -11,6 +11,8 @@ from .traces import flag_box, validate_routes, verify_routes
 
 # Drawing units, positive Y up. All boxes are [left, bottom, right, top].
 CLEARANCE = 10
+# Nominal sheet used to preflight designs before an actual frame is available.
+A4_FRAME = {"inner": [10, 10, 1160, 815], "tables": [[460, 10, 1160, 190]]}
 
 
 def require(ok, why):

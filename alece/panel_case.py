@@ -2,16 +2,61 @@
 
 import json
 import subprocess
+from math import hypot
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import mechanical
 from .circuit import require
 
+POST_RADIUS = 2.6
+BORE_RADIUS = 1.15
+
 
 def footprint(width, height):
     """Outer walls, not the board or the space needed by plugged-in cables."""
     return [round(d + 5.2, 4) for d in (width, height)]
+
+
+def cap_geometry(width):
+    """Overall opening and retaining flange widths in mm, including side gaps."""
+    return width + 2 * 0.35, width + 2 * 1.2
+
+
+def _plate(panel):
+    # The controller occupies the left bay. The other edges are inset by 1 mm.
+    left, inset = 65, 1
+    return [
+        left,
+        inset,
+        3.5,
+        panel["width"] - left - inset,
+        panel["height"] - 2 * inset,
+        1.5,
+    ]
+
+
+def plate_spacers(panel):
+    """Match the plate to complete post footprints in the CAD coordinate frame."""
+    left, bottom, _, width, height, _ = _plate(panel)
+    right, top = left + width, bottom + height
+    require(width > 0 and height > 0, "定位板没有可用空间。")
+    centres = []
+    for x, board_y in panel["mounts"]:
+        y = panel["height"] - board_y
+        if (
+            hypot(max(left - x, 0, x - right), max(bottom - y, 0, y - top))
+            >= POST_RADIUS
+        ):
+            continue
+        require(
+            min(x - left, right - x, y - bottom, top - y) >= POST_RADIUS,
+            "定位板边缘与隔套干涉。",
+        )
+        require([x, y] not in centres, "定位板安装孔重复。")
+        centres.append([x, y])
+    require(centres, "定位板缺少支撑。")
+    return centres
 
 
 def shapes(panel):
@@ -25,24 +70,23 @@ def shapes(panel):
     supports = []
     holes = []
     for x, y in panel["mounts"]:
-        supports.append([x, h - y, -6.1, 2.6, 4.5])
-        holes.append([x, h - y, -9, 1.15, 9])
-        lid.append([x, h - y, 0, 2.6, 16.1])
+        supports.append([x, h - y, -6.1, POST_RADIUS, 4.5])
+        holes.append([x, h - y, -9, BORE_RADIUS, 9])
+        lid.append([x, h - y, 0, POST_RADIUS, 16.1])
         cuts.append([x, h - y, -1, 0.85, 16])
     mx = panel.get("mx")
     width = panel.get("cap_mm", 16)
-    opening = width + 0.7  # 0.35 mm of sliding clearance on each side
-    flange = width + 2.4
-    plate = [[65, 1, 3.5, w - 66, h - 2, 1.5]]
+    opening, flange = cap_geometry(width)
     plate_cuts = []
     if mx:
-        # One open key bay. Four through bosses locate the plate on a shoulder.
+        # The same measured supports drive the lid, plate and assembly.
+        spacers = plate_spacers(panel)
         cuts.append([74, 10, 15, w - 78, h - 20, 4])
         for support in lid[1:]:
             x, y = support[:2]
-            if x > 64:
-                support[2:] = [5, 2.6, 11.1]
-                plate_cuts.append([x, y, 3.4, 1.15, 1.7])
+            if [x, y] in spacers:
+                support[2:] = [5, POST_RADIUS, 11.1]
+                plate_cuts.append([x, y, 3.4, BORE_RADIUS, 1.7])
 
     for key in panel["keys"]:
         x, y = key["x"], h - key["y"]
@@ -77,8 +121,10 @@ def shapes(panel):
 
     if mx:
         parts.pop("cap")
-        parts["plate"] = [(plate, plate_cuts)]
-        parts["spacer"] = [([[0, 0, 0, 2.6, 3.5]], [[0, 0, -1, 1.15, 5]])]
+        parts["plate"] = [([_plate(panel)], plate_cuts)]
+        parts["spacer"] = [
+            ([[0, 0, 0, POST_RADIUS, 3.5]], [[0, 0, -1, BORE_RADIUS, 5]])
+        ]
     return parts
 
 
@@ -133,7 +179,12 @@ def generate(root, panel, allow_step):
         for name in spec:
             for ext in (".step", ".stl"):
                 file = name + ext
-                raw = (path / file).read_bytes()
-                require(128 < len(raw) < 8000000, "结构文件大小异常")
+                if ext == ".step":
+                    raw = mechanical.read_step(path / file, 8_000_000)
+                else:
+                    # The worker has already reopened the STL as a closed mesh.
+                    with (path / file).open("rb") as source:
+                        raw = source.read(8_000_001)
+                    require(0 < len(raw) <= 8_000_000, "网格为空或超过传输预算。")
                 (root / file).write_bytes(raw)
     return True

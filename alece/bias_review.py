@@ -281,7 +281,7 @@ def inspect(record, raw, *, existing=False, prospective=False):
         return {}
     catalog, items = branch_review.inventory(record, raw)
     chips = [p for p in items if p["mpn"] in som_catalog.CATALOG]
-    if len(chips) != 1 or len(items) >= 96:
+    if len(chips) != 1:
         return {}
     chip = chips[0]
     ref = chip["ref"]
@@ -505,9 +505,7 @@ def apply(record, raw, answer, proposed=(), *, existing=False, offered=None):
         )
         return raw, []
     require(
-        info
-        and 0 < len(edits) <= len(info["candidates"])
-        and len(record["instances"]) + len(edits) <= 96,
+        info and 0 < len(edits) <= len(info["candidates"]),
         "偏置支路必须核对实际负载和可复用物料，不能遗漏已提出的补件",
     )
     require(
@@ -528,7 +526,7 @@ def apply(record, raw, answer, proposed=(), *, existing=False, offered=None):
         fields(edit, "pin", "ref", "code", "rail", "reason")
         pin, ref, code, rail = [edit[k] for k in ("pin", "ref", "code", "rail")]
         require(
-            all(type(v) is str and v.strip() and len(v) <= 240 for v in edit.values())
+            all(type(v) is str and v.strip() for v in edit.values())
             and pin in info["candidates"]
             and pin not in seen
             and code in info["inspected"]

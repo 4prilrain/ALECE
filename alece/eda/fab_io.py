@@ -6,11 +6,11 @@ repair, archive extraction, editor calls or assumptions about the board size.
 
 import json
 import re
-from collections import Counter
+from collections import Counter, deque
 from hashlib import sha256
 from io import BytesIO
-from itertools import pairwise
-from math import dist, radians, sin
+from itertools import pairwise, product
+from math import ceil, dist, floor, isfinite, radians, sin
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 from zlib import error as ZlibError
 
@@ -117,7 +117,9 @@ def _layer(files, ext, sections):
         else:
             check(re.fullmatch(r"%ADD\d+[RC],[\d.]+(?:X[\d.]+)?\*%", line), error)
             name, shape = next(iter(_tools(line).items()))
-        check(name not in tools and 0 < min(shape[1:]) <= max(shape[1:]) < 20, error)
+        check(
+            name not in tools and all(isfinite(n) and n > 0 for n in shape[1:]), error
+        )
         tools[name] = shape
     check(lines[i : i + 1] == ["G75*"], error)
     i += 1
@@ -131,7 +133,7 @@ def _layer(files, ext, sections):
         start = i
         while i < len(lines) - 1 and not lines[i].startswith("G04 "):
             i += 1
-        check(0 < i - start <= 12000, error)
+        check(i > start, error)
         bodies[section] = lines[start:i]
         if section != "PolygonModel":
             check(lines[i : i + 1] == [f"G04 {section} End*"], error)
@@ -290,21 +292,70 @@ def _silk(files, width, height):
 
 
 def exact_tracks(text, layer, segments):
-    """FSLAX45Y45 rounds to 0.00001 mm. Match each segment exactly once."""
-    remaining = list(segments)
-    count = len(remaining)
-    check(0 < count <= 4000, "走线数量异常。")
-    for _, _, w, x, y, u, v in _tracks(text, layer):
-        for i, (width, *xy) in enumerate(remaining):
-            if width == w and any(
-                all(abs(a - b) <= 0.00000501 for a, b in zip(xy, ends, strict=True))
-                for ends in ((x, y, u, v), (u, v, x, y))
-            ):
-                remaining.pop(i)
-                break
+    """One-to-one matching on the exporter's FSLAX45Y45 coordinate grid."""
+
+    def edge(width, x, y, u, v):
+        return width, *sorted(((x, y), (u, v)))
+
+    def positions(value):
+        # Half a final digit plus floating point noise, as in the original
+        # coordinate comparison. At a rounding tie either neighbour may fit.
+        scaled = value * 1e5
+        check(isfinite(scaled), "走线坐标无效。")
+        return [
+            i / 1e5
+            for i in {floor(scaled), ceil(scaled)}
+            if abs(value - i / 1e5) <= 0.00000501
+        ]
+
+    remaining = Counter(edge(*row[2:]) for row in _tracks(text, layer))
+    count = remaining.total()
+    check(count, "没有导出走线。")
+    conflict = "走线的位置、线宽或数量不符。"
+    ambiguous = []
+    for width, x, y, u, v in segments:
+        candidates = {
+            key
+            for coords in product(*(positions(value) for value in (x, y, u, v)))
+            if remaining[key := edge(width, *coords)]
+        }
+        check(candidates, conflict)
+        if len(candidates) == 1:
+            remaining[candidates.pop()] -= 1
         else:
-            raise ValueError("走线的位置、线宽或数量不符。")
-    check(not remaining, "导出走线缺失。")
+            ambiguous.append(candidates)
+
+    # Ties are rare. Follow alternating paths only among tied segments so
+    # file order cannot make a valid one-to-one assignment fail.
+    assigned = {}
+    for index in range(len(ambiguous)):
+        queue = deque([index])
+        previous = {index: None}
+        visited = set()
+        while queue:
+            current = queue.popleft()
+            for key in ambiguous[current] - visited:
+                visited.add(key)
+                owners = assigned.setdefault(key, set())
+                if len(owners) < remaining[key]:
+                    while True:
+                        assigned[key].add(current)
+                        if current == index:
+                            break
+                        parent, key = previous[current]
+                        assigned[key].remove(current)
+                        current = parent
+                    break
+                for owner in owners:
+                    if owner not in previous:
+                        previous[owner] = current, key
+                        queue.append(owner)
+            else:
+                continue
+            break
+        else:
+            raise ValueError(conflict)
+    check(remaining.total() == len(ambiguous), "导出走线多于回读。")
     return count
 
 

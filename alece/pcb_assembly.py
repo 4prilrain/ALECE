@@ -36,7 +36,7 @@ STYLE = """
 
 
 def order(ref):
-    match = re.fullmatch(r"([A-Z]{1,3})([1-9][0-9]?)", ref)
+    match = re.fullmatch(r"([A-Z]+)([1-9][0-9]*)", ref)
     require(match, "装配核对需要真实器件位号")
     return match[1], int(match[2])
 

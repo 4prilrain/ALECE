@@ -8,7 +8,7 @@ from . import requirements
 def direct_use(text):
     """Detect a user-operated effect, not a named product or a passive adapter."""
     if re.search(
-        r"只(?:要|做|设计|需要|画).{0,6}(?:接线|电路|板卡|原理图|PCB|接口)",
+        r"只(?:要|做|设计|需要|画)(?:(?!不要|不用|不接|不含|取消|以及)[^，,。;；])*?(?:接线|电路|板卡|原理图|PCB|接口)",
         text,
         re.IGNORECASE,
     ):

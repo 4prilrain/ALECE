@@ -52,10 +52,15 @@ async function verifyGeometry(p, library, geometry) {
     check(unit?.pins?.length===labels.size && labels.size===Object.keys(p.labels).length &&
         (!unit.subPartName || unit.subPartName===meta.subPartNames[0]) &&
         Object.entries(p.labels).every(([n,label])=>labels.get(n)===label), 'Pin table changed');
-    const numbers=Object.keys(p.labels).flatMap(n=>Array(p.pad_counts?.[n] ?? 1).fill(n)).sort();
-    const pads=fp?.pads?.map(pad=>String(pad.padNumber ?? '')).sort();
-    check(pads?.length===numbers.length && numbers.every((n,i)=>pads[i]===n), 'Pad table changed');
-    return {code:p.code,pins:labels.size,pads:pads.length};
+    // Compare the observed multiplicity without expanding a claimed pad count.
+    const counts = new Map();
+    for (const pad of fp?.pads ?? []) {
+        const n = String(pad.padNumber ?? '');
+        counts.set(n, (counts.get(n) ?? 0) + 1);
+    }
+    check(counts.size === labels.size && [...labels.keys()].every(
+        n => counts.get(n) === (p.pad_counts?.[n] ?? 1)), 'Pad table changed');
+    return {code:p.code,pins:labels.size,pads:fp.pads.length};
 }
 // Import exactly once. A return flag cannot establish which device, logical
 // pin or duplicate pad actually reached the board. Inspect all of them before
@@ -65,7 +70,7 @@ function checkNetlist(netlist) {
     for (const {props,pinInfoMap} of Object.values(netlist.components)) {
         const p=pending.get(props.Designator);
         check(p && pending.delete(p.ref),'Unexpected import reference');
-        partIndex=parts.indexOf(p)+1;
+        partIndex=partNumbers.get(p);
         check(props['Supplier Part']===p.code && props['Manufacturer Part']===p.mpn &&
             props['Supplier Footprint']===p.package && (!p.nominal || props.Value===p.nominal) &&
             Object.keys(pinInfoMap).length===Object.keys(p.pins).length &&
@@ -83,7 +88,7 @@ async function checkImportedPads(components, remainingIds) {
         const p=pending.get(ref(c));
         check(p && pending.delete(p.ref) && c.getState_SupplierId()===p.code &&
             (!retained || retained[p.ref]===id(c)),'Imported identity');
-        partIndex=parts.indexOf(p)+1;
+        partIndex=partNumbers.get(p);
         const required=new Map(Object.keys(p.pins).map(n=>[n,p.pad_counts?.[n] ?? 1]));
         const pads=[];
         for (const pin of await PC.getAllPinsByPrimitiveId(id(c))) {
@@ -116,8 +121,17 @@ async function attachedGeometry() {
     return {pads,vias};
 }
 try {
-check(pages.length>=1 && pages.length<=(input.design.system ? 16 : input.design.panel ? 7 : 4) && parts.length && parts.length<=180, 'Invalid study');
+check(Array.isArray(pages) && pages.length && Array.isArray(parts) && parts.length, 'Invalid study');
+const pageParts = pages.map(() => []);
+for (const part of parts) {
+    check(Number.isInteger(part.page) && pageParts[part.page], 'Missing sheet for '+part.ref);
+    pageParts[part.page].push(part);
+}
+check(new Set(parts.map(p=>p.ref)).size===parts.length && pageParts.every(group=>group.length), 'Duplicate designator or empty sheet');
+const partNumbers = new Map(parts.map((p,i)=>[p,i+1]));
+if (!input.design.system) await openDoc(identity.page);
 const lib = await eda.lib_LibrariesList.getSystemLibraryUuid();
+check(lib,'Library not ready');
 if (input.design.panel) check(lib && lib===input.design.library,'Library changed');
 const devices = new Map();
 const verified = [];
@@ -126,12 +140,14 @@ const geometry=geometryReader(lib);
 const catalog=await devicesByCode(parts.map(p=>p.code),lib);
 elapsed('deviceBatch');
 for (const p of parts) {
-    partIndex=parts.indexOf(p)+1;
+    partIndex=partNumbers.get(p);
     phase='library';
     const hits = catalog.get(p.code);
     const d=hits?.[0], q=d?.otherProperty;
-    check(hits?.length===1 && d?.uuid && q?.Symbol && q.Footprint && q['Supplier Part']===p.code &&
-          (!p.nominal || q.Value===p.nominal) && q['Manufacturer Part']===p.mpn && q['Supplier Footprint']===p.package,'Library changed: '+p.code);
+    check(hits?.length===1 && d?.uuid && q?.Symbol && q.Footprint,'Unconfirmed device identity: '+p.code);
+    check(q['Supplier Part']===p.code && q['Manufacturer Part']===p.mpn,'Library changed: '+p.code);
+    check(q['Supplier Footprint']===p.package,'Library package changed: '+p.code);
+    check(!p.nominal || q.Value===p.nominal,'Library nominal changed: '+p.code);
     if (input.design.panel || input.design.system) check(d.uuid===p.device && q.Symbol===p.symbol && q.Footprint===p.footprint && q.Manufacturer===p.maker,'Device changed: '+p.code);
     // The host checks the entire pin table and pad multiplicities for all
     // occurrences of each code before starting this editor session.
@@ -194,19 +210,16 @@ for (const [k,page] of pages.entries()) {
             check(info?.uuid===pageId && info.parentSchematicUuid===identity.sch,'Unexpected page owner');
         }
     }
-    await openDoc(pageId);
+    if (input.design.system || k) await openDoc(pageId);
     check(!(await SC.getAll('part',false)).length && !(await SW.getAll()).length,'Sheet occupied');
-    for(const [x,y,w,h,name] of page.frames){
-        check(await eda.sch_PrimitiveRectangle.create(x,y,w,h,0,0,'#7DADB1','none',1),'Frame');
-        check(await eda.sch_PrimitiveText.create(x+12,y-19,name,0,'#15576B',undefined,11,true),'Sheet heading');
-    }
-    for (const [x,y,size,value] of (page.references ?? [])) {
-        check(await eda.sch_PrimitiveText.create(x,y,value,0,size>=11?'#15576B':'#446472',undefined,size,size>=11),'Sheet cross-reference');
+    const rectangles = eda.sch_PrimitiveRectangle, titles = eda.sch_PrimitiveText;
+    if (page.frames.length || page.references?.length) {
+        check(!(await rectangles.getAll()).length && !(await titles.getAll()).length,'Sheet already annotated');
     }
     const labels=new Map(), below=new Map();
-    for (const p of parts.filter(p=>p.page===k)) {
+    for (const p of pageParts[k]) {
         phase='symbol';
-        partIndex=parts.indexOf(p)+1;
+        partIndex=partNumbers.get(p);
         const placing=Date.now();
         const c=await SC.create(devices.get(p.code), ...p.sch,undefined,0,false,true,true);
         check(c,'Place '+p.ref);
@@ -227,13 +240,13 @@ for (const [k,page] of pages.entries()) {
             if(p.labels) check((pin.getState_PinName?.()??pin.getState_Name?.())===p.labels[no], 'Label '+p.ref+'.'+no);
             const net=p.pins[no];
             if(net===null){
-                if(input.design.declaredNC || p.confirmedNC?.includes(no)){pin.setState_NoConnected(true);await pin.done();}
+                if(input.design.declaredNC || p.confirmedNC?.includes(no)){pin.setState_NoConnected(true);await commitPrimitive(pin,'sch_PrimitivePin');}
                 continue;
             }
             const x=pin.getState_X(),y=pin.getState_Y(),a=pin.getState_Rotation();
             const v={0:[1,0],90:[0,1],180:[-1,0],270:[0,-1]}[a];
-            const span=input.design.label_version ? p.label_spans[no] : 40;
-            check(v && Number.isFinite(span) && span>=40, 'Wire geometry '+p.ref+'.'+no);
+            const span=input.design.label_version ? p.label_spans[no] : (p.lead_lengths?.[no] ?? 40);
+            check(v && Number.isFinite(span) && span>0 && (!input.design.label_version || span>=40), 'Wire geometry '+p.ref+'.'+no);
             const u=x+span*v[0],w=y+span*v[1];
             const stroke=await SW.create([x,y,u,w],net);
             check(stroke,'Wire '+p.ref+'.'+no);
@@ -275,17 +288,39 @@ for (const [k,page] of pages.entries()) {
         for (const {attr,target} of found.values()) {
             attr.setState_X(target.x);
             attr.setState_Y(target.y);
-            check(await attr.done(),'Attribute position');
+            check(await commitPrimitive(attr,'sch_PrimitiveAttribute'),'Attribute position');
         }
     }
+    // LCEDA can discard annotations created before the first symbol on a
+    // newly initialized sheet. Draw them last and verify their actual content.
+    for (const [x,y,w,h,name] of page.frames) {
+        check(await rectangles.create(x,y,w,h,0,0,'#7DADB1','none',1),'Frame');
+        check(await titles.create(x+12,y-19,name,0,'#15576B',undefined,11,true),'Frame title');
+    }
+    for (const [x,y,size,value] of (page.references ?? [])) {
+        check(await eda.sch_PrimitiveText.create(x,y,value,0,size>=11?'#15576B':'#446472',undefined,size,size>=11),'Sheet cross-reference');
+    }
+    const verifySections = async () => {
+        if (!page.frames.length && !page.references?.length) return;
+        const actualFrames = (await rectangles.getAll()).map(r =>
+            [r.getState_TopLeftX(),r.getState_TopLeftY(),r.getState_Width(),r.getState_Height()]);
+        const actualTitles = (await titles.getAll()).map(t =>
+            [t.getState_X(),t.getState_Y(),t.getState_Content()]);
+        const key = rows => JSON.stringify(rows.map(row=>JSON.stringify(row)).sort());
+        check(key(actualFrames)===key(page.frames.map(row=>row.slice(0,4))) &&
+            key(actualTitles)===key([...page.frames.map(([x,y,,,name])=>[x+12,y-19,name]), ...(page.references ?? []).map(([x,y,,value])=>[x,y,value])]),
+            'Sheet annotations differ from preview on page '+(k+1));
+    };
     phase='save_sheet';
     partIndex=0;
     await pause(500);
+    await verifySections();
     const saving=Date.now();
     check((await SD.save()) === true,'Sheet save');
     const saved=Date.now();
     sheetTiming.push({page:k+1,placements,saveMs:Math.max(0,saved-saving),totalMs:Math.max(0,saved-started)});
     await pause(input.design.system ? 1500 : 700);
+    await verifySections();
 }
 }
 phase='import';
@@ -299,6 +334,11 @@ if (input.design.system && !keepRouting) {
 }
 phase='import';
 await openDoc(identity.pcb);
+const layerCount = input.design.copper_layers;
+if (layerCount !== undefined) {
+    check(!input.design.panel && input.expected, 'Invalid multilayer draft');
+    await studyLayers(layerCount);
+}
 let components;
 let attached;
 if (keepRouting) {
@@ -360,7 +400,7 @@ const box=eda.pcb_MathPolygon.createPolygon([0,0,'L',mm(width),0,mm(width),mm(he
 check(await eda.pcb_PrimitivePolyline.create('',11,box,6,false),'Board outline');
 for (const p of parts) {
     phase='place';
-    partIndex=parts.indexOf(p)+1;
+    partIndex=partNumbers.get(p);
     const c=components.find(c=>ref(c)===p.ref);
     check(c && c.getState_SupplierId()===p.code,'PCB identity '+p.ref);
     const [x,y,rotation]=p.pcb_mm;
@@ -395,6 +435,7 @@ if (transfer) {
 }
 }
 const result = {identity,sheetIds,count:components.length};
+if (layerCount !== undefined) result.layers = await studyLayers(layerCount);
 if (transfer) result.transfer=transfer;
 if (input.reuse) result.reusedSheets=true;
 if (keepRouting) result.keptRouting=true;

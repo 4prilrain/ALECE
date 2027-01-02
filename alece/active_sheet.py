@@ -61,7 +61,6 @@ def interfaces(graph):
         for offset in range(0, len(nets), 4):
             head = [rail if offset == 0 and rail in graph["rails_mv"] else "GND", "GND"]
             banks.append((ref + " INPUT", head + nets[offset : offset + 4]))
-    require(len(banks) <= 6, "外接端口超过本页容量，请分开绘制。")
     return {f"J{i}": (role, signals) for i, (role, signals) in enumerate(banks, 1)}
 
 
@@ -138,6 +137,12 @@ def _peripherals(graph, parts, settings):
         ]
         return max(heights), choice
 
+    # Refuse physically impossible placements before the assignment search.
+    # Both columns have 415 units and need one gap between adjacent groups.
+    require(
+        sum(g[1] + 10 for g in groups) <= 2 * (415 + 10),
+        "分区总高度超过单页安全区，请分开绘制。",
+    )
     height, columns = min(score(c) for c in product((0, 1), repeat=len(groups)))
     require(height <= 415, "当前组合超过单页安全区，请减少实例，分开绘制。")
     texts = [
@@ -305,13 +310,11 @@ def compile_sheet(report, settings):
             "settings": settings["controller"],
             "rates": w["interfaces"]["rates"],
         }
-        # Reject an overfull proposal before issuing a ticket. A fresh actual
-        # frame is still loaded and checked again in the EDA write session.
-        preflight(
-            {"inner": [10, 10, 1160, 815], "tables": [[460, 10, 1160, 190]]}, design
-        )
     elif settings.get("external_host"):
         design["external_host"] = True
+    # Count neither headers nor passives. Check all envelopes before issuing
+    # a ticket. Check the real frame again in the EDA write session.
+    preflight({"inner": [10, 10, 1160, 815], "tables": [[460, 10, 1160, 190]]}, design)
     return design
 
 

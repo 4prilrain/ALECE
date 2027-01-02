@@ -391,7 +391,7 @@ def _pins(part, height, uid, nets, *, faces=False):
 
 def _part(part, elements, info=""):
     n = part["sheet_number"]
-    require(type(n) is int and 1 <= n <= 16, "逐脚对照缺少原理图页")
+    require(type(n) is int and n > 0, "逐脚对照缺少原理图页")
     count = sum(part["pad_counts"].values())
     return (
         f'<span class="kicker">器件　/　{escape(part["code"])}</span>'

@@ -42,6 +42,11 @@ def proposal():
     }
 
 
+def with_layers(graph):
+    """Layer fields belong to the offline proposal envelope, outside the net graph."""
+    return {**graph, "layers": 2, "layer_reason": "此用例的低速接线可在双面完成。"}
+
+
 class NativeDesignTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
@@ -94,7 +99,7 @@ class NativeDesignTests(unittest.TestCase):
         ):
             self.assertIsNone(native.drive_spec(GOAL + "；" + extra), extra)
         self.assertIsNone(native.descriptor("不要四台12V无刷电机驱动板"))
-        self.assertIsNone(native.descriptor("八个12V无刷电机的驱动板"))
+        self.assertEqual(native.drive_spec("八个12V无刷电机的驱动板")["count"], 8)
 
     def test_first_and_last_turns_issue_manual_proposals(self):
         for text in (GOAL, TEXT):
@@ -177,14 +182,17 @@ class NativeDesignTests(unittest.TestCase):
         self.assertFalse(self.desk.drafts or self.desk.job)
 
     def test_same_model_gets_one_repair_with_pin_feedback(self):
-        wrong = proposal()
+        wrong = with_layers(proposal())
         wrong["nets"][0]["pins"][0] = "U1.99"
         with patch(
             "alece.providers.post",
-            side_effect=[response("deepseek-flash", x) for x in (wrong, proposal())],
+            side_effect=[
+                response("deepseek-flash", x) for x in (wrong, with_layers(proposal()))
+            ],
         ) as send:
             spec = agent.design("电源去耦", catalog(), "deepseek")
         self.assertEqual(spec["type"], "graph")
+        self.assertEqual(spec["layer_choice"]["count"], 2)
         self.assertEqual(send.call_count, 2)
         self.assertIn("U1.99", send.call_args.args[1]["messages"][-1]["content"])
         with (

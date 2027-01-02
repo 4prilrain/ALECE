@@ -3,12 +3,31 @@
 from dataclasses import dataclass
 
 from .blocks import part
+from .sheet import A4_FRAME, CLEARANCE, region_error, text_box
 
 STAGES = {
     "低通": ("series", "cap", "LP", "1 kΩ 串联，100 nF 对地"),
     "高通": ("cap", "pull", "HP", "100 nF 串联，10 kΩ 对地"),
     "分压": ("pull", "pull", "DIV", "10 kΩ 串联，10 kΩ 对地"),
 }
+
+
+def _stage_positions(count):
+    # e.g. eda/draw.js creates a 735 x 130 frame around each pair, its
+    # upper edge 70 units above the wire. Keep existing designs stable
+    # when the preferred spacing fits. Otherwise pack below the title.
+    heading = text_box(75, 775, 15, "ALECE   /   PASSIVE SIGNAL PATH")
+    top = int((heading[1] - CLEARANCE - 70) // 10) * 10
+    for first, pitch in ((650, 150), (top, 130 + CLEARANCE)):
+        positions = []
+        for i in range(count):
+            center = first - i * pitch
+            if region_error([75, center - 60, 810, center + 70], A4_FRAME):
+                break
+            positions.append(center)
+        else:
+            return positions
+    raise ValueError("无源信号链的分区超出图框或侵入图签。请改用通用逐脚设计分页。")
 
 
 @dataclass(frozen=True)
@@ -22,10 +41,11 @@ class Chain:
             or set(spec) != {"schema", "stages"}
             or spec["schema"] != "passive.chain/1"
             or not isinstance(spec["stages"], list)
-            or not 1 <= len(spec["stages"]) <= 3
+            or not spec["stages"]
             or any(not isinstance(k, str) or k not in STAGES for k in spec["stages"])
         ):
-            raise ValueError("需要一至三级明确的无源信号处理顺序。")
+            raise ValueError("请给出明确的无源信号处理顺序。")
+        _stage_positions(len(spec["stages"]))
         return cls(tuple(spec["stages"]))
 
     def record(self):
@@ -33,6 +53,7 @@ class Chain:
 
     def propose(self):
         stages = Chain.parse(self.record()).stages
+        positions = _stage_positions(len(stages))
         width = 32 + 14 * len(stages)
         parts = [
             part(
@@ -49,7 +70,7 @@ class Chain:
         for i, k in enumerate(stages, 1):
             a, b, label, _ = STAGES[k]
             outgoing = "SIG_OUT" if i == len(stages) else f"NODE_{i}"
-            y = 800 - i * 150
+            y = positions[i - 1]
             x = 16 + 14 * (i - 1) + 7
             row = []
             for pos, (role, left, right) in enumerate(

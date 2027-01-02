@@ -425,7 +425,7 @@ def inspect(folder, raw, size, obs, *, native=None, diagnose=False):
         with warnings.catch_warnings(record=True) as messages:
             warnings.simplefilter("always")
             layer = (ExcellonFile if ext == "DRL" else GerberFile).from_string(text)
-        alerts.extend(f"{name}: {str(m.message)[:128]}" for m in messages[:5])
+        alerts.extend(f"{name}: {m.message}" for m in messages)
         stats[name] = len(layer.objects)
         require(all(o.unit == MM for o in layer.objects), "CAM 单位不符")
         objects = layer.objects

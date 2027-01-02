@@ -1,4 +1,4 @@
-"""Narrow offline adapter for new LCEDA Pro 4.1.128 station boards, between sessions."""
+"""Narrow offline adapter for new LCEDA Pro 4.1.128 boards, between sessions."""
 
 import json
 from hashlib import sha256
@@ -23,7 +23,16 @@ def _load(value):
     return json.loads(value, object_pairs_hook=_object)
 
 
-def rewrite(source, identity, proto):
+def rewrite(source, identity, proto, *, study_layers=None):
+    # The existing station contract remains four layers only. For a new study
+    # the caller must first obtain the active layer IDs from the empty board.
+    if study_layers is not None:
+        check(
+            type(study_layers) is int and study_layers in (4, 6, 8),
+            "不支持的物理叠层。",
+        )
+    count = study_layers or 4
+    inner = list(range(15, 15 + count - 2))
     # Preserve all library documents and unrelated records byte for byte. The
     # last record has no trailing separator. Reject other dialects, never guess.
     check(b"\r" not in source and source.endswith(b"}"), "未知 PCB 记录分隔符。")
@@ -53,6 +62,18 @@ def rewrite(source, identity, proto):
         top_ticket = max(top_ticket, record["ticket"])
         if kind == "META":
             meta.append(_load(body)["board"])
+        if study_layers and kind in {
+            "COMPONENT",
+            "LINE",
+            "VIA",
+            "PAD",
+            "POUR",
+            "POLY",
+            "POLYLINE",
+            "FILL",
+            "REGION",
+        }:
+            raise ValueError("仅可在新建空板中准备叠层。")
         if kind not in ("LAYER", "LAYER_PHYS"):
             continue
         key = _load(record["id"])
@@ -70,7 +91,7 @@ def rewrite(source, identity, proto):
         active and board_count == 1 and meta == [identity["board"]],
         "PCB 文档不唯一、非末文档或板身份不一致。",
     )
-    types = {1: "TOP", 2: "BOTTOM", 15: "SIGNAL", 16: "SIGNAL", 361: "SUBSTRATE"}
+    types = {1: "TOP", 2: "BOTTOM", 361: "SUBSTRATE", **dict.fromkeys(inner, "SIGNAL")}
     for n, t in types.items():
         layer = rows["LAYER", n][2]
         check(
@@ -92,17 +113,17 @@ def rewrite(source, identity, proto):
             "默认厚度或单位变化，拒绝套用叠层。",
         )
 
-    check(
-        [row["layer"] for row in proto["layers"]] == [1, 361, 15, 362, 16, 363, 2],
-        "只允许修改四层原型铜与介质。",
-    )
+    order = [1]
+    for i, layer in enumerate([*inner, 2]):
+        order.extend([361 + i, layer])
+    check([row["layer"] for row in proto["layers"]] == order, "铜与介质顺序不符。")
     check(
         {
             n
             for (kind, n), (_, _, row) in rows.items()
             if kind == "LAYER" and row["layerType"] == "SIGNAL" and row.get("use")
         }
-        == {15, 16},
+        == set(inner),
         "存在未批准的活动内层。",
     )
 
@@ -117,7 +138,7 @@ def rewrite(source, identity, proto):
             lines.append(b"")
         lines[i] = _dump(h) + b"||" + _dump({**v, **props})
 
-    for n in (362, 363):
+    for n in range(362, 360 + count):
         put("LAYER", n, 361, layerId=n, layerName=f"Dielectric{n - 360}")
     for order, layer in enumerate(proto["layers"]):
         n = layer["layer"]
@@ -147,10 +168,10 @@ def _board(run):
     return paths[0]
 
 
-def apply_stack(run, identity, proto):
+def apply_stack(run, identity, proto, *, study_layers=None):
     path = _board(run)
     original = path.read_bytes()
-    updated = rewrite(original, identity, proto)
+    updated = rewrite(original, identity, proto, study_layers=study_layers)
     with (run / "stack-before.bin").open("xb") as backup:
         backup.write(original)
     staging = run / "stack-prepared.bin"

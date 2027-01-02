@@ -13,6 +13,7 @@ from alece import (
     design_preference,
     modes,
     part_evidence,
+    parts,
     primary_sources,
     providers,
     settings,
@@ -132,7 +133,7 @@ class Catalog(unittest.TestCase):
         with prefs.use(groups, [{"model": MODEL}]):
             hints = prefs.preferences("测温和环境光")
             self.assertEqual(next(iter(hints)), MODEL)
-            self.assertEqual(len(hints), 12)
+            self.assertTrue({f"RT{i:03d}" for i in range(20)} <= hints.keys())
             self.assertNotIn(MODEL, prefs.preferences("仅测环境光照度"))
             self.assertNotIn(MODEL, prefs.preferences("无需测温"))
         self.assertNotIn(MODEL, prefs.preferences("本地测温"))
@@ -171,12 +172,57 @@ class Catalog(unittest.TestCase):
                 selection.receipt(group, "0" * 64, item)
         for raw in (
             "",
-            "用户要求 " + "长" * 245,
             "见 https://example.invalid/part",
             "C:\\file",
         ):
             with self.assertRaises(ValueError):
-                selection.words(raw, 240)
+                selection.words(raw)
+
+    def test_selection_and_review_keep_all_explicit_order_codes(self):
+        models = [
+            "SENSOR-" + "X" * 60 + str(100 + i) for i in range(parts.LOOKUP_BATCH + 2)
+        ]
+        text = "，".join("指定型号为 " + m for m in models)
+        self.assertEqual(selection.words(text), text)
+        self.assertEqual(selection._required(text, set()), models)
+        proposals = [{"mpn": m, "reason": text} for m in models]
+        choices = selection._parse_list({"items": proposals})
+        self.assertEqual(list(choices), models)
+        verdicts = [{"mpn": m, "suitable": False, "limit": text} for m in models]
+        review = selection._parse_list({"items": verdicts}, reviewing=choices)
+        self.assertEqual(list(review), models)
+        with self.assertRaises(ValueError):
+            selection._parse_list({"items": verdicts[:-1]}, reviewing=choices)
+        with self.assertRaises(ValueError):
+            selection._parse_list({"items": proposals + [proposals[0]]})
+
+    def test_selection_batches_preserve_order_and_check_every_receipt(self):
+        items = [{"mpn": f"DEMO{i:04d}"} for i in range(parts.LOOKUP_BATCH + 2)]
+
+        def receipt(batch):
+            return {
+                "library": "local",
+                "run": "lookup-20270102T000000Z-" + f"{items.index(batch[0]):08x}",
+                "rows": list(batch),
+            }
+
+        snapshots = parts.checked_lookups(items, receipt)
+        self.assertEqual([len(s["rows"]) for s in snapshots], [parts.LOOKUP_BATCH, 2])
+        self.assertEqual([r for s in snapshots for r in s["rows"]], items)
+        for change in (
+            {"library": "other"},
+            {"run": snapshots[0]["run"]},
+            {"rows": []},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                parts.checked_lookups(
+                    items,
+                    lambda batch, change=change: (
+                        receipt(batch)
+                        if batch[0] == items[0]
+                        else {**receipt(batch), **change}
+                    ),
+                )
 
     def test_fresh_context_does_not_send_links_or_mutate_local_evidence(self):
         original = {
@@ -322,9 +368,22 @@ class Persistence(unittest.TestCase):
         with self.assertRaisesRegex(Notice, "未允许查库"):
             self.desk.select_parts("sensors", TEXT)
 
-    def test_store_is_bounded_and_legacy_settings_are_preserved(self):
+    def test_all_distinct_selections_and_legacy_settings_are_preserved(self):
         records = [dict(self.record, query=f"{i:064x}") for i in range(135)]
-        self.assertEqual(selection.retain(records, self.options), records[-128:])
+        self.assertEqual(selection.retain(records, self.options), records)
+        version = selection.version("pro", self.desk.settings.public()["options"])
+        self.desk.settings.update(
+            "pro",
+            None,
+            False,
+            options=self.options,
+            adoptions=[(version, record) for record in records],
+        )
+        self.assertEqual(Desk(self.root).settings.public()["part_selections"], records)
+        selection.validate_record(dict(self.record, pins=513, pads=1024))
+        for invalid in (False, -1, 0, 1.5):
+            with self.assertRaises(ValueError):
+                selection.validate_record(dict(self.record, pads=invalid))
         path = self.desk.settings.path
         old = json.loads(path.read_text("utf8"))
         old.pop("part_selections", None)

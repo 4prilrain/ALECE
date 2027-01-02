@@ -151,7 +151,7 @@ class PartsTest(unittest.TestCase):
         self.assertEqual(list(prefs("RS-485")), ["SP3485EN-L/TR"])
         self.assertEqual(prefs("不要按键，无需USB-C，不要稳压"), {})
         self.assertEqual(prefs("外接按键，防反接，旋钮"), {})
-        self.assertLessEqual(len(prefs("电源管理，阻容，传感器，通信接口，USB-C")), 12)
+        self.assertTrue(prefs("电源管理，阻容，传感器，通信接口，USB-C"))
         for group in component_preferences.GROUPS.values():
             for name, part in group.parts.items():
                 self.assertEqual(parts.term(name), name)
@@ -312,7 +312,7 @@ class PartsTest(unittest.TestCase):
         for q, b in [
             (CODE, 2),
             ("X;command1", 2),
-            ("V1", 2),
+            ("V;", 2),
             ("..//test1", 1),
             ("OPA111", True),
             ("OPA111", 3),
@@ -322,7 +322,7 @@ class PartsTest(unittest.TestCase):
                 parts.shortlist({"items": [candidate(q, b)]}, 2, 2)
         for text in (
             "C123 C123",
-            "A12 B23 C34 D45 E56",
+            "A12 B23 C34 D45 A12",
             "X12 ; $(echo 1)",
             "sk-testonly1234",
         ):
@@ -331,7 +331,7 @@ class PartsTest(unittest.TestCase):
         self.eda.assert_not_called()
         self.provider.assert_not_called()
 
-    def test_model_shortlist_checks_all_but_runs_at_most_four_unique_queries(self):
+    def test_model_shortlist_keeps_all_valid_unique_queries(self):
         raw = [
             candidate(x, 1)
             for x in ["1729128", "OPA227", "OPA227", "OPA2188", "OPA188", "LM358"]
@@ -339,14 +339,14 @@ class PartsTest(unittest.TestCase):
         selected, total = parts.shortlist({"items": raw}, 2, 0)
         self.assertEqual(total, 7)
         self.assertEqual(
-            [i["mpn"] for i in selected], ["1729128", ADC, "OPA227", "OPA2188"]
+            [i["mpn"] for i in selected],
+            ["1729128", "OPA227", "OPA2188", "OPA188", "LM358", ADC],
         )
         subset, count = parts.shortlist(
             {"items": raw + [candidate(CODE), candidate("???")]}, 2, 0
         )
         self.assertEqual((count, subset), (9, selected))
-        with self.assertRaises(ValueError):
-            parts.shortlist({"items": raw * 3}, 2, 0)
+        self.assertEqual(parts.shortlist({"items": raw * 3}, 2, 0), (selected, 21))
 
     def test_lookups_are_draft_only_and_versions_are_immutable(self):
         old = self.desk.save_brief(self.key)["id"]

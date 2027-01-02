@@ -117,6 +117,8 @@ def graph(panel, batches, mpn, bind_controller):
             pad_counts=dict.fromkeys(labels, 1),
             pcb_mm=[xy[0], panel["height"] - xy[1], 0],
         )
+        if "sheet_geometry" in entry:
+            item["sheet_geometry"] = entry["sheet_geometry"]
         if value:
             actual = entry.get("nominal")
             unit = value[-1]

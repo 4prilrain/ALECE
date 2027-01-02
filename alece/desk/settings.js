@@ -1,29 +1,29 @@
 "use strict";
 // The current model is private to Settings. Only the working style has a chat shortcut.
 const styles = {
-  teach: {
-    name: "教学模式",
-    icon: "learn",
-    brief: "一步步看懂电路",
-    detail: "用示范电路讲清接法、计算和术语，边设计边验证。",
-    heading: "我们一起拆解这块板。",
-    lead: "从看得见的现象出发，再看信号怎么走、数值怎么算。",
-  },
   standard: {
     name: "常规模式",
-    icon: "conversation",
-    brief: "用日常语言描述想法",
-    detail: "用日常语言说出想法。默认生成原理图和 PCB，可在「实验性功能」中添加外壳或固件。",
-    heading: "你想让它帮你做什么？",
-    lead: "说说你在什么情况下，希望发生什么。不用先选芯片，也不用知道怎么接线。",
+    icon: "board",
+    brief: "新手入门 · 组合模块，设计底板",
+    detail: "适合没有电子经验的爱好者。优先组合现成模块，设计连接它们的底板。可在「实验性功能」中添加外壳或固件。",
+    heading: "想用模块做什么？",
+    lead: "说说想实现的功能。可以从现成模块搭起，再设计一块底板，给它们供电、接线和固定。",
   },
   pro: {
     name: "专业模式",
-    icon: "scope",
-    brief: "工程约束与外部工具 · 更多 Token",
-    detail: "核对接口与电气约束，可调用 FreeCAD。详细分析会消耗更多 Token。",
-    heading: "这块板要满足哪些约束？",
-    lead: "可以直接给出接口、信号方向、供电和尺寸要求。打开已核对的工程后可导出机械模型。",
+    icon: "stack",
+    brief: "从零设计复杂 PCB，按需选层",
+    detail: "面向专业电子工程师。从芯片和外围电路出发，按实际需求规划整板，支持四层、六层、八层等多层设计。",
+    heading: "从零设计复杂 PCB",
+    lead: "给出系统指标和板级约束，从器件选型、原理图到叠层、布局布线，逐项核对整板方案。",
+  },
+  tune: {
+    name: "微调模式",
+    icon: "tune",
+    brief: "用自然语言修改已有电路板",
+    detail: "用自然语言修改已有工程或草案，核对差异后另存新版本。",
+    heading: "这块板要改哪里？",
+    lead: "先打开原版，再说要改什么、哪些地方保持不变。支持的改动会先显示预览，原版保留。",
   },
   super: {
     name: "超能模式",
@@ -37,26 +37,26 @@ const styles = {
 // Workbench navigation and preference labels. Engineering records stay in their original language.
 const tr = (zh, en) => (document.documentElement.lang === "en" ? en : zh);
 const englishStyles = {
-  teach: [
-    "Teaching",
-    "Learn as you build",
-    "Explore a worked example, step by step, with calculations and terms explained.",
-    "Let's take this board apart.",
-    "Start with what you can observe. Then follow the signal and the calculations.",
-  ],
   standard: [
     "Standard",
-    "Describe the result in plain language",
-    "Start with schematics and a PCB. Add an enclosure or firmware in Experimental features.",
-    "What should your board do?",
-    "Describe what should happen and when. No need to choose a chip or work out the wiring.",
+    "Combine modules on a carrier board",
+    "For hobbyists starting out. Use ready-made modules and design a carrier board to connect them. Enable case or firmware outputs in Experimental features.",
+    "What would you like to build?",
+    "Describe the goal. Start with ready-made modules and a carrier board for power, connections and mounting.",
   ],
   pro: [
     "Professional",
-    "Engineering constraints and tools",
-    "Specify interfaces, electrical limits and dimensions. More analysis can use more tokens.",
-    "What are the design constraints?",
-    "Specify signals, power and dimensions. Export a mechanical envelope from a checked board.",
+    "Design complex PCBs with a suitable stackup",
+    "For engineers designing complete boards, including 4-, 6- and 8-layer PCBs. Choose layers based on circuit needs.",
+    "Design a complex PCB from scratch",
+    "Specify system targets and board constraints. Review component selection, schematics, stackup, placement and routing.",
+  ],
+  tune: [
+    "Fine-tune",
+    "Edit a board in plain language",
+    "Open a project or draft, describe the change and review it before creating a new version.",
+    "What needs to change?",
+    "Open the original and describe what to change and what to keep. Preview supported edits before saving a new version.",
   ],
   super: [
     "Super",
@@ -75,6 +75,7 @@ const styleFor = (key) => {
 function applyGeneral(general) {
   document.documentElement.lang = general.language;
   document.documentElement.dataset.text = general.text;
+  labelLiveDesk();
   const labels = {
     ".topbar [data-act=library]": ["工程侧栏", "Projects"],
     ".topbar [data-act=assistant]": ["设计助手", "Assistant"],
@@ -125,22 +126,20 @@ function syncPreferences() {
   loadPreferences({ ...env.settings, selected });
 }
 function policyDetail(item) {
+  const detail = styleFor(item.base).detail;
   if (!item.permissions.draw)
     return tr(
-      "保留方案和设计预览，绘制新工程已关闭。",
-      "Planning and preview only. Drawing is off.",
+      styleFor(item.base).brief + "。仅预览，已关闭绘制。",
+      styleFor(item.base).brief + ". Preview only. Drawing is off.",
     );
   if (item.base === "super" && !item.permissions.auto)
     return tr(
       "自主规划和复核。绘制前由你确认。",
       "Plan and review autonomously. You confirm before drawing.",
     );
-  if (item.base === "pro" && !item.permissions.step)
-    return tr(
-      "核对接口与电气约束。详细分析会消耗更多 Token。",
-      "Review interfaces and electrical limits. Detailed analysis uses more tokens.",
-    );
-  return styleFor(item.base).detail;
+  if (["standard", "pro"].includes(item.base) && !item.permissions.step)
+    return detail + tr("已关闭 FreeCAD。", " FreeCAD is off.");
+  return detail;
 }
 function modeToggle() {
   const m = styleFor(workMode),
@@ -359,15 +358,15 @@ function editModel(id) {
   $("#remember").disabled = false;
   editor.innerHTML = `<div class="pref-head"><h3>${row ? tr("编辑模型", "Edit model") : tr("添加模型", "Add model")}</h3>${btn("backModels", tr("返回列表", "Back to models"), "link")}</div>
   <div class="pref-grid"><label>${tr("接口格式", "API format")}<select id="apiFormat"><option value="chat">Chat Completions</option><option value="responses">Responses</option><option value="llama">${tr("本地模型 · 结构化输出", "Local model · Structured output")}</option></select></label>
-  <label>${tr("连接名称", "Name")} <small>${tr("选填", "Optional")}</small><input id="apiLabel" autocomplete="off" maxlength="100" placeholder="${tr("例如：实验室模型", "e.g. Lab model")}"/></label></div>
+  <label>${tr("连接名称", "Name")} <small>${tr("选填", "Optional")}</small><input id="apiLabel" autocomplete="off" placeholder="${tr("例如：实验室模型", "e.g. Lab model")}"/></label></div>
   <div id="llamaHelp" hidden>
     <label>${tr("思考模式", "Reasoning")}<select id="apiThinking">${["auto", "off", "on"].map((value) => option(value, thinkingLabel(value), row?.thinking || "auto")).join("")}</select></label>
     <small>${tr("适用于支持 JSON Schema 和思考开关的本机服务，如 Strata、llama.cpp。自动模式仅在电路复核时请求思考，生成方案时关闭。开启思考需要服务支持思考预算，耗时可能更长。", "For local servers supporting JSON Schema and thinking controls, such as Strata or llama.cpp. Auto requests thinking only for circuit review, not planning. Thinking requires budget support and may take longer.")}</small>
   </div>
   <small id="chatHelp" hidden>${tr("使用本机 Strata 或 llama.cpp？如支持 JSON Schema，建议选择「本地模型 · 结构化输出」以控制思考额度。", "Using local Strata or llama.cpp? Choose Local model · Structured output if your server supports JSON Schema and thinking controls.")}</small>
-  <label>Base URL<input type="url" id="apiBase" spellcheck="false" autocomplete="off" maxlength="320"/></label>
-  <label>${tr("模型 ID", "Model ID")}<input id="apiModel" spellcheck="false" autocomplete="off" placeholder="${tr("服务商提供的模型名", "Model name from your provider")}" maxlength="160"/></label>
-  <label>API Key<input type="password" id="apiKey" autocomplete="new-password" spellcheck="false" maxlength="1024" placeholder="${row ? tr("留空保留原密钥，换地址或协议请重填", "Leave blank to keep the key for the same URL and protocol") : tr("本机回环服务可留空", "Optional for localhost")}"/></label>
+  <label>Base URL<input type="url" id="apiBase" spellcheck="false" autocomplete="off"/></label>
+  <label>${tr("模型 ID", "Model ID")}<input id="apiModel" spellcheck="false" autocomplete="off" placeholder="${tr("服务商提供的模型名", "Model name from your provider")}"/></label>
+  <label>API Key<input type="password" id="apiKey" autocomplete="new-password" spellcheck="false" placeholder="${row ? tr("留空保留原密钥，换地址或协议请重填", "Leave blank to keep the key for the same URL and protocol") : tr("本机回环服务可留空", "Optional for localhost")}"/></label>
   <small>${tr("密钥由 Windows 当前用户加密保存，不写入工程。远程仅支持 HTTPS。", "Windows encrypts this key for your account. It stays out of the project. HTTPS required for remote servers.")}</small>
   <div class="probe-row">${btn("probe", tr("测试连接", "Test connection"), "outline")}<small>${tr("用固定需求验证方案结构，1 次请求，可能计费。", "One fixed outline test. Charges may apply.")}</small>${row ? btn("removeModel", tr("删除连接", "Delete"), "danger") : ""}</div>`;
   if (row) {
@@ -429,7 +428,7 @@ function modePane() {
         "用于手动导出板框和匹配自购件。自动装配检查另在「实验性功能」中开启。",
         "Allows board export and manual part matching. Enable automatic fit checks separately in Experimental features.",
       ),
-      base === "teach" && tr("教学模式不可用。", "Unavailable in Teaching mode."),
+      base === "tune" && tr("微调模式不可用。", "Unavailable in Fine-tune mode."),
     ],
     [
       "auto",
@@ -448,7 +447,7 @@ function modePane() {
     <div class="work-choices" role="radiogroup" aria-label="${tr("当前模式", "Active mode")}">${choices}</div>
     ${
       custom
-        ? `<div class="pref-grid"><label>${tr("模式名称", "Mode name")}<input id="modeName" maxlength="20" value="${esc(current.name)}"></label>
+        ? `<div class="pref-grid"><label>${tr("模式名称", "Mode name")}<input id="modeName" value="${esc(current.name)}"></label>
       <label>${tr("基础模式", "Based on")}<select id="modeBase">${keys.map((key) => option(key, styleFor(key).name, base)).join("")}</select></label></div>`
         : ""
     }
@@ -460,11 +459,10 @@ function modePane() {
     <div class="pref-subhead"><b>${tr("模式提示词", "Mode instructions")}</b>${prefButton("reset", tr("重置此模式", "Reset mode"))}</div>
     <div class="instructions" lang="zh-CN">${esc(info.planner)}${info.compiler ? `<details><summary>${tr("接线提示词", "Wiring instructions")}</summary>${esc(info.compiler)}</details>` : ""}</div>
     <label class="prompt-label">${tr("补充提示词", "Additional instructions")} <small>${tr("随设计请求发送，不改变工程校验规则。", "Sent with design requests. Engineering checks still apply.")}</small>
-    <textarea id="modePrompt" rows="2" maxlength="400" placeholder="${tr("例如：优先选择容易手工焊接的元件，并解释原因。", "Prefer hand-solderable parts and explain why.")}">${esc(current.prompt)}</textarea></label>
+    <textarea id="modePrompt" rows="2" placeholder="${tr("例如：优先选择容易手工焊接的元件，并解释原因。", "Prefer hand-solderable parts and explain why.")}">${esc(current.prompt)}</textarea></label>
     <div class="pref-subhead"><b>${tr("操作权限", "Permissions")}</b><small>${tr("仅对当前模式生效", "For this mode only")}</small></div>
     <div class="permissions">${permissions.map(([key, title, note, reason]) => `<label class="permission"><span><b>${title}</b><small>${note}${reason ? ` ${reason}` : ""}</small></span><input type="checkbox" role="switch" data-allow="${key}" aria-label="${title}" ${checked(flags[key])} ${reason ? "disabled" : ""}></label>`).join("")}</div>
     ${custom ? prefButton("remove", tr("删除此模式", "Delete this mode"), "danger") : ""}`;
-  $("[data-pref=new]").disabled = Object.keys(setup.modes).length >= 12;
   pane.onchange = ({ target: el }) => {
     if (el.name === "work-mode") {
       setup.mode = el.value;
@@ -473,7 +471,7 @@ function modePane() {
     } else if (el.id === "modeBase") {
       current.base = el.value;
       // Changing the base cannot silently elevate previously disabled capabilities.
-      if (current.base === "teach") flags.step = false;
+      if (current.base === "tune") flags.step = false;
       if (!flags.step) current.outputs.case_check = false;
       if (current.base !== "super") flags.auto = false;
       modePane();
@@ -497,7 +495,6 @@ function modePane() {
 function changePolicy(action) {
   const item = setup.modes[setup.mode];
   if (action === "new") {
-    if (Object.keys(setup.modes).length >= 12) return;
     setup.mode =
       "custom-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
     let number = 1,
@@ -515,7 +512,7 @@ function changePolicy(action) {
     item.permissions = {
       parts: true,
       draw: true,
-      step: item.base !== "teach",
+      step: item.base !== "tune",
       auto: item.base === "super",
     };
   }
@@ -547,8 +544,8 @@ function experimentalPane() {
         ${(parent && !flags[parent]) || (key === "case_check" && !item.permissions.step) ? "disabled" : ""}>
     </label>`;
   const checkHint = !item.permissions.step
-    ? item.base === "teach"
-      ? tr("教学模式不运行 FreeCAD。", "FreeCAD is unavailable in Teaching mode.")
+    ? item.base === "tune"
+      ? tr("微调模式不运行 FreeCAD。", "FreeCAD is unavailable in Fine-tune mode.")
       : tr("请先在「工作模式」中允许使用 FreeCAD。", "Allow FreeCAD in Work modes first.")
     : !flags.case
       ? tr("开启「生成外壳」后可选。", "Enable enclosure generation first.")
@@ -636,7 +633,7 @@ function toolsPane() {
         const action = (method, label, cls = "link") =>
           `<button class="${cls}" type="button" data-tool="${kind}" data-method="${method}">${label}</button>`;
         return `<div class="tool-entry"><div class="pref-subhead"><b>${ic(icon)} ${name}</b><span class="tool-state" id="state-${kind}"></span></div>
-        <p>${usage}</p><div class="tool-input"><input type="text" id="path-${kind}" aria-label="${name} ${tr("路径", "path")}" autocomplete="off" spellcheck="false" maxlength="1024" placeholder="${tr("粘贴路径，或点击右侧浏览", "Paste a path or browse")}">${action("browse", ic("folder") + tr("浏览…", "Browse…"), "outline")}</div>
+        <p>${usage}</p><div class="tool-input"><input type="text" id="path-${kind}" aria-label="${name} ${tr("路径", "path")}" autocomplete="off" spellcheck="false" placeholder="${tr("粘贴路径，或点击右侧浏览", "Paste a path or browse")}">${action("browse", ic("folder") + tr("浏览…", "Browse…"), "outline")}</div>
         <div class="tool-actions">${action("search", ic("refresh") + tr("重新搜索", "Search again"))}${action("check", tr("检查路径", "Check path"))}${action("reset", tr("恢复自动查找", "Use automatic path"))}<a target="_blank" rel="noreferrer noopener" href="${link}">${tr("官方下载", "Download")} ↗</a></div></div>`;
       })
       .join("")}
@@ -734,7 +731,7 @@ function selectTool(kind, method) {
     );
   });
 }
-function selectionPanel(category, groups, render, limit) {
+function selectionPanel(category, groups, render) {
   const query = $("#partNeed"), result = $("#partFindings");
   const clear = () => { result.replaceChildren(); result.onclick = null; };
   const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
@@ -783,7 +780,6 @@ function selectionPanel(category, groups, render, limit) {
       const item = items[Number(button.dataset.adopt)];
       const model = item.model;
       const row = rows.find(r => r.model === model);
-      if (!row && rows.length >= limit) return prefFeedback(tr("本类已满。", "Category full."), true);
       if (!row) rows.push({ model, enabled: true, ...(!item.evidence.builtin && { code: item.evidence.code }) });
       else if (!item.evidence.builtin) row.code = item.evidence.code;
       setup.adoptions.set(model, item);
@@ -806,7 +802,7 @@ function selectionPanel(category, groups, render, limit) {
 }
 function partPreferencesPane() {
   const pane = $("#pane-controllers");
-  const { controller_defaults, controller_limit: limit, component_catalog } = env.settings;
+  const { controller_defaults, component_catalog } = env.settings;
   const categories = {
     controllers: { label: ["主控", "MCUs"], models: controller_defaults },
     ...component_catalog,
@@ -821,14 +817,14 @@ function partPreferencesPane() {
       <select id="partCategory" aria-label="${tr("器件分类", "Part category")}">
         ${Object.entries(categories).map(([key, group]) => option(key, tr(...group.label), "controllers")).join("")}
       </select>
-      <input type="text" id="mcuName" maxlength="48" autocomplete="off" spellcheck="false" aria-label="${tr("系列或型号", "Family or model")}">
-      <input type="text" id="partCode" maxlength="13" autocomplete="off" spellcheck="false" aria-label="${tr("立创编号", "LCSC code")}" placeholder="${tr("C 号（可选）", "C no. (optional)")}">
+      <input type="text" id="mcuName" autocomplete="off" spellcheck="false" aria-label="${tr("系列或型号", "Family or model")}">
+      <input type="text" id="partCode" autocomplete="off" spellcheck="false" aria-label="${tr("立创编号", "LCSC code")}" placeholder="${tr("C 号（可选）", "C no. (optional)")}">
       <button type="submit" class="outline">${ic("plus")}${tr("添加", "Add")}</button>
     </form>
     <details class="selection-panel">
       <summary>${tr("硬件选型代理", "Part selection agent")}</summary>
       <small>${tr("按上方分类独立选型。优先复用已确认的相同需求，扩库只找新型号。新选型会把条件和相关型号发给所选模型，最多调用两次，并用临时空工程只读查库。不会绘图。", "Use the category above. Reuse saved criteria or expand with new parts. A new search sends the criteria and relevant models to your chosen provider for up to two calls and checks a blank LCEDA project. No drawing.")}</small>
-      <input type="text" id="partNeed" maxlength="240" autocomplete="off" aria-label="${tr("器件需求", "Part requirements")}" placeholder="${tr("用途、接口、电压、封装等条件", "Use case, interface, voltage and package")}">
+      <input type="text" id="partNeed" autocomplete="off" aria-label="${tr("器件需求", "Part requirements")}" placeholder="${tr("用途、接口、电压、封装等条件", "Use case, interface, voltage and package")}">
       <div><button type="button" class="primary" id="partSelect">${tr("按需求选型", "Select part")}</button>
         <button type="button" class="outline" id="partExpand">${tr("扩展本类", "Expand category")}</button></div>
       <div id="partFindings" aria-live="polite"></div>
@@ -865,7 +861,7 @@ function partPreferencesPane() {
         ${source}<button type="button" class="link" data-remove-mcu="${i}" aria-label="${tr("移除", "Remove")} ${esc(model)}">${tr("移除", "Remove")}</button></div>`;
     }).join("") || `<p class="mode-intro">${tr("本类暂无优选，按需求自由选型。", "No preferences in this category.")}</p>`;
   };
-  const clear = selectionPanel(category, groups, render, limit);
+  const clear = selectionPanel(category, groups, render);
   list.onchange = ({ target }) => {
     clear();
     rows[target.dataset.mcu].enabled = target.checked;
@@ -892,9 +888,9 @@ function partPreferencesPane() {
     const code = codeField.value.trim().toUpperCase();
     const fail = (message) => { input.select(); prefFeedback(message, true); };
     if ((category.value === "controllers" && (!/^[A-Za-z]/.test(raw) || raw.includes("/"))) || raw.includes("//") ||
-        !/[A-Za-z]/.test(raw) || !/^[A-Za-z0-9][A-Za-z0-9._\/+-]{1,46}[A-Za-z0-9](?:,[0-9]{3})?$/.test(raw) || !/\d/.test(raw) || raw.includes("..") || /^C\d+$|^SK-/.test(key))
+        !/[A-Za-z]/.test(raw) || !/^[A-Za-z0-9][A-Za-z0-9._\/+-]*[A-Za-z0-9](?:,[0-9]{3})?$/.test(raw) || !/\d/.test(raw) || raw.includes("..") || /^C\d+$|^SK-/.test(key))
       return fail(tr("请填写有效的系列或型号，不要输入立创编号。", "Enter a family or model, not an LCSC code."));
-    if (code && !/^C[1-9][0-9]{1,11}$/.test(code)) return fail(tr("请输入有效的立创编号。", "Enter a valid LCSC code."));
+    if (code && !/^C[1-9][0-9]*$/.test(code)) return fail(tr("请输入有效的立创编号。", "Enter a valid LCSC code."));
     if (code && ((catalog[key] && catalog[key][2] !== code) || Object.entries(catalog).some(([m,d]) => d[2] === code && key !== m) || Object.values(groups).flat().some(r => r.code === code && r.model !== key)))
       return fail(tr("该编号或型号已有其他绑定。", "Conflicting code or part number."));
     const existing = Object.keys(groups).find((id) => groups[id].some((r) => r.model.toUpperCase() === key));
@@ -902,7 +898,6 @@ function partPreferencesPane() {
       const label = tr(...categories[existing].label);
       return fail(tr(`该型号已在「${label}」中，可直接切换启用状态。`, `Already listed in ${label}. Use the switch to enable it.`));
     }
-    if (rows.length >= limit) return fail(tr(`最多添加 ${limit} 项。`, `Limit: ${limit} entries.`));
     const model = Object.keys(defaults).find((m) => m.toUpperCase() === key) || key;
     clear();
     rows.push({ model, enabled: true, ...(code && !catalog[model] ? {code} : {}) });
@@ -967,11 +962,11 @@ function generalPane() {
       "design_preference",
       tr("设计偏好", "Design preference"),
       tr(
-        "新方案优先采用主控模组或核心板。仅当模组无法满足硬性要求时，才考虑裸芯片并说明原因。仅用模组时禁止回退。",
-        "New designs prefer controller modules or core boards. Use a bare chip only if modules cannot meet a hard requirement, with a reason. Modules only prohibits fallback.",
+        "默认优先采用模组或核心板。专业模式可直接选用芯片。选择「仅用模组或核心板」后，所有模式都禁止回退到裸芯片。",
+        "Default to modules or core boards. Professional can select chips directly. Modules only rules out bare chips in every mode.",
       ),
       [
-        ["som_first", tr("SoM 优先（默认）", "SoM first (default)")],
+        ["som_first", tr("按工作模式推荐（默认）", "Use mode defaults")],
         ["som_only", tr("仅用模组或核心板", "Modules or core boards only")],
         ["balanced", tr("自主权衡模组与裸芯片", "Balance modules and bare chips")],
       ],
@@ -1169,20 +1164,20 @@ function welcome(firstRun) {
   page.id = "welcome";
   page.setAttribute("aria-labelledby", "welcomeTitle");
   const roles = [
-    ["teach", tr("学生 / 初学者", "Student or beginner"), tr("我想看懂电路，边做边学。", "Explain the circuit as we build.")],
-    ["standard", tr("创客 / 爱好者", "Maker or hobbyist"), tr("我想把日常想法做成实物。", "Turn my idea into a working device.")],
-    ["pro", tr("硬件工程师", "Hardware engineer"), tr("我需要核对接口、供电和尺寸。", "Check interfaces, power and dimensions.")],
+    ["standard", tr("电子新手 / 爱好者", "Beginner or hobbyist"), tr("我想组合现成模块，做一块底板。", "Connect ready-made modules on a carrier board.")],
+    ["pro", tr("专业电子工程师", "Electronics engineer"), tr("从零设计整板，按电路需要选层。", "Design a complete board with a suitable layer count.")],
+    ["tune", tr("修改已有电路板", "Edit an existing board"), tr("我想说出改动，核对新旧差异。", "Describe an edit and compare versions.")],
     ["super", tr("产品负责人", "Product lead"), tr("我给出目标，让助手规划并复核。", "Plan and review a design from my goals.")],
   ];
   page.innerHTML = `<div class="welcome-card">
     <h1 id="welcomeTitle">${tr("欢迎使用 ALECE", "Welcome to ALECE")}</h1>
-    <p>${tr("选择最符合你的身份，我们会为你匹配工作模式。之后可以随时切换。", "Pick the role that fits you best. You can change modes anytime.")}</p>
-    <fieldset><legend>${tr("你的身份", "Your role")}</legend>
+    <p>${tr("选择当前的任务，我们会推荐工作模式。之后可以随时切换。", "Choose a task to find a work mode. You can switch anytime.")}</p>
+    <fieldset><legend>${tr("你想怎么设计？", "How would you like to work?")}</legend>
     <div class="welcome-roles">${roles.map(([id, title, hint]) => `
       <label><input type="radio" name="welcome-role" value="${id}">${ic(styles[id].icon)}
         <span><strong>${title}</strong><small>${hint}</small></span></label>`).join("")}</div>
     </fieldset>
-    <div class="welcome-match" role="status">${tr("选择身份后，在这里查看推荐模式。", "Choose a role to see your recommended mode.")}</div>
+    <div class="welcome-match" role="status">${tr("选择后在这里查看推荐模式。", "Select an option to see the recommended mode.")}</div>
     <h2>${tr("连接模型", "Connect a model")}</h2>
     <p>${tr("生成方案需要模型。也可以先浏览工作台，稍后在「设置 → 模型接入」中添加。", "A model is needed to generate designs. You can explore first and connect one later in Settings → Models.")}</p>
     <div class="actions">${firstRun ? "" : `<button id="exitWelcome">${tr("返回工作台", "Back")}</button>`}<span class="spacer"></span>

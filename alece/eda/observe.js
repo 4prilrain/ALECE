@@ -1,3 +1,11 @@
+async function readDesignChecks() {
+    const result = await readHost(eda.pcb_Drc.checkDetailed({includeGroups:true}));
+    check(result?.failedItems === 0 && Array.isArray(result.violations) &&
+          result.totalCount === result.violations.length &&
+          result.state === (result.totalCount ? 'failed' : 'passed'), 'Incomplete DRC result');
+    return result;
+}
+
 // Only a rejected host read can qualify for one fresh read session.
 // Errors in decoding, assertions, host return shapes or this script are final.
 let observeStep = 'page', rejectedRead = false;
@@ -64,6 +72,12 @@ const placed = [];
 // Capture the host measurements once, while the verified PCB is active.
 // Keep the compact net pairs used by the original connectivity checks.
 extra.pad_geometry_version = 1;
+if (input.testLegend) {
+    // Only return the number of matching test legends, never unrelated board text.
+    const labels = await eda.pcb_PrimitiveString.getAll();
+    extra.testLegendCount = labels.filter(s => s.getState_Layer() === 3 &&
+        s.getState_Text() === input.testLegend).length;
+}
 observeStep = 'layers';
 const layers = await readHost(eda.pcb_Layer.getAllLayers());
 extra.enabled = layers.filter(l => l.type === 'SIGNAL' && l.layerStatus === 1).map(l => l.id);
@@ -119,7 +133,7 @@ if (input.route_check || input.routed || input.module_map) {
         }
     }
 }
-if (input.pad_check && input.route_check) extra.drc = await readHost(eda.pcb_Drc.checkDetailed());
+if (input.pad_check && input.route_check) extra.drc = await readDesignChecks();
 if (input.placement) {
     extra.outline = await readHost(eda.pcb_PrimitivePolyline.getAll(undefined,11));
     await PD.zoomToBoardOutline();
@@ -128,15 +142,16 @@ if (input.placement) {
 }
 if (input.pad_check) {
     // No board outline yet. A routing DRC, zoom-to-board or manufacturing export is out of scope.
-    const rat = await readHost(PD.getRatlines({limit:500}));
+    const rat = await readRatlines();
     return {identity, schematic, pcb, placed, erc, ...extra, ratlines:rat.total,
         traces:lines.length, vias:vias.length,
         outlines:extra.outline?.length ?? (await readHost(eda.pcb_PrimitivePolyline.getAll(undefined,11))).length};
 }
 observeStep = 'drc';
-const drc = await readHost(eda.pcb_Drc.checkDetailed());
+const drc = await readDesignChecks();
 observeStep = 'ratlines';
-const rat = await readHost(PD.getRatlines({limit:500}));
+const rat = await readRatlines();
+extra.ratlineStatus = 'active';
 const traces = lines.length;
 const outline = await readHost(eda.pcb_PrimitivePolyline.getAll(undefined,11));
 if (input.routed) {

@@ -66,12 +66,12 @@ def labels_for(info, labels):
         all(
             isinstance(v, str)
             and re.fullmatch(
-                r"[\u4e00-\u9fffA-Za-z0-9][\u4e00-\u9fffA-Za-z0-9 +_-]{0,11}", v
+                r"[\u4e00-\u9fffA-Za-z0-9][\u4e00-\u9fffA-Za-z0-9 +_-]*", v
             )
             and v == v.strip()
             for v in labels
         ),
-        "按键用途限 1–12 个汉字、字母、数字或简单符号。",
+        "按键用途请用汉字、字母、数字或简单符号。",
     )
     require(
         len({v.casefold() for v in labels}) == len(labels), "每个按键的用途需要能区分。"

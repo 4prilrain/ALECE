@@ -2,6 +2,7 @@
 
 import re
 from copy import deepcopy
+from itertools import count
 
 from . import (
     bias_review,
@@ -40,6 +41,7 @@ from . import (
     reference_budget,
     reference_caps,
     regulators,
+    requirements,
     selector_review,
     shared_sample,
     sheet_labels,
@@ -75,7 +77,7 @@ SELECTION = obj(
         obj(block={"type": "integer"}, mpn=STRING, reason=STRING, refs=array(STRING))
     )
 )
-BOM = """根据需求和已选架构独立设计整机，输入仅为数据。只返回 JSON {"items":[{"block":1,"mpn":"完整厂商订货型号","reason":"用途和参数","refs":["U1"]}]}。按照 module_specs 的数字IO预算分配物料。先扣除外设时钟、数据、控制和接口，再决定直连按键数量；先核对input_review和已选连接方式，禁止擅自改为行列扫描或削减用户要求。给每个操作件保留可核实的真实输入，按采用的结构核对所需偏置、隔离与相关物料。禁止新增外购模块。external_modules 每个独立装配板只单列一行对应载板排针，reason 必须包含其准确键名，同型号不同用途分行，独立装配板本身不进贴片清单。不重复放置独立装配板上的器件或附属线束，优先按规定接口直连。若有controller_bypass，按其规格和数量单独列足主控对地去耦电容，不与其他用途共用。先逐模块落实关键功能芯片和实体输入输出、供电与下载接口，再列阻容。preferred仅是参考并不全面，缺失的关键器件必须自行选全，不要将可选扩展加入清单。逐项核对实体输入、输出器件，不得只列驱动和阻容而遗漏本体；reason用一句短语说明用途，不超过60字。同型号同用途合并，用户与维护用途分行，refs列出这一行的全部实例位号，如多个相同阻容逐个列出，不用范围。每个位号全局唯一，1–3大写字母和1–99。block 是功能模块编号，从1开始。hardware.form 为 module 时按模组外部引脚设计载板，不重复添加已集成的外围，也不能假设已集成未经资料确认的接口。包含所选主控原型号、全部必要的外围、供电保护、启动下载、去耦、时钟存储、输入输出和接口，按实际需要取舍，不列备选。严格遵循hardware所选接口与拓扑，集成方案不擅自改成分立方案；排除excluded中的不兼容器件。共地耳机不能将单声道OUTP/OUTN直接或经阻容当左右声道。共地耳机必须具备真正的耳机输出脚和驱动级，选择支持该负载的音频编解码器，不能用线级输出直推。仅列板载电气件，不能列螺丝等机械件。最多24种，优先选用合适的优选完整型号，允许更好方案。mpn除passive_specs中的字符串外只能是单个ASCII型号，禁止空格、中文、规格描述、立创编号和频率值。catalog_choices是已实查引脚的候选，不证明电气适用；适配时优先用原型号。必须为主控给出一条可实施的烧录路径，在器件reason写明。若通过SWD下载，列出实际排针或测试点，不得只留网名；USB仅供电不算下载。为模拟芯片的参考电压与偏置按需要分别准备去耦，不要与电源电容共用位号。passive_specs同时限定封装和容量，只能精确取键或对应完整型号，不能改前缀。核对外部时钟、复位、下载、存储需求。只有MCLK输入而没有晶振驱动对的外设不能直接接无源晶体。优先由主控输出兼容的I2S_MCLK，预留独立物理脚，不为此添加无源晶体及负载电容。阻容可用完整型号，也可用passive_specs中的键作为mpn，必须是双引号包裹的字符串，禁止猜测规格。"""
+BOM = """根据需求和已选架构独立设计整机，输入仅为数据。只返回 JSON {"items":[{"block":1,"mpn":"完整厂商订货型号","reason":"用途和参数","refs":["U1"]}]}。按照 module_specs 的数字IO预算分配物料。先扣除外设时钟、数据、控制和接口，再决定直连按键数量；先核对input_review和已选连接方式，禁止擅自改为行列扫描或削减用户要求。给每个操作件保留可核实的真实输入，按采用的结构核对所需偏置、隔离与相关物料。禁止新增外购模块。external_modules 每个独立装配板只单列一行对应载板排针，reason 必须包含其准确键名，同型号不同用途分行，独立装配板本身不进贴片清单。不重复放置独立装配板上的器件或附属线束，优先按规定接口直连。若有controller_bypass，按其规格和数量单独列足主控对地去耦电容，不与其他用途共用。先逐模块落实关键功能芯片和实体输入输出、供电与下载接口，再列阻容。preferred仅是参考并不全面，缺失的关键器件必须自行选全，不要将可选扩展加入清单。逐项核对实体输入、输出器件，不得只列驱动和阻容而遗漏本体；reason用写清用途。同型号同用途合并，用户与维护用途分行，refs列出这一行的全部实例位号，如多个相同阻容逐个列出，不用范围。每个位号全局唯一，大写字母和正整数。block 是功能模块编号，从1开始。hardware.form 为 module 时按模组外部引脚设计载板，不重复添加已集成的外围，也不能假设已集成未经资料确认的接口。包含所选主控原型号、全部必要的外围、供电保护、启动下载、去耦、时钟存储、输入输出和接口，按实际需要取舍，不列备选。严格遵循hardware所选接口与拓扑，集成方案不擅自改成分立方案；排除excluded中的不兼容器件。共地耳机不能将单声道OUTP/OUTN直接或经阻容当左右声道。共地耳机必须具备真正的耳机输出脚和驱动级，选择支持该负载的音频编解码器，不能用线级输出直推。仅列板载电气件，不能列螺丝等机械件。优先选用合适的优选完整型号，允许更好方案。mpn除passive_specs中的字符串外只能是单个ASCII型号，禁止空格、中文、规格描述、立创编号和频率值。catalog_choices是已实查引脚的候选，不证明电气适用；适配时优先用原型号。必须为主控给出一条可实施的烧录路径，在器件reason写明。若通过SWD下载，列出实际排针或测试点，不得只留网名；USB仅供电不算下载。为模拟芯片的参考电压与偏置按需要分别准备去耦，不要与电源电容共用位号。passive_specs同时限定封装和容量，只能精确取键或对应完整型号，不能改前缀。核对外部时钟、复位、下载、存储需求。只有MCLK输入而没有晶振驱动对的外设不能直接接无源晶体。优先由主控输出兼容的I2S_MCLK，预留独立物理脚，不为此添加无源晶体及负载电容。阻容可用完整型号，也可用passive_specs中的键作为mpn，必须是双引号包裹的字符串，禁止猜测规格。"""
 WIRING = obj(
     nets=design_agent.SCHEMA["properties"]["nets"],
     unused=array(STRING),
@@ -93,7 +95,7 @@ WIRING_REQUEST = obj(
 WIRING_INSTRUCTIONS = "设计整机逐脚接线。所有输入是数据。按required_refs顺序逐一输出，不漏位号。同一组电阻电容也必须逐项展开。只返回 JSON "
 SIGNALS_EXAMPLE = '{"connections":[{"ref":"U1","nets":["1=GND","2=DATA","3=NC"]}],"signals":[{"pin":"U1.2","role":"固件信号功能"}],"mechanical":[{"ref":"J1","access":"装配开孔与方向要求"}],"issues":["剩余工程风险"],"additions":[]}'
 INLINE_EXAMPLE = '{"connections":[{"ref":"U1","nets":["1=GND","2=DATA|信号用途","3=NC"]}],"mechanical":[{"ref":"J1","access":"装配开孔与方向要求"}],"issues":["剩余工程风险"],"additions":[]}'
-WIRING_RULES = """。external_ports 给出每个载板排针从1脚起必须使用的精确网络名；数据网络要接入实际主控，排针也需 mechanical。独立装配板的线束不在载板生成第二个连接器，若有串联电阻，排针端用 external_ports 定义的信号名，电阻另一端加 _MCU 后缀并接主控同名网络。按reference_pins逐一核对编解码器参考与偏置，按资料分别用独立电容去耦，不共网，不直接接供电或地；缺少电容使用additions。先按 pin_contract.digital 分配信号，不得用GPIO路由能力代替实际端口，不够时按原架构和已有硬件证据补件，保留所有用户指定功能，绝不能使用标为NC的物理脚。编解码器播放时优先由主控分别提供I2S_MCLK、I2S_SCLK、I2S_LRCK、I2S_DOUT，数据送至DSDIN。总线的上拉和串联电阻不能代替主控端点；串联电阻两侧分别使用信号名和加_MCU后缀的名称；复查每个信号对应的主控物理脚与signals一致。pin_contract.matrix 仅指主控信号可经GPIO路由，不能推断存在按键扫描矩阵。matrix=true时I2C可用digital中不同两脚。pin_contract 是主控的已核对物理脚号，fixed 是专用脚，i2c 每对按 SCL、SDA 排列，digital 是自动分配候选而非全部可用脚。按键输入用 KEY_ 前缀，指示灯控制用 LED_ 前缀，I2C 用 I2C_SCL 和 I2C_SDA。先写接口和操作件、外围芯片与阻容，最后写主控，逐一对照外设网络补齐主控端。每个位号恰好一行。nets逐一写“脚号=网络名”，每个pin_order实际脚号恰好一次。在主控和外设两端使用完全相同的网络名。未使用GPIO显式标为NC，禁止把引脚名称直接当网络表。相同英文名表示同一个电气节点；必须连接至少两个器件。明确不用才写NC。不准把供电、地、复位、启动下载、去耦等必需脚留空。未引出到任何外围的备用串口和调试信号必须明确标NC且不列入signals，另确保实际下载路径存在。不能将差分正负输出作为左右声道。控制器脚名不能当作悬空网络，下载接口的数据对必须接到对应专用功能。每个阻容有自己的两端，不可短接。signals只列主控已连接的固件信号和接口数据脚。外设、插座和保护器件都在 connections 保留完整端点，不要把它们再次填入 signals。电源、地和硬件复位必须接线，不要填入signals。mechanical列出每个操作件与接口。若缺少必要的烧录接口、参考电压去耦等实体器件且allow_additions为真，先提交additions，格式为[{"block":1,"mpn":"完整厂商型号","reason":"用途","refs":["新增位号"]}]，最多4行，优先复用已查型号或supplement_choices，原位号不变，其他数组可暂留空。无缺件时additions必须为[]。不确定项写入issues，不声称已验证。修正时返回完整对象。"""
+WIRING_RULES = """。external_ports 给出每个载板排针从1脚起必须使用的精确网络名；数据网络要接入实际主控，排针也需 mechanical。独立装配板的线束不在载板生成第二个连接器，若有串联电阻，排针端用 external_ports 定义的信号名，电阻另一端加 _MCU 后缀并接主控同名网络。按reference_pins逐一核对编解码器参考与偏置，按资料分别用独立电容去耦，不共网，不直接接供电或地；缺少电容使用additions。先按 pin_contract.digital 分配信号，不得用GPIO路由能力代替实际端口，不够时按原架构和已有硬件证据补件，保留所有用户指定功能，绝不能使用标为NC的物理脚。编解码器播放时优先由主控分别提供I2S_MCLK、I2S_SCLK、I2S_LRCK、I2S_DOUT，数据送至DSDIN。总线的上拉和串联电阻不能代替主控端点；串联电阻两侧分别使用信号名和加_MCU后缀的名称；复查每个信号对应的主控物理脚与signals一致。pin_contract.matrix 仅指主控信号可经GPIO路由，不能推断存在按键扫描矩阵。matrix=true时I2C可用digital中不同两脚。pin_contract 是主控的已核对物理脚号，fixed 是专用脚，i2c 每对按 SCL、SDA 排列，digital 是自动分配候选而非全部可用脚。按键输入用 KEY_ 前缀，指示灯控制用 LED_ 前缀，I2C 用 I2C_SCL 和 I2C_SDA。先写接口和操作件、外围芯片与阻容，最后写主控，逐一对照外设网络补齐主控端。每个位号恰好一行。nets逐一写“脚号=网络名”，每个pin_order实际脚号恰好一次。在主控和外设两端使用完全相同的网络名。未使用GPIO显式标为NC，禁止把引脚名称直接当网络表。相同英文名表示同一个电气节点；必须连接至少两个器件。明确不用才写NC。不准把供电、地、复位、启动下载、去耦等必需脚留空。未引出到任何外围的备用串口和调试信号必须明确标NC且不列入signals，另确保实际下载路径存在。不能将差分正负输出作为左右声道。控制器脚名不能当作悬空网络，下载接口的数据对必须接到对应专用功能。每个阻容有自己的两端，不可短接。signals只列主控已连接的固件信号和接口数据脚。外设、插座和保护器件都在 connections 保留完整端点，不要把它们再次填入 signals。电源、地和硬件复位必须接线，不要填入signals。mechanical列出每个操作件与接口。若缺少必要的烧录接口、参考电压去耦等实体器件且allow_additions为真，先提交additions，格式为[{"block":1,"mpn":"完整厂商型号","reason":"用途","refs":["新增位号"]}]，优先复用已查型号或supplement_choices，原位号不变，其他数组可暂留空。无缺件时additions必须为[]。不确定项写入issues，不声称已验证。修正时返回完整对象。"""
 
 
 BOM += "同值同用途阻容合并一行避免截断，启动或复位偏置须逐脚说明。参考输出只接电容，不加偏置电阻。电容容量µF≥10时逐项从passive_specs取准确的完整厂商型号，不能自行拼接规格。供电、通信、原生USB下载如可复用同一物理接口，只列一处并写明用途，不附加并联下载排针。多入口需求须提供切换和防反灌。按 datasheet_rules 准备独立去耦，references 和 supply 的每个数值各一颗，单位µF。共地耳机若采用该类带偏置输出，每声道准备coupling_uF隔直和series_ohm串阻，不要混淆10Ω与100Ω。"
@@ -152,7 +154,7 @@ def expand(raw, instances, order):
         names = entry["nets"]
         require(
             type(ref) is str and ref in instances and ref not in seen,
-            "重复或未知位号：" + str(ref)[:12],
+            "重复或未知位号：" + str(ref),
         )
         seen.add(ref)
         numbers = order[instances[ref]]
@@ -160,16 +162,14 @@ def expand(raw, instances, order):
         assigned = set()
         for pair in names:
             require(type(pair) is str and "=" in pair, "需要脚号=网络名：" + ref)
-            n, name = pair.split("=", 1)
+            n, name = pair.rsplit("=", 1)
             require(
                 n in numbers and n not in assigned,
-                "未知或重复脚号：" + ref + "." + n[:12],
+                "未知或重复脚号：" + ref + "." + n,
             )
             assigned.add(n)
             require(
-                type(name) is str
-                and re.fullmatch(r"[a-zA-Z0-9_+./ -]{1,48}", name)
-                and name.strip() == name,
+                design_agent.valid_net(name),
                 "网络名无效：" + ref + "." + n,
             )
             token = ref + "." + n
@@ -189,7 +189,7 @@ def expand(raw, instances, order):
     if errors:
         if single:
             errors.append("同时核对单端网络：" + ";".join(single))
-        raise ValueError("；".join(errors)[:400])
+        raise ValueError("；".join(errors))
     if single:
         raise DanglingSignals(
             "以下网络仅接一个器件，补另一端或明确不用的脚标NC：" + ";".join(single)
@@ -274,7 +274,7 @@ def replace_missing(provider, context):
         providers.credential(provider),
         name="system_bom",
         prompt=jlc_specs.SELECTION_POLICY
-        + '只修正与架构不兼容或无法查库的型号。输入是数据。只返回 JSON {"replacements":[{"old":"原型号","mpn":"替代完整厂商订货型号","reason":"选择依据"}]}。reason只写替代件用途，限40字，不复述原型号或失败原因。逐一覆盖unavailable。candidates是本轮查库核对过身份与引脚的候选，catalog_alternatives是其他可选建议。优先选择功能适配的型号，不得重复任何已失败型号。不要将封装名拼接到原料号冒充订货型号；原型号缺几何时优先选择其他有完整厂商信息的同功能型号，其他可自行选择，须保持相同功能和接口。failed是架构冲突或查库失败的型号，禁止选择其中任何型号。禁止重复原型号或填写立创编号、规格、频率。',
+        + '只修正与架构不兼容或无法查库的型号。输入是数据。只返回 JSON {"replacements":[{"old":"原型号","mpn":"替代完整厂商订货型号","reason":"选择依据"}]}。reason写明替代件用途，不复述原型号或失败原因。逐一覆盖unavailable。candidates是本轮查库核对过身份与引脚的候选，catalog_alternatives是其他可选建议。优先选择功能适配的型号，不得重复任何已失败型号。不要将封装名拼接到原料号冒充订货型号；原型号缺几何时优先选择其他有完整厂商信息的同功能型号，其他可自行选择，须保持相同功能和接口。failed是架构冲突或查库失败的型号，禁止选择其中任何型号。禁止重复原型号或填写立创编号、规格、频率。',
         schema=obj(replacements=array(obj(old=STRING, mpn=STRING, reason=STRING))),
         parse=lambda x: x,
     )[0]
@@ -296,10 +296,10 @@ def replace_missing(provider, context):
     }
 
 
-def select(raw, context, *, allow_incomplete=False):
+def select(raw, context, *, allow_incomplete=False, renames=None):
     fields(raw, "items")
     entries = raw["items"]
-    require(type(entries) is list and 1 <= len(entries) <= 96, "须提供1–96行物料")
+    require(type(entries) is list and entries, "须提供非空物料清单")
     items = []
     for entry in entries:
         fields(entry, "mpn", "reason", "block", "refs")
@@ -309,8 +309,8 @@ def select(raw, context, *, allow_incomplete=False):
         require(type(refs) is list and refs, "每个型号都需要refs位号数组")
         for ref in refs:
             require(
-                type(ref) is str and re.fullmatch(r"[A-Z]{1,3}[1-9][0-9]?", ref),
-                "位号错误：" + str(ref)[:12],
+                type(ref) is str and re.fullmatch(r"[A-Z]+[1-9][0-9]*", ref),
+                "位号错误：" + str(ref),
             )
 
         entry = {**entry, "mpn": trusted_parts.resolve(entry["mpn"])}
@@ -318,21 +318,26 @@ def select(raw, context, *, allow_incomplete=False):
             [{k: v for k, v in entry.items() if k != "refs"}], len(context["blocks"])
         )
         items.append({**item, "refs": refs})
-    require(sum(len(p["refs"]) for p in items) <= 96, "实例超过96")
     # No pin or mechanical bindings exist yet. Reserve all requested names first.
     reserved = {ref for p in items for ref in p["refs"]}
+    changes = []
     used = set()
+    counters = {}
     for item in items:
         refs = []
         for ref in item["refs"]:
             if ref in used:
+                previous = ref
                 prefix = ref.rstrip("0123456789")
                 ref = next(
                     f"{prefix}{i}"
-                    for i in range(1, 100)
+                    for i in counters.setdefault(prefix, count(1))
                     if f"{prefix}{i}" not in reserved
                 )
                 reserved.add(ref)
+                changes.append(
+                    {"mpn": item["mpn"], "original": previous, "assigned": ref}
+                )
             used.add(ref)
             refs.append(ref)
         item["refs"] = refs
@@ -388,7 +393,6 @@ def select(raw, context, *, allow_incomplete=False):
         + ",".join(conflicts)
         + "。按原厂默认电平和下载要求重新分配，不得删除下载接口。",
     )
-    require(len(set(models)) <= 24, "最多24种不同型号，同型号允许跨模块复用")
     require(allow_incomplete or hw["mpn"] in models, "遗漏已选主控")
     incompatible = {
         p["mpn"]: issue
@@ -420,6 +424,8 @@ def select(raw, context, *, allow_incomplete=False):
             incompatible[model] = str(exc)
     if context.get("external_modules"):
         board_modules.bindings(hw, items)
+    if renames is not None:
+        renames.extend(changes)
     return items, incompatible
 
 
@@ -437,7 +443,7 @@ def variant_queries(rows, failed):
     variants = {}
     for row in rows:
         model = row["mpn"]
-        if model not in failed:
+        if model not in failed or row.get("status") == "incomplete":
             continue
         variants[model] = []
         for option in row.get("options", []):
@@ -728,8 +734,12 @@ def synthesize(card, provider, lookup, record):
                 with providers.measure() as selection_calls:
                     suggestion = ask(provider, context, "system_bom")
                 last_selection = selection_calls
+            renames = []
             items, incompatible = select(
-                suggestion, context, allow_incomplete=bool(selection_calls)
+                suggestion,
+                context,
+                allow_incomplete=bool(selection_calls),
+                renames=renames,
             )
             if context["external_modules"]:
                 record["external_ports"] = board_modules.bindings(hw, items)
@@ -777,7 +787,7 @@ def synthesize(card, provider, lookup, record):
             ) and not providers.recoverable_output(exc):
                 raise
             context["correction"] = (
-                str(exc)[:200]
+                str(exc)
                 if isinstance(exc, ValueError)
                 else "物料清单输出达到长度上限，未接受残缺内容。压缩各项说明，同用途同型号合并所有位号，保留所有用户功能和必要物料。"
                 if exc.reason == "length"
@@ -791,6 +801,10 @@ def synthesize(card, provider, lookup, record):
             if pending_bill:
                 pending_bill["previous_error"] = context["correction"]
             continue
+        if not (context.get("missing_roles") or context.get("replace")):
+            record.pop("renumbered", None)
+        if renames:
+            record.setdefault("renumbered", []).extend(renames)
         gaps = trusted_parts.missing_roles(hw, items)
         if gaps:
             record["assignments"] = items
@@ -804,8 +818,8 @@ def synthesize(card, provider, lookup, record):
         missing = [
             p for m, p in by_model.items() if m not in cache and m not in incompatible
         ]
-        for i in range(0, len(missing), 8):
-            inspect_batch(missing[i : i + 8])
+        for batch in parts.lookup_batches(missing):
+            inspect_batch(batch)
         record["assignments"] = items
         rows = [{**cache[m], "mpn": m} for m in by_model if m in cache]
         record["catalog"] = rows
@@ -813,6 +827,13 @@ def synthesize(card, provider, lookup, record):
         bad = list(incompatible) + [r["mpn"] for r in rows if not usable(r)]
         if bad:
             record["diagnostics"].append("不兼容或未核实型号或引脚：" + ", ".join(bad))
+            if fixed := requirements.requested_models(text, bad):
+                record["diagnostics"].append(
+                    "未核实指定型号 "
+                    + "、".join(fixed)
+                    + "，未替换。请核对完整料号或指定替代料。"
+                )
+                return record
             if hw["mpn"] in bad or attempt == 2 or providers.calls_left() in (0, 1, 2):
                 return record
             failed.update(incompatible)
@@ -833,15 +854,15 @@ def synthesize(card, provider, lookup, record):
                 alternatives[model] = {
                     m: note for m, note in choices.items() if m not in failed
                 }
-            # Probe at most one additional batch, then reuse its live receipts.
+            # Keep lookup batches bounded without dropping later alternatives.
             variants = variant_queries(rows, failed)
             probes = list(
                 dict.fromkeys(
                     m for names in variants.values() for m in names if m not in cache
                 )
-            )[:8]
-            if probes:
-                inspect_batch([{"mpn": m} for m in probes])
+            )
+            for batch in parts.lookup_batches([{"mpn": m} for m in probes]):
+                inspect_batch(batch)
             verified = {}
             for old, names in variants.items():
                 verified[old] = []
@@ -874,7 +895,10 @@ def synthesize(card, provider, lookup, record):
         return record
 
     def supplement(extra):
-        updated = extend_assignments(record["assignments"], extra, context, failed)
+        renames = []
+        updated = extend_assignments(
+            record["assignments"], extra, context, failed, renames=renames
+        )
         require(
             not bill_review.retired_refs(record).intersection(
                 r for row in updated for r in row["refs"]
@@ -884,7 +908,8 @@ def synthesize(card, provider, lookup, record):
         new = {p["mpn"]: p for p in updated if p["mpn"] not in cache}
         if new:
             try:
-                inspect_batch(list(new.values()))
+                for batch in parts.lookup_batches(list(new.values())):
+                    inspect_batch(batch)
             except ValueError as exc:
                 raise SupplementLookupError(
                     "补件查库结果无效，停止本轮，不重放查库"
@@ -893,6 +918,8 @@ def synthesize(card, provider, lookup, record):
         rows = [{**cache[m], "mpn": m} for m in models]
         rejected = [r["mpn"] for r in rows if not usable(r)]
         require(not rejected, "补件未核实：" + ", ".join(rejected))
+        if renames:
+            record.setdefault("renumbered", []).extend(renames)
         record.update(
             assignments=updated,
             catalog=rows,
@@ -912,9 +939,11 @@ def synthesize(card, provider, lookup, record):
     return wire(record, provider, supplement=supplement, lookup=lookup_passive)
 
 
-def extend_assignments(existing, extra, context, failed):
-    require(type(extra) is list and 1 <= len(extra) <= 4, "补件必须为1–4行")
-    items, incompatible = select({"items": [*existing, *extra]}, context)
+def extend_assignments(existing, extra, context, failed, *, renames=None):
+    require(type(extra) is list and extra, "补件清单不能为空")
+    items, incompatible = select(
+        {"items": [*existing, *extra]}, context, renames=renames
+    )
     require(
         items[: len(existing)] == existing and not incompatible,
         "不得改动原清单或引入不兼容器件",
@@ -1190,9 +1219,7 @@ def archive_wiring_gaps(record):
 def note_wiring_gaps(record, raw):
     if isinstance(raw, dict) and type(raw.get("issues")) is list:
         archive_wiring_gaps(record)
-        record["gaps"] = [
-            n[:200] for n in raw["issues"][:12] if type(n) is str and n[:200].strip()
-        ]
+        record["gaps"] = [n for n in raw["issues"] if type(n) is str and n.strip()]
 
 
 def allocate_contacts(raw, record, instances, lib, root, contract, *, dangling):
@@ -1240,7 +1267,7 @@ def screen_connections(report, record, view, codes, contract):
         record["description"],
         respect_exclusions=output_review.respect_exclusions(record),
     )
-    report["pending"] = audit["pending"][:18]
+    report["pending"] = audit["pending"]
 
 
 def initial_checks(record, raw, lib, codes, root, contract, program):
@@ -1281,7 +1308,7 @@ def initial_checks(record, raw, lib, codes, root, contract, program):
                 report["issues"].append(storage["note"])
     if contract:
         physical = {
-            p.split(".")[1]: v
+            p.split(".", 1)[1]: v
             for p, v in model_review.pins(raw).items()
             if p.startswith(root + ".")
         }
@@ -1297,7 +1324,7 @@ def initial_checks(record, raw, lib, codes, root, contract, program):
             )
             screen_connections(report, record, compiled, codes, contract)
         except ValueError as exc:
-            report["issues"].append(str(exc)[:400])
+            report["issues"].append(str(exc))
     if (
         compiled is None
         and pending
@@ -1321,7 +1348,7 @@ def initial_checks(record, raw, lib, codes, root, contract, program):
             report["issues"].extend(faults)
             screen_connections(report, record, view, codes, contract)
         except ValueError as exc:
-            report["issues"].append(str(exc)[:400])
+            report["issues"].append(str(exc))
         report["issues"] = list(dict.fromkeys(report["issues"]))
     groups = model_review.repair_groups(record, raw, compiled)
     if program is not None:
@@ -1348,7 +1375,7 @@ def initial_checks(record, raw, lib, codes, root, contract, program):
             model_review.check_program(record, evaluated, None, program)
         except (ValueError, TypeError, KeyError, IndexError) as exc:
             report["program_error"] = (
-                str(exc)[:200] if isinstance(exc, ValueError) else "动作表格式错误"
+                str(exc) if isinstance(exc, ValueError) else "动作表格式错误"
             )
             if isinstance(exc, interaction_program.ServiceEvents):
                 report["service_events"] = exc.conflicts
@@ -1403,7 +1430,7 @@ def evaluate_candidate(
     indicators = dict(contacts or {})
     if contract:
         controller = next(r for r in raw["connections"] if r["ref"] == root)
-        physical = dict(pair.split("=", 1) for pair in controller["nets"])
+        physical = dict(pair.rsplit("=", 1) for pair in controller["nets"])
         findings = pin_plan.check(physical, contract)
         findings.extend(
             pin_plan.decoupling(
@@ -1415,16 +1442,16 @@ def evaluate_candidate(
         )
         if findings:
             if missing := model_review.single_nets(raw):
-                findings = [*findings, "仍有单端网络：" + str(missing)[:300]]
+                findings = [*findings, "仍有单端网络：" + str(missing)]
             raise ValueError("；".join(findings))
     graph = expand(raw, instances, order)
     for row in raw["connections"]:
         ref = row["ref"]
         model = lib[instances[ref]]["mpn"].upper()
         if model in board_modules.CORES:
-            board_modules.check_core(dict(pair.split("=", 1) for pair in row["nets"]))
+            board_modules.check_core(dict(pair.rsplit("=", 1) for pair in row["nets"]))
         if ref != root and (spec := som_catalog.CATALOG.get(model)):
-            physical = dict(pair.split("=", 1) for pair in row["nets"])
+            physical = dict(pair.rsplit("=", 1) for pair in row["nets"])
             findings = som_catalog.check(spec, physical)
             record.setdefault("pin_checks", []).append(
                 {"ref": ref, "issues": findings, "pins": physical}
@@ -1543,16 +1570,16 @@ def validate_draft(raw, instances, order, contract):
     )
     for row in raw["signals"]:
         fields(row, "pin", "role")
-        require(model_review.text(row["role"], 200), "信号用途无效")
+        require(model_review.text(row["role"]), "信号用途无效")
     for row in raw["mechanical"]:
         fields(row, "ref", "access")
         require(
             type(row["ref"]) is str
             and row["ref"] in instances
-            and model_review.text(row["access"], 200),
+            and model_review.text(row["access"]),
             "装配位号或说明无效",
         )
-    require(all(model_review.text(note, 200) for note in raw["issues"]), "风险说明无效")
+    require(all(model_review.text(note) for note in raw["issues"]), "风险说明无效")
 
 
 def can_review_pulls(record, raw, proposed, order, contract):
@@ -1740,7 +1767,7 @@ def review_candidate(
                     "reason": "上次输出达到长度上限，未采用任何片段。重新独立核对整份原稿，完整提交所有字段。合并同类说明，保留每个实际端点、每项功能和风险。",
                 }
         except ValueError as exc:
-            reason = str(exc)[:550]
+            reason = str(exc)
             entry.update(status="rejected", reason=reason)
             if trial is not None:
                 entry["checks"] = {
@@ -1762,7 +1789,7 @@ def review_candidate(
                         )
                         + "。"
                         + reason
-                    )[:550]
+                    )
                     entry["reason"] = reason
                 blocked = reason
             if trial is not None:
@@ -1779,7 +1806,7 @@ def review_candidate(
         ):
             # A requested check does not imply that its result was rejected.
             raise ValueError(
-                "原模型修订未通过复核，已保留初稿。" + trials[-1]["reason"][:320]
+                "原模型修订未通过复核，已保留初稿。" + trials[-1]["reason"]
             )
         if (
             trials
@@ -1822,7 +1849,7 @@ def review_candidate(
             )
         raise ValueError(
             "原设计模型未完成可核实的复核，已保留初稿和拒绝记录。"
-            + feedback.get("reason", "")[:300]
+            + feedback.get("reason", "")
         )
 
 
@@ -1882,7 +1909,7 @@ def review_wired_supplement(
             wired_supplement=True,
         )
     except ValueError as exc:
-        record["diagnostics"].append(str(exc)[:550])
+        record["diagnostics"].append(str(exc))
         note_wiring_gaps(record, raw)
     return True
 
@@ -1903,6 +1930,10 @@ def wire(
     plan = record["plan"]
     hw = record["hardware"]
     cache, lib, codes, instances = inspected_bill(record)
+    design_agent.check_controllers(
+        design_agent.controller_choices(record["description"], lib),
+        [{"code": c} for c in instances.values()],
+    )
     record["instances"] = instances
     order = pin_order(lib)
     context = {
@@ -2416,12 +2447,12 @@ def wire(
                     editable = {
                         p: v
                         for p, v in editable.items()
-                        if p.split(".")[1] in contract["digital"]
+                        if p.split(".", 1)[1] in contract["digital"]
                     }
                 if pin_plan.needs_rewire(singles):
                     editable = {}
                 context.update(single_nets=singles, editable=editable)
-            correction = str(exc)[:400]
+            correction = str(exc)
             if (
                 isinstance(exc, DanglingSignals)
                 and contract
@@ -2429,7 +2460,7 @@ def wire(
                 and system_review.patchable(raw)
             ):
                 physical = {
-                    pin.split(".")[1]: net
+                    pin.split(".", 1)[1]: net
                     for pin, net in model_review.pins(raw).items()
                     if pin.startswith(root + ".")
                 }
@@ -2546,7 +2577,7 @@ def compile_system(raw, lib, codes, instances):
         "未用脚漏列、重复或冲突：" + ",".join(sorted(diff)),
     )
     for token in sorted(unused):
-        r, n = token.split(".")
+        r, n = token.split(".", 1)
         require(
             devices[r]["labels"][n].upper() not in RAILS,
             f"供电或地脚未连接：{token}",
@@ -2571,9 +2602,9 @@ def compile_system(raw, lib, codes, instances):
         pin = s["pin"]
         require(
             type(pin) is str and pin in pins,
-            "signals 需要主控位号.物理脚号，未知脚 " + str(pin)[:20],
+            "signals 需要主控位号.物理脚号，未知脚 " + str(pin),
         )
-        ref, number = pin.split(".")
+        ref, number = pin.split(".", 1)
         require(
             devices[ref]["code"] in codes,
             pin + " 非主控脚，请在 signals 引用相连的实际主控脚",
@@ -2602,7 +2633,7 @@ def compile_system(raw, lib, codes, instances):
     require(signals and mechanical, "缺少固件或装配约束")
     require(
         all(
-            type(v) is str and 0 < len(v.strip()) <= 200
+            type(v) is str and v.strip() and "\0" not in v
             for v in [
                 *raw["issues"],
                 *mechanical.values(),

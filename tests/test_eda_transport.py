@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from alece import project_use
 from alece.eda import memory
 from alece.eda.client import (
     LCEDA,
@@ -73,6 +74,21 @@ class EdaTransport(TestCase):
             event(root, "closed", stage="lookup", session=sid)
             with self.assertRaises(RuntimeError):
                 lookup_closed(root, sid)
+
+    def test_test_catalog_requires_the_matching_project_marker(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = "ALECE-TEST-ONLY-Catalog.eprj3"
+            event(root, "open", session="new", project=project, stage="lookup")
+            event(root, "invoke", session="new", operation="lookup")
+            event(root, "closed", session="new", stage="lookup")
+            with self.assertRaises(RuntimeError):
+                lookup_closed(root, "new")
+            project_use.label(root)
+            self.assertEqual(project_use.catalog_index(root).name, project)
+            lookup_closed(root, "new")
+            with self.assertRaises(RuntimeError):
+                lookup_closed(root, "other")
 
     def test_system_import_has_one_bounded_wait(self):
         design = {"system": True, "parts": list(range(22)), "pages": list(range(5))}
@@ -202,10 +218,14 @@ class EdaTransport(TestCase):
         with patch.object(memory, "defer", side_effect=memory.ResourceTimeout):
             memory.before_close(None, self.fail)
 
-    def test_interruption_exposes_only_a_known_step_and_bounded_index(self):
+    def test_interruption_exposes_only_a_known_step_and_numeric_index(self):
         detail = compose_fault("prefix ALECE_COMPOSE[geometry,13] private detail")
         self.assertEqual(detail, {"compose_step": "geometry", "part_index": 13})
-        for bad in ("new,1", "symbol,-1", "wire,181", "wire,1.2", "wire,0more,1"):
+        self.assertEqual(
+            compose_fault("ALECE_COMPOSE[wire,1205]"),
+            {"compose_step": "wire", "part_index": 1205},
+        )
+        for bad in ("new,1", "symbol,-1", "wire,1.2", "wire,0more,1"):
             self.assertFalse(compose_fault("ALECE_COMPOSE[" + bad + "]"))
         with TemporaryDirectory() as folder:
             root = Path(folder).resolve()

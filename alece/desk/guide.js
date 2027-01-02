@@ -64,7 +64,7 @@ function openGuide() {
       (q, i) => `<fieldset>
     <legend><span>0${i + 1}</span>${esc(q.ask)}</legend>
     <div class="guide-options">${q.options.map((o, n) => `<button type="button" data-pick="${n}" aria-pressed="false"><b>${esc(o.answer)}</b><small>${esc(o.why)}</small></button>`).join("")}</div>
-    <div class="guide-other"><input aria-label="${esc(q.topic)}" placeholder="${q.options.length ? "也可以写自己的答案" : "写下你希望的效果"}" maxlength="400" autocomplete="off" value="${esc(draft.unsent?.[i] ?? "")}"><button type="button" data-later>暂不决定</button></div>
+    <div class="guide-other"><input aria-label="${esc(q.topic)}" placeholder="${q.options.length ? "也可以写自己的答案" : "写下你希望的效果"}" autocomplete="off" value="${esc(draft.unsent?.[i] ?? "")}"><button type="button" data-later>暂不决定</button></div>
     </fieldset>`,
     )
     .join("");
@@ -94,19 +94,16 @@ function openGuide() {
       return answer;
     });
     const summary = facts.join("；");
-    const count = [...(draft.text + "；补充：" + summary)].length;
     $("#guideSummary").textContent =
       summary || "还没选择。留空的项目不会替你决定。";
     submit.textContent = !selected ? "选择模型再继续" : "发送并更新预览";
     const command = draft.unsent.some(isExecution);
-    submit.disabled = command || !facts.length || count > 400;
+    submit.disabled = command || !facts.length;
     $("#guideNote").textContent = command
       ? "执行指令请发到对话框，不会记作设计条件。"
-      : count > 400
-        ? `合计超过 400 字，请精简 ${count - 400} 字。`
-        : !selected
-          ? "尚未选择模型，已保留答案。"
-          : `${names[selected]} · 可能计费，不会绘图。`;
+      : !selected
+        ? "尚未选择模型，已保留答案。"
+        : `${names[selected]} · 可能计费，不会绘图。`;
   }
   rows.forEach((row, i) => {
     const input = row.querySelector("input");

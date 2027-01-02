@@ -1570,7 +1570,7 @@ def timing_caps(facts, rows, *, existing):
 
 def inspect_timing(record, raw, lookup):
     """At most one catalogue read before review. Never change the assigned bill here."""
-    if not lookup or len(record["catalog"]) >= 24:
+    if not lookup:
         return
     branch = reset_branch(record, raw, existing=False)
     if branch.get("component") != "capacitor" or timing_caps(
@@ -1631,7 +1631,6 @@ def reset_candidates(record, raw, *, existing=False):
             extra = current["timing_lookup"]
             require(
                 not choices
-                and len(record["catalog"]) < 24
                 and type(extra) is dict
                 and extra["mpn"] == extra["part"]["mpn"]
                 and extra["part"]["code"]

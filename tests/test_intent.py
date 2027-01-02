@@ -284,8 +284,7 @@ class DialogueTests(unittest.TestCase):
         with patch("alece.providers.post") as post, self.assertRaises(ValueError):
             ask(self.root, "API_KEY=example-not-a-key", "responses")
         post.assert_not_called()
-        with self.assertRaises(ValueError):
-            clean("A" * 401)
+        self.assertEqual(clean("A" * 401), "A" * 401)
 
     def test_no_rebilling_existing_run(self):
         self.root.mkdir()

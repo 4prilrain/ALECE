@@ -2,7 +2,7 @@
 
 import itertools
 from collections import Counter
-from math import hypot, isfinite
+from math import cos, floor, hypot, isfinite, radians, remainder, sin, ulp
 
 from . import som_catalog
 
@@ -142,11 +142,76 @@ def right_angle(value):
     return angle % 360
 
 
-def _bounds(pad):
-    angle = right_angle(
-        pad.get("rotation", 0) if pad["shape"][0] == "POLYGON" else pad["rotation"]
+def rotation(value):
+    """Match the editor's degree convention, including signed and multi-turn angles."""
+    _check(
+        type(value) is int or (type(value) is float and isfinite(value)),
+        "旋转角度必须是有限数值。",
     )
+    return value % 360
+
+
+def same_rotation(a, b):
+    # Account for floating-point subtraction at the wrap, not a design tolerance.
+    return abs(remainder(rotation(a) - rotation(b), 360)) <= ulp(360.0)
+
+
+def placement_grid(mm):
+    """Match mm() in eda/common.js. Position commands use thousandths of a mil."""
+    units = mm * 1000 / 25.4 * 1000
+    _check(isfinite(units), "位置超出绘图坐标范围。")
+    return floor(units + 0.5)
+
+
+def check_reopened_positions(positions, rows):
+    """Make sure a small accepted move survives independent reopening."""
+    for row in rows:
+        ref = row["ref"]
+        if ref not in positions:
+            continue
+        for observed, planned in zip(row["at"][:2], positions[ref][:2], strict=True):
+            _check(
+                type(observed) in (int, float)
+                and isfinite(observed)
+                and floor(observed * 1000 + 0.5) == placement_grid(planned),
+                f"{ref} 的位置与确认的调整不符。",
+            )
+
+
+def mil_to_um(value):
+    _check(type(value) in (int, float), "无效铜坐标。")
+    try:
+        measured = value * 25.4
+    except OverflowError as exc:
+        raise LayoutError("铜坐标超出数值表示范围。") from exc
+    _check(isfinite(measured), "无效铜坐标。")
+    return measured
+
+
+def routing_land(pad):
+    """Orthogonal IO router's pad centre and half extents in micrometres."""
+    shape = pad.get("shape")
+    angle = rotation(pad.get("rotation"))
+    _check(
+        isinstance(shape, (list, tuple))
+        and len(shape) >= 3
+        and shape[0] in ("RECT", "ELLIPSE")
+        and angle % 90 == 0
+        and type(pad.get("layer")) is int
+        and pad["layer"] in (1, 12),
+        "当前专用布线仅支持正交顶层和通孔焊盘。",
+    )
+    rx, ry = (mil_to_um(n) / 2 for n in shape[1:3])
+    _check(min(rx, ry) > 0, "焊盘尺寸无效。")
+    if angle % 180:
+        rx, ry = ry, rx
+    return mil_to_um(pad["x"]), mil_to_um(pad["y"]), rx, ry
+
+
+def pad_bounds(pad):
+    """Half extents of the rotated land in board coordinates (mm)."""
     if pad["shape"][0] == "POLYGON":
+        rotation(pad.get("rotation", 0))
         # Host polygons are already in absolute board coordinates.
         kind, polygon = pad["shape"]
         x, y, cmd, *rest = polygon
@@ -171,12 +236,31 @@ def _bounds(pad):
         )
     kind, width, height, *_ = pad["shape"]
     _check(
-        kind in ("RECT", "ELLIPSE", "OVAL") and width > 0 and height > 0,
-        "焊盘形状或角度未知，无法确认板边余量。",
+        kind in ("RECT", "ELLIPSE", "OVAL")
+        and all(
+            type(n) in (float, int) and isfinite(n) and n > 0 for n in (width, height)
+        ),
+        "焊盘形状或尺寸未知，无法确认板边余量。",
     )
-    if angle % 180:
-        width, height = height, width
-    return _mm(pad["x"]), _mm(pad["y"]), _mm(width) / 2, _mm(height) / 2
+    angle = rotation(pad["rotation"]) % 180
+    a, b = _mm(width) / 2, _mm(height) / 2
+    if angle == 90:
+        a, b = b, a
+    elif angle:
+        c, s = abs(cos(radians(angle))), abs(sin(radians(angle)))
+        if kind == "ELLIPSE":
+            a, b = hypot(a * c, b * s), hypot(a * s, b * c)
+        elif kind == "OVAL":
+            # An obround is a line segment swept by a circle.
+            r = min(a, b)
+            a, b = r + (a - r) * c + (b - r) * s, r + (a - r) * s + (b - r) * c
+        else:
+            a, b = a * c + b * s, a * s + b * c
+    return _mm(pad["x"]), _mm(pad["y"]), a, b
+
+
+# Shared by specialist layout and manufacturing checks in earlier versions.
+_bounds = pad_bounds
 
 
 def check_clearance(rows, mounts, size, *, diameter=3.2, count=4):
@@ -201,7 +285,7 @@ def check_clearance(rows, mounts, size, *, diameter=3.2, count=4):
     for row in rows:
         _check(bool(row["geometry"]), "缺少焊盘实测数据。")
         for pad in row["geometry"]:
-            x, y, a, b = _bounds(pad)
+            x, y, a, b = pad_bounds(pad)
             edge = min(edge, x - a, w - x - a, y - b, h - y - b)
             for u, v, r in holes:
                 hole = min(
@@ -360,7 +444,7 @@ def polygon_guards(layout, *, land_margin_mm=0.0):
     for row in layout["placed"]:
         for pad in row["geometry"]:
             if pad["layer"] in (1, 2) and pad["shape"][0] == "POLYGON":
-                x, y, a, b = _bounds(pad)
+                x, y, a, b = pad_bounds(pad)
                 out.append(
                     [
                         3 - pad["layer"],
@@ -397,7 +481,7 @@ def plated_slot_guards(layout, margin_mm, *, land_margin_mm=None):
             if land_margin_mm is not None:
                 # A mixed-mount slot has a copper annulus outside its drill.
                 # Keep the original offset envelope even for an asymmetric pad.
-                x, y, w, h = _bounds(pad)
+                x, y, w, h = pad_bounds(pad)
                 a = max(a, (abs(x - _mm(pad["x"])) + w + land_margin_mm) / 0.0254)
                 b = max(b, (abs(y - _mm(pad["y"])) + h + land_margin_mm) / 0.0254)
             out.append([3 - row["side"], pad["x"], pad["y"], a, b])
@@ -450,7 +534,7 @@ def polygon_spines(layout, supplies=()):
                 or pad["net"] in supplies
             ):
                 continue
-            x, y, a, b = [v / 0.0254 for v in _bounds(pad)]
+            x, y, a, b = [v / 0.0254 for v in pad_bounds(pad)]
             px, py, _, *rest = pad["shape"][1]
             points = [(px, py), *zip(rest[::2], rest[1::2])]
             # Reject any edge that could enter the inset rectangle. An interior
@@ -486,7 +570,7 @@ def drill_risks(obs):
         for p in row["geometry"]:
             if p["layer"] not in (1, 2):
                 continue
-            x, y, a, b = _bounds(p)
+            x, y, a, b = pad_bounds(p)
             for v in obs["copper"]["vias"]:
                 u, t, r = (_mm(v[k]) for k in ("x", "y", "holeDiameter"))
                 _check(r > 0, "过孔直径无效")

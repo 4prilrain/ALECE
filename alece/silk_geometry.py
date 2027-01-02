@@ -140,7 +140,7 @@ def obstacles(docs, board, keys):
     for uid, c in rows(board, "COMPONENT"):
         fields = attrs.pop(uid)
         ref = fields["Designator"]
-        require(ref not in bodies and len(bodies) < 180, "丝印位号重复或数量过多")
+        require(ref not in bodies, "丝印位号重复")
         fp = docs["FOOTPRINT", fields["Footprint"]]
         boxes = _footprint(c, fp, keys.get(ref), default)
         bodies[ref] = Box.around(p for box in boxes for p in (box[:2], box[2:]))

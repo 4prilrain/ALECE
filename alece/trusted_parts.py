@@ -4,6 +4,7 @@ import re
 from typing import NamedTuple
 
 from . import component_preferences, nominal, requirements
+from .intent import clean
 
 
 class Lock(NamedTuple):
@@ -356,26 +357,25 @@ def resolve(value):
     """Only an explicit catalog token selects an enabled package and nominal, never prose."""
     if not isinstance(value, str) or not re.match(r"^[0-9]{4}:", value):
         return value
+    clean(value)
     spec = value[5:]
     for unit in ("Ω", "F"):
-        target = nominal.value_in_si(spec, unit)
+        target = nominal.exact_value(spec, unit)
         if target:
             for package, model, label in passives():
                 if package != value[:4]:
                     continue
-                actual = nominal.value_in_si(label, unit)
-                if actual and abs(actual - target) <= target * 1e-12:
+                if nominal.exact_value(label, unit) == target:
                     return model
     options = [
         m
         for pkg, m, label in passives()
         for u in ("Ω", "F")
-        if (v := nominal.value_in_si(spec, u))
-        and abs((nominal.value_in_si(label, u) or 0) - v) <= v * 1e-12
+        if (v := nominal.exact_value(spec, u)) and nominal.exact_value(label, u) == v
     ]
     raise ValueError(
         "封装与标称值不匹配："
-        + value[:32]
+        + value
         + "，若允许改封装请使用完整型号："
         + ",".join(options)
     )

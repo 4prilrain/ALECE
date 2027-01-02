@@ -4,8 +4,9 @@ import re
 from hashlib import sha256
 from unicodedata import normalize
 
-from . import signal_bank
+from . import requirements, signal_bank
 from . import workflow as wf
+from .blocks import SIGNAL_HEADERS
 from .circuit import Circuit
 from .eda.client import write
 from .fanout import Fanout, propose_fanout
@@ -21,7 +22,6 @@ TITLES = {
 }
 # The electrical assumptions are shown before accepting a bus plan.
 PORTS = {"显示屏": (60, 40), "环境传感器": (68, 10), "光照传感器": (35, 5)}
-NUM = str.maketrans("一二两三四", "12234")
 PREFIX = r"^(?:我想要|我想|我需要|我要|帮我|请)?(?:制作|做|设计|画|生成|改成|改为)?(?:一个|一块|一款|个|块)?"
 
 
@@ -35,28 +35,29 @@ def decode(text):
     except ValueError:
         pass
     m = re.fullmatch(
-        r"([二两三四234])(?:个|颗|枚)?(?:按键|按钮|键)(?:的)?(?:桌面)?(?:快捷键盘|快捷键板|控制台|输入板|按键板|键盘)?[,：:]?(?:从左到右|左起|依次)(?:依次)?(?:是|为|:)?(.+)",
+        rf"({requirements.QUANTITY})(?:个|颗|枚)?(?:按键|按钮|键)(?:的)?(?:桌面)?(?:快捷键盘|快捷键板|控制台|输入板|按键板|键盘)?[,：:]?(?:从左到右|左起|依次)(?:依次)?(?:是|为|:)?(.+)",
         s,
     )
     if m:
         keys = re.split("[、,和与]", m[2])
         if (
-            len(keys) == int(m[1].translate(NUM))
+            len(keys) == requirements.number(m[1])
+            and len(keys) in SIGNAL_HEADERS
             and len(set(keys)) == len(keys)
             and all(k in ACTIONS for k in keys)
         ):
             canonical = str(len(keys)) + "键控制台，从左到右是" + "、".join(keys)
             return "keys", Panel.parse(canonical).record()
     m = re.fullmatch(
-        r"(?:(?=[^,]*I2C)(?:I2C)?([二两三23双])(?:个)?(?:口|路)(?:I2C)?(?:无源)?(?:扩展板|转接板|分线板)|I2C(?:无源)?(?:扩展板|分线板))[,：:]?(?:用于|用来)?(?:接上|连接|接|带)(.+)",
+        rf"(?:(?=[^,]*I2C)(?:I2C)?({requirements.QUANTITY}|双)(?:个)?(?:口|路)(?:I2C)?(?:无源)?(?:扩展板|转接板|分线板)|I2C(?:无源)?(?:扩展板|分线板))[,：:]?(?:用于|用来)?(?:接上|连接|接|带)(.+)",
         s,
         re.IGNORECASE,
     )
     if m:
         roles = re.split("[、,和与及]", m[2])
-        count = int(m[1].replace("双", "2").translate(NUM)) if m[1] else len(roles)
+        count = requirements.number(m[1].replace("双", "2")) if m[1] else len(roles)
         if (
-            2 <= count <= 3
+            count >= 2
             and len(roles) == count
             and len(set(roles)) == count
             and all(r in PORTS for r in roles)
@@ -77,13 +78,106 @@ def decode(text):
                 }
             ).record()
     m = re.fullmatch(
-        r"(?:无源)?(?:信号链[:：,])?(?:先)?((?:(?:RC)?(?:高通|低通|分压)(?:滤波)?)(?:(?:,?再|,?然后|→|接|串联)(?:RC)?(?:高通|低通|分压)(?:滤波)?){0,2})(?:的)?(?:无源)?(?:信号调理板|滤波器|滤波板|电路板|电路|信号链|小板|板|器)?",
+        r"(?:无源)?(?:信号链[:：,])?(?:先)?((?:(?:RC)?(?:高通|低通|分压)(?:滤波)?)(?:(?:,?再|,?然后|→|接|串联)(?:RC)?(?:高通|低通|分压)(?:滤波)?)*)(?:的)?(?:无源)?(?:信号调理板|滤波器|滤波板|电路板|电路|信号链|小板|板|器)?",
         s,
         re.IGNORECASE,
     )
     if m:
-        return "chain", Chain(tuple(re.findall("高通|低通|分压", m[1]))).record()
+        try:
+            return "chain", Chain.parse(
+                {
+                    "schema": "passive.chain/1",
+                    "stages": re.findall("高通|低通|分压", m[1]),
+                }
+            ).record()
+        except ValueError:
+            # Keep the full requirement for the general design path.
+            return None
     return None
+
+
+def adjust(text, kind, source):
+    """Apply one unambiguous edit, then compile the entire resulting specification."""
+    if (
+        kind not in ("keys", "chain", "bus")
+        or not isinstance(source, dict)
+        or not isinstance(source.get("id"), str)
+        or not source["id"].startswith(kind + "-")
+        or not isinstance(source.get("version"), str)
+        or not source["version"]
+        or not isinstance(source.get("functions"), list)
+    ):
+        return None
+    values = list(source["functions"])
+    vocabulary, unit = {
+        "keys": (ACTIONS, r"(?:个)?(?:按键|按钮|键)"),
+        "bus": (PORTS, r"(?:个)?(?:外设|模块|端口|接口)"),
+        "chain": (STAGES, r"级"),
+    }[kind]
+    if not values or any(not isinstance(v, str) or v not in vocabulary for v in values):
+        return None
+
+    def compile_values():
+        # Reuse the original count, uniqueness, role and electrical constraints.
+        if kind == "keys":
+            request = f"{len(values)}键控制台，从左到右是" + "、".join(values)
+        elif kind == "bus":
+            request = f"{len(values)}口I2C扩展板，接" + "、".join(values)
+        else:
+            request = "→".join(values)
+        return decode(request)
+
+    if not compile_values():
+        return None
+    name = "(?:" + "|".join(map(re.escape, vocabulary)) + ")"
+    ordinal = rf"第{requirements.QUANTITY}"
+    target = rf"(?:{name}|{ordinal}{unit})"
+    first = rf"(?:{target}|{ordinal}个?)"
+    command = re.sub(r"\s+", "", normalize("NFKC", text)).strip("。.!")
+    command = re.sub(r"^(?:请)?(?:帮我|我想)?(?:把|将)?", "", command)
+    command = re.sub(r"[,;](?:其他|其它|其余)(?:都)?(?:保持)?不变$", "", command)
+
+    def index(label):
+        if label.startswith("第"):
+            match = re.match(requirements.QUANTITY, label[1:])
+            if not match:
+                return None
+            i = requirements.number(match[0]) - 1
+            return i if 0 <= i < len(values) else None
+        return values.index(label) if values.count(label) == 1 else None
+
+    swap = r"(?:对调|调换|交换|互换)"
+    if pair := re.fullmatch(
+        rf"{swap}(?:一下)?({first})[和与跟、]({target})(?:的?(?:位置|顺序))?", command
+    ) or re.fullmatch(
+        rf"({first})[和与跟、]({target})(?:的?位置)?{swap}(?:一下|位置|顺序)?", command
+    ):
+        i, j = map(index, pair.groups())
+        if i is None or j is None:
+            return None
+        values[i], values[j] = values[j], values[i]
+    elif replace := re.fullmatch(
+        rf"({target})(?:改成|改为|换成|换为|替换为)({name})", command
+    ):
+        i = index(replace[1])
+        if i is None:
+            return None
+        values[i] = replace[2]
+    elif remove := re.fullmatch(rf"(?:去掉|删掉|删除|移除)({target})", command):
+        i = index(remove[1])
+        if i is None:
+            return None
+        values.pop(i)
+    elif add := re.fullmatch(
+        rf"(?:在?(最前面?|开头|最后面?|末尾))?(?:再)?(?:加上?|增加|添加|新增)(?:一[个级])?({name})",
+        command,
+    ):
+        values.insert(
+            0 if add[1] in ("最前", "最前面", "开头") else len(values), add[2]
+        )
+    else:
+        return None
+    return compile_values()
 
 
 def compile_design(kind, spec):
@@ -128,7 +222,7 @@ def card_for(text, kind, spec, source=None, *, context=None):
     if record != spec or (
         record["description"] != text
         if kind in ("circuit", "interface")
-        else decode(text) != (kind, record)
+        else (decode(text) or adjust(text, kind, source)) != (kind, record)
     ):
         raise ValueError("原始描述和电路规格不符。")
     p = {

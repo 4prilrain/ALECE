@@ -12,7 +12,7 @@ from unicodedata import normalize
 from .blocks import PARTS, Block, Port, assemble, part
 from .intent import clean
 from .requirements import NUM, number
-from .sheet import preflight, require
+from .sheet import A4_FRAME, preflight, region_error, require
 from .verify import _inspect
 
 SCHEMA = "alece.signal-bank/1"
@@ -25,7 +25,7 @@ SIGNALS = {
     "PWM": r"PWM|脉宽调制",
     "STEP": r"STEP|步进脉冲",
     "DIR": r"DIR|方向(?:信号|控制)?(?!盘|键|灯|传感器)",
-    "TRG": r"TRIG(?:GER)?|触发信号",
+    "TRG": r"TRG|TRIG(?:GER)?|触发信号",
     "CLK": r"CLK|时钟信号",
     "DATA": r"DATA|数据信号",
     "GPIO": r"GPIO|数字输入",
@@ -42,7 +42,7 @@ def _per_device(s, match):
     prefix = re.split(r"[;。,!?：:]", s[: match.start()])[-1]
     return bool(
         re.search(
-            r"每(?:一)?(?:台|轴|个|路|组)(?:[\u4e00-\u9fffA-Z]{0,8}?)?"
+            r"每(?:一)?(?:台|轴|个|路|组)[\u4e00-\u9fffA-Z]*?"
             r"(?:单独|独立|各自|分别|分配|需要|使用|用|有|给|接)$",
             prefix,
         )
@@ -78,10 +78,15 @@ def _logic_text(s):
         )
     return re.sub(
         NUM
-        + r"(?:台|只|个)\s*\d+(?:\.\d+)?\s*(?:V|伏)(?=[\u4e00-\u9fff]{0,5}(?:电机|马达|负载|风扇|水泵))",
+        + r"(?:台|只|个)\s*\d+(?:\.\d+)?\s*(?:V|伏)(?=(?:(?!电平|供电|不|和|与)[\u4e00-\u9fff])*?(?:电机|马达|负载|风扇|水泵))",
         "",
         s,
     )
+
+
+def _buffer_row(index):
+    y = 675 - 135 * index
+    return y, [35, y - 57, 1135, y + 68]
 
 
 def _signals(text):
@@ -92,7 +97,7 @@ def _signals(text):
     if not re.search(r"外(?:部|接|置)|板外|信号源|输入|接收|缓冲|整形|控制器给", s):
         return ()
     if re.search(
-        r"隔离|差分|双向|开漏|开集|反相|低有效|直通|直连|无源|只引出|总线|上拉|禁止下拉|不下拉|控制器接收|板载生成|不做子板|取消子板|不做缓冲|不加缓冲|不用缓冲|不想要缓冲|信号输出给|禁止缓冲|无需缓冲|不要分板|只能整板|不接受子板|仅整板|低电平有效|共用|共享|并联|复用|不共地|不要子板|只要整板|不要缓冲|不需要缓冲|电平转换|三态|或|二选一|只做整板|外部.{0,8}接收|由本板|板内产生|板上产生|输出给外部",
+        r"隔离|差分|双向|开漏|开集|反相|低有效|直通|直连|无源|只引出|总线|上拉|禁止下拉|不下拉|控制器接收|板载生成|不做子板|取消子板|不做缓冲|不加缓冲|不用缓冲|不想要缓冲|信号输出给|禁止缓冲|无需缓冲|不要分板|只能整板|不接受子板|仅整板|低电平有效|共用|共享|并联|复用|不共地|不要子板|只要整板|不要缓冲|不需要缓冲|电平转换|三态|或|二选一|只做整板|外部[^;。,!?：:]*接收|由本板|板内产生|板上产生|输出给外部",
         s,
     ):
         return ()
@@ -100,8 +105,8 @@ def _signals(text):
     counts = {number(m[1]) for m in matches}
     if len(counts) != 1 or any(
         re.search(
-            r"至少|至多|约|最多|以上|以下|到|至|[~–—-]",
-            s[max(0, m.start() - 2) : m.start()],
+            r"(?:至少|至多|约|最多|以上|以下|到|至|[~–—-])\s*$",
+            s[: m.start()],
         )
         or re.match(r"以上|以下|左右", s[m.end() :])
         for m in matches
@@ -116,12 +121,18 @@ def _signals(text):
                 return ()
             found.setdefault(name, m.start())
     names = sorted(found, key=found.get)
-    if (
-        names == ["DIR"]
-        or not 1 <= len(names) <= 2
-        or n * len(names) not in (2, 4, 6, 8)
+    # Each pair shares a two-channel buffer and two connectors. All channels
+    # must have an explicit function and the last row must clear the title block.
+    total = n * len(names)
+    if not total or names == ["DIR"] or total % 2:
+        return ()
+    if len(names) > 2 and not (
+        all(m[2] == "组" for m in matches) or re.search("每台|每轴|每组|各自", s)
     ):
         return ()
+    for index in range(total // 2):
+        if region_error(_buffer_row(index)[1], A4_FRAME):
+            return ()
     if (
         len(names) == 1
         and all(m[2] in ("台", "轴", "个设备") for m in matches)
@@ -150,7 +161,7 @@ def next_fact(text):
     ):
         return None
     counts = {number(m[1]) for m in COUNTS.finditer(s)}
-    if len(counts) == 1 and counts.pop() in (1, 2, 3, 4):
+    if len(counts) == 1:
         return "如果已有外部控制器，告诉我它发出的信号名称和路数，就能判断是否可先画独立的信号子板。"
     return None
 
@@ -163,12 +174,12 @@ def load_check(text):
         s,
     ):
         return None
-    loads = re.findall(NUM + r"(?:台|个|只|路)\s*(\d{1,3}(?:\.\d+)?)\s*(?:V|伏)", s)
+    loads = re.findall(NUM + r"(?:台|个|只|路)\s*(\d+(?:\.\d+)?)\s*(?:V|伏)", s)
     supplies = re.findall(
-        r"(?<![\d.])(\d{1,3}(?:\.\d+)?)\s*(?:V|伏)\s*(?:的)?(?:锂)?电池", s
+        r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:V|伏)\s*(?:的)?(?:锂)?电池", s
     )
     currents = re.findall(
-        r"每(?:台|个|只|路)(?:的)?(?:负载|母线|输入|工作)?(?:电流)?\s*[:为]?\s*(\d{1,3}(?:\.\d+)?)\s*A?\s*[-–—~至到]\s*(\d{1,3}(?:\.\d+)?)\s*(?:A(?![A-Z])|安培)",
+        r"每(?:台|个|只|路)(?:的)?(?:负载|母线|输入|工作)?(?:电流)?\s*[:为]?\s*(\d+(?:\.\d+)?)\s*A?\s*[-–—~至到]\s*(\d+(?:\.\d+)?)\s*(?:A(?![A-Z])|安培)",
         s,
     )
     if (
@@ -300,7 +311,8 @@ class SignalBank:
             [2, 4, "LOGIC"],
         ]
         for i, (a, b) in enumerate(self.pairs, 1):
-            x, y = 24 + 19 * (i - 1), 675 - 135 * (i - 1)
+            x = 24 + 19 * (i - 1)
+            y, box = _buffer_row(i - 1)
             ai, bi, ao, bo = a + "I", b + "I", a + "O", b + "O"
             ji, jo = f"J{2 * i}", f"J{2 * i + 1}"
             elements = (
@@ -367,7 +379,7 @@ class SignalBank:
                 {
                     "refs": [p["ref"] for p in elements],
                     "title": title,
-                    "box": [35, y - 57, 1135, y + 68],
+                    "box": box,
                 }
             )
             texts.extend(
@@ -386,9 +398,7 @@ class SignalBank:
             "marks": marks,
             "ground_inset_mm": 0.5,
         }
-        preflight(
-            {"inner": [10, 10, 1160, 815], "tables": [[460, 10, 1160, 190]]}, design
-        )
+        preflight(A4_FRAME, design)
         return design
 
 

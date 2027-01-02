@@ -177,7 +177,9 @@ def requested_parts(text):
             or primary_sources.known(mpn, code)
             or names[mpn] != 1
             or codes[code] != 1
-            or not re.fullmatch(r"[A-Z0-9][A-Z0-9_./+()#-]{1,46}[A-Z0-9+)]", mpn)
+            or not re.fullmatch(
+                r"[A-Z0-9](?:[A-Z0-9_./+()#-]*[A-Z0-9+)])?(?:,[0-9]{3})?", mpn
+            )
             or not re.search("[0-9]", mpn)
         ):
             continue
@@ -186,8 +188,6 @@ def requested_parts(text):
             if _mentioned(text, name):
                 result[mpn] = f"easyeda-agent 索引候选 {code}，仍须实时查库确认"
                 break
-        if len(result) >= 4:
-            break
     return result
 
 

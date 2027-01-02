@@ -5,7 +5,7 @@ await pause(700);
 const pour=eda.pcb_PrimitivePour;
 check((await eda.pcb_PrimitivePolyline.getAll(undefined,11)).length===1 &&
       !(await eda.pcb_PrimitiveLine.getAll()).length && !(await eda.pcb_PrimitiveVia.getAll()).length &&
-      !(await pour.getAll()).length && (await PD.getRatlines({limit:500})).total===input.ratlines,'Unexpected starting copper');
+      !(await pour.getAll()).length && (await readRatlines()).total===input.ratlines,'Unexpected starting copper');
 const unit=n=>mm(n/1000);
 for (const [net,layer,width,x,y,u,v] of input.plan.lines) {
     check(await eda.pcb_PrimitiveLine.create(net,layer,unit(x),unit(y),unit(u),unit(v),width,false),'Trace '+net);

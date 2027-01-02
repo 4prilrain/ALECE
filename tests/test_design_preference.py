@@ -57,6 +57,28 @@ class DesignPreferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pref.decision("不要用裸芯片", {"mpn": "RP2040"}, "chip", [])
 
+    def test_mode_default_allows_chip_design_without_weakening_modules_only(self):
+        for base, request, allow in (
+            ("standard", "som_first", False),
+            ("pro", "som_first", True),
+            ("pro", "som_only", False),
+            ("standard", "balanced", True),
+            ("super", "som_first", False),
+        ):
+            policy = {**modes.preset(base), "design_preference": request}
+            token = modes.active.set(policy)
+            try:
+                with self.subTest(base=base, request=request):
+                    self.assertEqual("RP2040" in pref.candidates(""), allow)
+                    if allow:
+                        result = pref.decision("", {"mpn": "RP2040"}, "chip", [])
+                        self.assertEqual(result["form"], "chip")
+                    else:
+                        with self.assertRaises(ValueError):
+                            pref.decision("", {"mpn": "RP2040"}, "chip", [])
+            finally:
+                modes.active.reset(token)
+
     def test_explicit(self):
         self.assertTrue(pref.explicit_chip("必须使用裸芯片", "RP2040"))
         self.assertFalse(pref.explicit_chip("不要使用裸芯片", "RP2040"))

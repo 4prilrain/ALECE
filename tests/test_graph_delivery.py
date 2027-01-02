@@ -9,7 +9,7 @@ from unittest.mock import patch
 from alece import design_agent, nominal, parts
 from alece.workbench import Desk, Notice
 from tests.model_fixtures import response
-from tests.test_native_design import catalog, proposal
+from tests.test_native_design import catalog, proposal, with_layers
 from tests.test_parts import snapshot
 
 TEXT = "做一块信号调理板，低通截止频率约160Hz。"
@@ -142,7 +142,13 @@ class GraphDelivery(unittest.TestCase):
         ]
         spec = design_agent.compile_graph(proposal(), design_agent.inventory(catalog()))
         spec["calculations"] = [
-            {"pair": "R1/C1", "hz": 320, "target_hz": 160, "deviation": 1}
+            {
+                "pair": "R1/C1",
+                "hz": 320,
+                "target_hz": 160,
+                "deviation": 1,
+                "tolerance": 0.05,
+            }
         ]
         with (
             patch("alece.parts.propose", return_value=(items, 2)) as select,
@@ -174,15 +180,21 @@ class GraphDelivery(unittest.TestCase):
         ]:
             self.assertNotIn("calculation", nominal.hints(text))
         self.assertAlmostEqual(
-            nominal.hints("一阶低通0.16kHz")["calculation"]["nominal_hz"], 159.15494
+            nominal.hints("一阶低通0.16kHz")["calculation"]["nominal_hz"],
+            159.15494309189535,
         )
         self.assertAlmostEqual(nominal.value_in_si("1µF", "F"), 1e-6)
         self.assertIsNone(nominal.value_in_si("1mV", "F"))
 
     def test_same_model_reselects_on_a_hundredfold_error(self):
-        replies = [response("deepseek-flash", rc_graph(c)) for c in ("C103", "C104")]
+        replies = [
+            response("deepseek-flash", with_layers(rc_graph(c)))
+            for c in ("C103", "C104")
+        ]
         with patch("alece.providers.post", side_effect=replies) as sent:
-            design = design_agent.design(TEXT, rc_catalog(), "deepseek")
+            design = design_agent.design(
+                TEXT + "截止频率容差为5%。", rc_catalog(), "deepseek"
+            )
         self.assertEqual(sent.call_count, 2)
         self.assertIn("15915", sent.call_args.args[1]["messages"][-1]["content"])
         self.assertLess(design["calculations"][0]["deviation"], 0.01)
@@ -228,7 +240,8 @@ class GraphDelivery(unittest.TestCase):
             patch(
                 "alece.providers.post",
                 side_effect=[
-                    response("deepseek-flash", v) for v in (plan, choices, proposal())
+                    response("deepseek-flash", v)
+                    for v in (plan, choices, with_layers(proposal()))
                 ],
             ),
             patch("alece.parts.lookup", return_value=observed()),
@@ -304,7 +317,11 @@ class GraphDelivery(unittest.TestCase):
                 "alece.providers.post",
                 side_effect=[
                     response("deepseek-flash", v)
-                    for v in ({"stray": "UNTRUSTED_ANSWER"}, choices, proposal())
+                    for v in (
+                        {"stray": "UNTRUSTED_ANSWER"},
+                        choices,
+                        with_layers(proposal()),
+                    )
                 ],
             ) as send,
             patch("alece.parts.lookup", return_value=observed()),
@@ -354,7 +371,10 @@ class GraphDelivery(unittest.TestCase):
         raw["choices"][0]["message"]["content"] = '{"bogus":"REJECTED_BODY"'
         with patch(
             "alece.providers.post",
-            side_effect=[json.dumps(raw), response("deepseek-flash", proposal())],
+            side_effect=[
+                json.dumps(raw),
+                response("deepseek-flash", with_layers(proposal())),
+            ],
         ) as send:
             result = design_agent.design("做一块去耦板", catalog(), "deepseek")
         self.assertEqual(result["type"], "graph")
@@ -390,7 +410,7 @@ class GraphDelivery(unittest.TestCase):
         result = list(design_agent.normalize_names(groups))
         self.assertEqual(len({x["name"] for x in result}), len(groups))
         for i, net in enumerate(result):
-            self.assertRegex(net["name"], r"^[A-Z][A-Z0-9_]{0,9}$")
+            self.assertEqual(net["name"], names[i])
             self.assertEqual(net["pins"], [str(i)])
         self.assertEqual(result[4]["name"], "INPUT_ANAL")
         self.assertEqual(result[-1]["name"], "SIG_A")

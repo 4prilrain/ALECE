@@ -23,7 +23,9 @@ from queue import Empty, Full, Queue
 from . import (
     active_sheet,
     architecture,
+    board_edit,
     board_intent,
+    board_layers,
     board_review,
     component_preferences,
     controllers,
@@ -48,6 +50,7 @@ from . import (
     mechanical,
     modes,
     modules,
+    nominal,
     optional_outputs,
     part_selection,
     parts,
@@ -70,10 +73,11 @@ from . import (
 )
 from . import board_study as native_design
 from .board_stack import IncompleteTemplate
+from .eda import live as collaboration
 from .eda.client import interrupted_drawing, write
 from .eda.memory import ResourceTimeout
 from .eda.sheet_progress import counts as sheet_progress
-from .intent import clean
+from .intent import check_private_input, clean
 from .operating_point import explain
 from .settings import ConfigError, Settings, defaults
 from .station_intent import local
@@ -91,6 +95,7 @@ DESK_SCRIPTS = (
     "explorer.js",
     "settings.js",
     "modes.js",
+    "live.js",
     "desk.js",
 )
 FILES = {
@@ -106,6 +111,11 @@ FILES = {
 RUN = re.compile(
     r"(?:station|chain|bus|keys|circuit|interface|study|idea|sheet|pads|layout|route|fab|product)-\d{8}-\d{6}-[a-f0-9]{8}"
 )
+
+
+def require_design_source(card=None, path=None):
+    if native_design.is_test_project(card, path, check_boards=True):
+        raise Notice(native_design.TEST_NOTICE)
 
 
 def saved_outline(name):
@@ -165,6 +175,12 @@ def require_alignment(card):
         raise Notice("方案和原话还没对上。请先修正方案，再继续。")
 
 
+SYSTEM_DRAWING_NOTICE = (
+    "整机专用布局和原版改尺寸需要在后台核对地铜、丝印和原生工程，暂不支持实时接管。"
+    "如需边画边改，请使用通用逐脚设计。"
+)
+
+
 def study_for(card):
     # Do not issue an ordinary placement/drawing ticket for an unbound assembly.
     if external_parts.requires_layout(card["description"]):
@@ -172,21 +188,28 @@ def study_for(card):
     if card.get("io_trial") or card.get("wiring") or card.get("parts", {}).get("path"):
         return None
     return native_design.descriptor(
-        card["description"], card.get("parts", {}).get("results", ())
+        card["description"],
+        card.get("parts", {}).get("results", ()),
+        allow_fixed=(modes.active.get() or {}).get("base") != "pro",
     )
 
 
 def delivery(card):
     """Derive options from user text only. Do not change durable, signed outlines."""
     text = card["description"]
+    layers = board_layers.requested(text)
     spec = signal_bank.offer(text)
     return {
         "question_slots": architecture.question_slots(text, card["architecture"]),
+        "copper_layers": layers,
+        "layer_options": board_layers.options(text)
+        if layers != board_layers.UNRESOLVED
+        else [],
         "context": intake.context(text, card["architecture"]["plan"]),
         "signals": spec["signals"] if spec else [],
         "study": study_for(card),
         "input_option": None
-        if external_parts.requires_layout(text)
+        if external_parts.requires_layout(text) or board_layers.needs_multilayer(text)
         else input_roles.offer(text, card.get("parts", {}).get("results", [])),
         "budget": signal_bank.load_check(text),
         "hint": signal_bank.next_fact(text) if not spec else None,
@@ -225,7 +248,7 @@ def design_action(fn):
         except ConfigError as exc:
             raise Notice(str(exc)) from None
         bound = params.bind(self, *args, **kwargs)
-        mode = bound.arguments.get("work_mode", prefs["mode"])
+        mode = modes.canonical(bound.arguments.get("work_mode", prefs["mode"]))
         if not isinstance(mode, str) or mode not in prefs["options"]["modes"]:
             raise Notice("请选择可用的工作模式。")
         if self.follow_settings and mode != prefs["mode"]:
@@ -277,7 +300,6 @@ def describe(prefs):
         }
         for r in prefs.pop("part_selections", [])
     }
-    prefs["controller_limit"] = controllers.LIMIT
     prefs["primary_sources"] = primary_sources.documents()
     prefs["output_defaults"] = {
         base: modes.default_outputs(base) for base in modes.CHOICES
@@ -285,8 +307,7 @@ def describe(prefs):
     # These are the actual per-stage instructions, not a second UI-only prompt.
     prefs["instructions"] = {
         base: {
-            "planner": modes.planner("", base).strip()
-            or architecture.STANDARD_INSTRUCTION,
+            "planner": modes.planner("", base).strip(),
             "compiler": modes.compiler("", base).strip(),
         }
         for base in modes.CHOICES
@@ -355,6 +376,10 @@ def board_view(observed, report):
     }
 
 
+MANUAL_TTL = 1800
+AUTO_TTL = 30
+
+
 class Desk:
     def __init__(self, runs, settings_root=None, *, follow_settings=False):
         # Programmatic callers may select a preset per request; browser tabs must
@@ -370,13 +395,27 @@ class Desk:
         self.drafts = {}
         self.job = None
         self.job_started = None
+        self.live = None
         self.concepts = {}
-        # Per-draft, bounded, ephemeral. Never part of the signed project.
+        # Per-draft, session-only. Never part of the signed project.
         self.selection_history = {}
         self.part_offers = {}
         self.hardware_choices = hardware_design.ChoiceCache()
         self.choice_hints = {}
         self.system_records = {}
+
+    def _store_preview(self, ticket, card, source=None):
+        # A cancelled automatic countdown can still be confirmed manually.
+        with self.lock:
+            now = time.monotonic()
+            expired = [
+                key
+                for key, (_, _, created) in self.drafts.items()
+                if now - created > MANUAL_TTL
+            ]
+            for key in expired:
+                del self.drafts[key]
+            self.drafts[ticket] = (card, source, now)
 
     def resolve(self, name):
         if not isinstance(name, str) or not RUN.fullmatch(name):
@@ -437,8 +476,20 @@ class Desk:
                 item = {"id": path.name, "label": "待检查的版本"}
                 try:
                     card = read(path / "decision.json")
+                    test_only = native_design.is_test_project(card, path)
+                    label = clean(
+                        card["edit"]["request"]
+                        if card.get("edit")
+                        else card["description"]
+                    )
                     item.update(
-                        label=clean(card["description"]),
+                        label=(
+                            "测试工程 · "
+                            if test_only and not label.startswith("测试工程")
+                            else ""
+                        )
+                        + label,
+                        **native_design.test_project_status({"test_only": test_only}),
                         revision=card.get("source") is not None,
                         kind=path.name.partition("-")[0]
                         if path.name.startswith(
@@ -447,10 +498,18 @@ class Desk:
                         else card.get("kind", "station"),
                     )
                 except (OSError, ValueError, KeyError, TypeError, AttributeError):
-                    pass
+                    if native_design.is_test_project(path=path):
+                        item.update(
+                            label="测试工程 · 待检查的版本",
+                            **native_design.test_project_status(path=path),
+                        )
                 items.append(item)
         with self.lock:
-            active = self.job if self.job and self.job["state"] == "building" else None
+            active = (
+                self._job_view()
+                if self.job and self.job["state"] == "building"
+                else None
+            )
         try:
             preferences = self.settings.public()
         except ConfigError as err:
@@ -490,7 +549,6 @@ class Desk:
         tickets = [] if selection_tickets is None else selection_tickets
         if (
             type(tickets) is not list
-            or len(tickets) > 32
             or any(type(t) is not str for t in tickets)
             or len(set(tickets)) != len(tickets)
         ):
@@ -580,6 +638,7 @@ class Desk:
         if not modes.permitted("step"):
             raise Notice("当前模式未启用 FreeCAD，可在设置的工作模式中开启。")
         board = self.result(name, expected_version)
+        require_design_source(board)
         if (
             board.get("state") != "review"
             or not board.get("board")
@@ -617,9 +676,15 @@ class Desk:
         ):
             if (role, model_id) == (entry["role"], entry["id"]):
                 try:
-                    entry["path"].unlink()
+                    path = entry["path"]
+                    path.unlink()
                 except OSError:
                     raise Notice("无法移除该库副本，请重新打开模型列表。") from None
+                if path.parent.name == f"{role}-{model_id}":
+                    try:
+                        path.parent.rmdir()  # Only an empty, per-model directory.
+                    except OSError:
+                        pass
                 return {"removed": True}
         raise Notice("未找到指定的本机模型副本。")
 
@@ -645,6 +710,7 @@ class Desk:
                 card = self.concepts.get(source)
                 if not card and source in self.drafts:
                     card = self.drafts[source][0]
+        require_design_source(card)
         if not card or not (
             card.get("architecture") or card.get("panel", {}).get("mx")
         ):
@@ -765,8 +831,11 @@ class Desk:
                 with self.lock:
                     saved = self.drafts.get(product_source)
                     previous = (
-                        saved[0] if saved and time.monotonic() - saved[2] < 1800 else {}
+                        saved[0]
+                        if saved and time.monotonic() - saved[2] < MANUAL_TTL
+                        else {}
                     )
+            require_design_source(previous)
             if not previous.get("product") or not text.startswith(
                 previous["description"] + "；补充："
             ):
@@ -776,7 +845,9 @@ class Desk:
                 "hardware"
             )
         src = None if base is None else self.resolve(base)
-        previous_questions = None
+        if src is not None:
+            require_design_source(path=src)
+        previous_questions = previous_blocks = None
         deferred = None
         revise = None
         if type(recheck) is not bool or (
@@ -795,11 +866,14 @@ class Desk:
                 with self.lock:
                     earlier = self.concepts.get(continuation)
                     hint = self.choice_hints.get(continuation)
+            require_design_source(earlier)
             if not earlier or not earlier.get("architecture"):
                 raise Notice("方案已变化或过期，请重新打开方案再补充。")
             previous_hardware = earlier.get("hardware") or hint
             questions = earlier["architecture"]["plan"]["questions"]
             previous_questions = architecture.question_texts(questions)
+            if work_mode == modes.TUNE and not alignment(earlier)["blocked"]:
+                previous_blocks = earlier["architecture"]["plan"]["blocks"]
             if recheck:
                 issues = alignment(earlier)["issues"]
                 if (
@@ -809,7 +883,7 @@ class Desk:
                 ):
                     raise Notice("请检查原话，直接补充你希望的做法。")
                 # Restart from the facts, not the model's erroneous proposal or options.
-                revise = [r["label"] for r in issues][:8]
+                revise = [r["label"] for r in issues]
                 previous_questions = []
                 if "；补充：" in text and questions:
                     deferred = questions
@@ -835,6 +909,10 @@ class Desk:
                 "这是执行指令，不是新需求。请使用当前方案的预览或确认按钮。未请求模型。"
             )
         evidence, corrections, calls, reuse = [], [], [], []
+        multilayer = board_layers.needs_multilayer(text)
+        if multilayer:
+            # A multilayer study always has an explicit stack review before generation.
+            auto_draw = False
         selection = auto_proposal = design_note = None
         try:
             with (
@@ -853,6 +931,7 @@ class Desk:
                         provider=provider,
                         expected_version=expected_version,
                         previous_questions=previous_questions,
+                        previous_blocks=previous_blocks,
                         deferred=deferred,
                         revise=revise,
                         evidence=evidence,
@@ -901,7 +980,7 @@ class Desk:
                             reuse=reuse,
                         )
                         card = {**card, "hardware": hardware}
-                        if product.adapter(hardware):
+                        if product.adapter(hardware) and not multilayer:
                             card = product.proposal(
                                 card["description"],
                                 plan,
@@ -1133,7 +1212,7 @@ class Desk:
             out["candidate"] = card["candidate"]
         if answer and card.get("model") and card["state"] == "clarify":
             out["answered_question"] = local(text, src is not None)["message"]
-        if prior:
+        if prior and card["state"] != "clarify":
             with self.lock:
                 self.drafts.pop(product_source, None)
         if card.get("gap"):
@@ -1164,7 +1243,10 @@ class Desk:
                 and not out.get("io_trial")
             ):
                 auto_proposal = self.prepare_study(out["save_key"])
-            if auto_proposal:
+            if auto_proposal and auto_proposal.get("layers") in board_layers.MULTILAYER:
+                out["layer_proposal"] = auto_proposal
+                out["design_note"] = "模型建议多层板，请先核对层数与叠层假设。"
+            elif auto_proposal:
                 manual = auto_proposal["ticket"]
                 out["auto_study"] = auto_proposal["type"]
                 with self.lock:
@@ -1183,12 +1265,9 @@ class Desk:
             ticket = ("auto." if auto_draw else "") + secrets.token_urlsafe(24)
             if auto_draw:
                 out["auto_draw"] = True
-            with self.lock:
-                if len(self.drafts) >= 16:
-                    self.drafts.pop(next(iter(self.drafts)))
-                # Advisory notes are neither design inputs nor durable approval fields.
-                card.pop("advice", None)
-                self.drafts[ticket] = (card, src, time.monotonic())
+            # Advisory notes are neither design inputs nor durable approval fields.
+            card.pop("advice", None)
+            self._store_preview(ticket, card, src)
             out["ticket"] = ticket
         return out
 
@@ -1200,7 +1279,7 @@ class Desk:
         if (
             not old
             or ticket.startswith("auto.")
-            or time.monotonic() - old[2] > 1800
+            or time.monotonic() - old[2] > MANUAL_TTL
             or old[0].get("schema") != "station.draft/1"
             or options is None
         ):
@@ -1245,7 +1324,7 @@ class Desk:
             text = clean(text)
             if architecture.is_execution(text.rsplit("；补充：", 1)[-1]):
                 raise ValueError
-            chunks = [text[i : i + 90].strip() for i in range(0, len(text), 90)]
+            chunks = re.split(r"(?<=[。！？；;!?])", text)
             # Keep literal excerpts, not invented user choices or a reused model plan.
             # Naming quoted controllers lets alignment distinguish a missing part
             # from a requirement that was carried through to the parts search.
@@ -1256,7 +1335,7 @@ class Desk:
                 {
                     "blocks": [
                         {
-                            "name": ("原话 · " + " / ".join(controllers))[:90]
+                            "name": ("原话 · " + " / ".join(controllers))
                             if i == 0 and controllers
                             else f"原话 · 第 {i + 1} 段",
                             "kind": "other",
@@ -1304,12 +1383,6 @@ class Desk:
     def _remember(self, card, *, attempts=(), system=None, previous_hardware=None):
         key = secrets.token_urlsafe(24)
         with self.lock:
-            if len(self.concepts) >= 16:
-                oldest = next(iter(self.concepts))
-                self.concepts.pop(oldest)
-                self.selection_history.pop(oldest, None)
-                self.choice_hints.pop(oldest, None)
-                self.system_records.pop(oldest, None)
             self.concepts[key] = card
             # A clarification between two viable plans must not erase the
             # tentative part. Do not expose it as a current design or save it.
@@ -1322,7 +1395,7 @@ class Desk:
             if system and system.get("devices"):
                 self.system_records[key] = deepcopy(system)
             if attempts:
-                self.selection_history[key] = attempts[-3:]
+                self.selection_history[key] = list(attempts)
         return key
 
     @design_action
@@ -1384,7 +1457,7 @@ class Desk:
         ):
             raise Notice("请检查选型分类和查询方式。")
         try:
-            text = part_selection.words(text, 240)
+            text = part_selection.words(text)
             policy = modes.active.get()
             mode, options, records = _active_preferences.get()
             key = part_selection.query_key(category, text, policy)
@@ -1425,8 +1498,6 @@ class Desk:
                         part_selection.receipt(category, key, item),
                     )
                     item["selection_ticket"] = ticket
-                while len(self.part_offers) > 64:
-                    self.part_offers.pop(next(iter(self.part_offers)))
             return {"reused": False, "items": items, "calls": calls}
         except providers.ProviderError as exc:
             raise Notice(
@@ -1511,7 +1582,10 @@ class Desk:
         ) + "尚未绘制 PCB，不能下单。"
         # The read-only design is not an executable or signed drawing recipe.
         outline = architecture.outline(
-            card["description"], card["provider"], card["architecture"]["plan"]
+            card["description"],
+            card["provider"],
+            card["architecture"]["plan"],
+            direct=False,
         )
         return {
             "system_design": design,
@@ -1535,7 +1609,20 @@ class Desk:
                 )
                 source = selection["save_key"]
                 rows = selection["parts"]["results"]
-                count = len(design_agent.inventory(rows))
+                library = design_agent.inventory(rows)
+                with self.lock:
+                    text = self.concepts[source]["description"]
+                required = design_agent.specified_parts(text, rows, library)
+                if missing := [
+                    name for name, choices in required.items() if not choices
+                ]:
+                    return {
+                        **selection,
+                        "design_note": "查库未能核实指定型号 "
+                        + "、".join(missing)
+                        + "，未自动换料或绘图。请核对料号或指定可用的替代料。",
+                    }
+                count = len(library)
                 if count > score:
                     best, score = selection, count
                 if not selection["delivery"]["study"] or count != len(rows):
@@ -1622,6 +1709,7 @@ class Desk:
             original["description"],
             original["provider"],
             original["architecture"]["plan"],
+            direct=False,
         )
         if card is None:
             raise Notice("请重新打开系统方案。")
@@ -1686,9 +1774,7 @@ class Desk:
                 raise Notice("测量条件不符，请重新确认方案。") from None
             if for_design:
                 raise InvalidDesign("零件清单缺少完整型号或模块编号。") from None
-            raise Notice(
-                "请检查模块，输入 1–4 个不同的型号或立创编号，用空格隔开。"
-            ) from None
+            raise Notice("请检查模块，输入不同的型号或立创编号，用空格隔开。") from None
         if not items:
             if for_design:
                 raise InvalidDesign("选型清单为空，需要互补的实际器件。")
@@ -1701,7 +1787,9 @@ class Desk:
                 )
         try:
             with writer(self.projects):
-                snapshot = parts.lookup(self.projects.parent / "part-lookups", items)
+                snapshot = parts.lookup_design(
+                    self.projects.parent / "part-lookups", items
+                )
             record = {
                 "owner": fingerprint(card),
                 "provider": "measurement"
@@ -1755,6 +1843,7 @@ class Desk:
     @staticmethod
     def _read_idea(path):
         card = read(path / "decision.json")
+        require_design_source(card, path)
         if (
             fingerprint(card) != read(path / "brief.json")["digest"]
             or card["kind"] != "idea"
@@ -1765,7 +1854,8 @@ class Desk:
 
     @staticmethod
     def _verified_outline(raw):
-        # Cached and saved versions share the same path; never trust a prior graph.
+        # Always check cached and saved versions before reusing a plan.
+        require_design_source(raw)
         card = dict(raw)
         assignments = card.pop("io_labels", None)
         io_record = card.pop("io_record", None)
@@ -1777,12 +1867,21 @@ class Desk:
             raise Notice("接线缺少器件依据。")
         try:
             verified = architecture.outline(
-                card["description"], card["provider"], card["architecture"]["plan"]
+                card["description"],
+                card["provider"],
+                card["architecture"]["plan"],
+                direct=False,
             )
             if verified and "hardware" in card:
                 verified["hardware"] = hardware_design.validate(
                     card["description"], card["hardware"], policy=False
                 )
+            # Old saved outlines used a six-name summary. Accept only an exact
+            # legacy match, and retain its digest for attached lookup receipts.
+            if verified and fingerprint(verified) != fingerprint(card):
+                names = verified["brief"]["blocks"]
+                if len(names) > 6 and len(names) <= 8:
+                    verified["brief"]["blocks"] = names[:6]
             if not verified or fingerprint(verified) != fingerprint(card):
                 raise Notice("系统方案记录不一致。")
             if io_record is not None:
@@ -1891,11 +1990,7 @@ class Desk:
             RuntimeError,
             OSError,
         ) as exc:
-            detail = (
-                str(exc)[:300]
-                if type(exc) is ValueError
-                else "原生工程或器件证据不足。"
-            )
+            detail = str(exc) if type(exc) is ValueError else "原生工程或器件证据不足。"
             raise Notice("整机复核未通过，已保留底稿，未绘图。" + detail) from None
         result.pop("proposal")
         return result
@@ -1905,6 +2000,8 @@ class Desk:
         """Internal compiler only. start(ticket) remains explicit."""
         from . import electrical, system_study, unused_pins
 
+        if 2 not in board_layers.options(design["description"]):
+            raise ValueError("整机专用布局只支持双层。请按指定层数使用通用逐脚设计。")
         if not modes.permitted("draw") or not modes.permitted("parts") or not has_eda():
             raise Notice("本机绘图不可用。")
 
@@ -1967,16 +2064,15 @@ class Desk:
         ticket = secrets.token_urlsafe(24)
         spec = card["spec"]
 
-        with self.lock:
-            if len(self.drafts) >= 16:
-                self.drafts.pop(next(iter(self.drafts)))
-            self.drafts[ticket] = (deepcopy(card), None, time.monotonic())
+        self._store_preview(ticket, deepcopy(card))
         return {
             "ticket": ticket,
             "proposal": spec,
             "title": spec["title"],
             "type": spec["type"],
             "parts": len(board["parts"]),
+            "pages": len(board["pages"]),
+            "live_unavailable": SYSTEM_DRAWING_NOTICE,
             "notes": native_design.notes(spec),
             "connections": [
                 f"{p['ref']} · {p['mpn']}："
@@ -2048,7 +2144,7 @@ class Desk:
             return result
         except optional_outputs.ERRORS as exc:
             detail = (
-                str(exc)[:220]
+                str(exc)
                 if isinstance(exc, ValueError)
                 else "请先核对原版资料包和检查记录。"
             )
@@ -2072,6 +2168,13 @@ class Desk:
             raise Notice("请重新打开设计草案。")
         verified = self._verified_outline(raw)
         require_alignment(verified)
+        layers = board_layers.requested(verified["description"])
+        if layers == board_layers.UNRESOLVED:
+            raise Notice("请先明确 PCB 铜层数，再重新预览。")
+        if board_layers.needs_multilayer(verified["description"]) and (
+            not provider or controls
+        ):
+            raise Notice("多层板需根据查库结果和实际接线生成。请先选型并核对整板连接。")
         spec = study_for(verified)
         if not spec:
             raise Notice("请确认原需求或查库结果后再生成。")
@@ -2149,6 +2252,15 @@ class Desk:
                 if missing:
                     reason += "查库未确认可用：" + "、".join(missing) + "。"
                 raise self._connection_issue(source, provider, reason) from None
+        choice = spec.get("layer_choice")
+        if choice:
+            if choice["count"] not in board_layers.options(verified["description"]):
+                raise Notice("模型层数与需求冲突，未提交绘图。")
+            layers = choice["count"]
+        if layers in board_layers.MULTILAYER:
+            if spec["type"] != "graph":
+                raise Notice("当前电路不能按指定层数生成，未提交绘图。")
+            spec = {**spec, "copper_layers": layers}
         try:
             proposal = native_design.compose(spec)
         except layout_rules.LayoutError as exc:
@@ -2162,15 +2274,47 @@ class Desk:
             "context": raw,
             **({"input_lookup": snapshot} if controls else {}),
         }
+        return self._study_preview(card, proposal)
+
+    @design_action
+    def adjust_study(self, name, expected_version, text, work_mode=modes.TUNE):
+        if work_mode != modes.TUNE or not modes.permitted("draw") or not has_eda():
+            raise Notice("请在微调模式下启用绘图并连接嘉立创 EDA。")
+        if not isinstance(name, str) or not name.startswith("study-"):
+            raise Notice("请打开已核对的 PCB 初版。")
+        path = self.resolve(name)
+        try:
+            card = board_edit.revision(path, expected_version, text)
+            proposal = native_design.compose(card["spec"])
+        except layout_rules.LayoutError as exc:
+            raise Notice(str(exc)) from None
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            OverflowError,
+        ):
+            raise Notice(
+                "原版、摆位或回读记录有变化，无法应用。请重新打开完整工程。"
+            ) from None
+        return self._study_preview(card, proposal, path)
+
+    def _study_preview(self, card, proposal, source=None):
+        spec = card["spec"]
+        choice = spec.get("layer_choice")
         ticket = secrets.token_urlsafe(24)
-        with self.lock:
-            if len(self.drafts) >= 16:
-                self.drafts.pop(next(iter(self.drafts)))
-            self.drafts[ticket] = (card, None, time.monotonic())
+        self._store_preview(ticket, card, source)
         return {
             "ticket": ticket,
+            **native_design.test_project_status(card),
+            **({"edit": card["edit"]} if card.get("edit") else {}),
             "title": spec["title"],
             "type": spec["type"],
+            "pending_pins": native_design.open_pins(spec)
+            if spec["type"] == "graph" and not proposal.get("declaredNC")
+            else [],
             "connections": [
                 f"{p['ref']} · {p['mpn']}："
                 + "，".join(n + "→" + net for n, net in p["pins"].items() if net)
@@ -2178,11 +2322,21 @@ class Desk:
                 if "pins" in p
             ],
             "parts": len(proposal["parts"]),
+            "pages": len(proposal["pages"]),
             "board_mm": proposal["board_mm"],
-            "notes": native_design.notes(spec),
+            **(
+                {
+                    "layers": choice["count"],
+                    "suggested_layers": choice["source"] == "model",
+                    "layer_reason": choice["reason"],
+                }
+                if choice
+                else {}
+            ),
+            "notes": native_design.notes(spec, include_layer_choice=False),
             "usage": design_agent.usage(spec),
             "off_target": any(
-                x["deviation"] > 0.1 for x in spec.get("calculations", [])
+                nominal.outside_tolerance(x) for x in spec.get("calculations", [])
             ),
         }
 
@@ -2219,19 +2373,18 @@ class Desk:
             raise Notice("没有明确的独立输入信号，未创建工程。")
         card = modules.card_for(text, "interface", spec, context=raw)
         ticket = secrets.token_urlsafe(24)
-        with self.lock:
-            if len(self.drafts) >= 16:
-                self.drafts.pop(next(iter(self.drafts)))
-            self.drafts[ticket] = (card, None, time.monotonic())
+        self._store_preview(ticket, card)
         return {"ticket": ticket, "proposal": card["proposal"]}
 
     def resume_idea(self, name, expected_version):
         """Resume the reviewed system independently of its partial board, with no LLM."""
         if isinstance(name, str) and name.startswith("study-"):
             path = self.resolve(name)
-            if not expected_version or not self.result(name, expected_version).get(
-                "study"
-            ):
+            if not expected_version:
+                raise Notice("请先重开 PCB 初版。")
+            result = self.result(name, expected_version)
+            require_design_source(result, path)
+            if not result.get("study"):
                 raise Notice("请先重开 PCB 初版。")
             decision = read(path / "decision.json")
             raw = decision["context"]
@@ -2263,8 +2416,10 @@ class Desk:
         if not isinstance(name, str) or not name.startswith("interface-"):
             raise Notice("请从已核对的信号子板恢复整机草案。")
         path = self.resolve(name)
+        require_design_source(path=path)
         status = modules.status(path)
         saved = read(path / "decision.json")
+        require_design_source(saved)
         if (
             status["state"] != "review"
             or status["version"] != expected_version
@@ -2328,10 +2483,7 @@ class Desk:
             "approval": fingerprint(design),
             "original": raw,
         }
-        with self.lock:
-            if len(self.drafts) >= 16:
-                self.drafts.pop(next(iter(self.drafts)))
-            self.drafts[ticket] = (proposal, None, time.monotonic())
+        self._store_preview(ticket, proposal)
         return {**active_sheet.summary(design), "ticket": ticket}
 
     @design_action
@@ -2362,10 +2514,7 @@ class Desk:
         ticket = secrets.token_urlsafe(24)
         brief["pad_approval"] = plan.pop("approval")
         card = {"kind": "pads", "description": raw["description"], "brief": brief}
-        with self.lock:
-            if len(self.drafts) >= 16:
-                self.drafts.pop(next(iter(self.drafts)))
-            self.drafts[ticket] = (card, None, time.monotonic())
+        self._store_preview(ticket, card)
         return {**plan, "ticket": ticket}
 
     def board_study(self, source, options, approval=None):
@@ -2373,6 +2522,7 @@ class Desk:
         if not isinstance(source, str) or not source.startswith("pads-"):
             raise Notice("请先打开已核对的 PCB 副本。")
         path = self.resolve(source)
+        require_design_source(path=path)
         try:
             with writer(self.projects) if approval is not None else nullcontext():
                 card = self._sheet_result(path, source)
@@ -2399,6 +2549,7 @@ class Desk:
         if not isinstance(source, str) or not source.startswith("pads-"):
             raise Notice("请从已保存的 PCB 预排开始。")
         path = self.resolve(source)
+        require_design_source(path=path)
         try:
             with writer(self.projects) if approval is not None else nullcontext():
                 card = self._sheet_result(path, source)
@@ -2436,6 +2587,7 @@ class Desk:
         if not has_eda():
             raise Notice("请先配置嘉立创 EDA 专业版 CLI。")
         path = self.resolve(source)
+        require_design_source(path=path)
         try:
             original = self._sheet_result(path, source)
             plan = placement.proposal(path, original, review_id)
@@ -2458,10 +2610,7 @@ class Desk:
             "review_id": review_id,
             "approval": plan["approval"],
         }
-        with self.lock:
-            if len(self.drafts) >= 16:
-                self.drafts.pop(next(iter(self.drafts)))
-            self.drafts[ticket] = (record, None, time.monotonic())
+        self._store_preview(ticket, record)
         return {
             "ticket": ticket,
             "choices": plan["plan"]["choices"],
@@ -2472,6 +2621,7 @@ class Desk:
         }
 
     def _layout_plan(self, path, record):
+        require_design_source(record, path)
         if (
             path.resolve() != path
             or record.get("kind") != "layout"
@@ -2525,6 +2675,7 @@ class Desk:
         ):
             raise Notice("请指定已核对的独立布局。")
         record = read(parent / "decision.json")
+        require_design_source(record, parent)
         if not isinstance(record["source"], str) or not RUN.fullmatch(record["source"]):
             raise Notice("布局依据无效。")
         base = parent / "basis" / record["source"]
@@ -2561,10 +2712,7 @@ class Desk:
             "approval": plan["approval"],
         }
         ticket = secrets.token_urlsafe(24)
-        with self.lock:
-            if len(self.drafts) >= 16:
-                self.drafts.pop(next(iter(self.drafts)))
-            self.drafts[ticket] = (record, None, time.monotonic())
+        self._store_preview(ticket, record)
         return {
             "ticket": ticket,
             "segments": len(plan["paths"]["lines"]),
@@ -2602,6 +2750,7 @@ class Desk:
         return {"state": "review", "message": "布线副本重开核对通过，仍需制造检查。"}
 
     def _verified_route(self, path, record):
+        require_design_source(record, path)
         source = record["source"]
         if not isinstance(source, str) or not RUN.fullmatch(source):
             raise Notice("布线依据异常。")
@@ -2634,10 +2783,7 @@ class Desk:
         ):
             raise Notice("原工程或布线记录未通过复核，不能导出。") from None
         ticket = secrets.token_urlsafe(24)
-        with self.lock:
-            if len(self.drafts) >= 16:
-                self.drafts.pop(next(iter(self.drafts)))
-            self.drafts[ticket] = (record, None, time.monotonic())
+        self._store_preview(ticket, record)
         return {
             "ticket": ticket,
             "choices": report["choices"],
@@ -2682,7 +2828,7 @@ class Desk:
             if not self._layout_result(path, path.name).get("fabrication"):
                 raise Notice("制造记录未通过保存后复核，不能使用。")
         except ValueError as exc:
-            raise Notice("制造文件未通过复核：" + str(exc)[:180]) from None
+            raise Notice("制造文件未通过复核：" + str(exc)) from None
         except (
             OSError,
             KeyError,
@@ -2841,7 +2987,7 @@ class Desk:
                 pads = pcb_import.restore(path, card, brief)
                 if pads["errors"]:
                     ep = "、".join(
-                        dict.fromkeys(str(e["object"]) for e in pads["errors"][:5])
+                        dict.fromkeys(str(e["object"]) for e in pads["errors"])
                     )
                     return {
                         "id": name,
@@ -2937,7 +3083,9 @@ class Desk:
         return {"ticket": replacement}
 
     @design_action
-    def start(self, ticket, automatic=False, *, pcb_files=False):
+    def start(self, ticket, automatic=False, live=False, *, pcb_files=False):
+        if type(live) is not bool:
+            raise Notice("请选择绘图窗口。")
         if not modes.permitted("draw"):
             raise Notice("当前模式未启用工程绘制，可在设置的工作模式中开启。")
         if (
@@ -2960,9 +3108,23 @@ class Desk:
                 raise Notice("收到的 PCB 资料正在独立复验，请等待本次只读会话结束。")
             if not has_eda():
                 raise Notice("请在「设置 → 本机工具」中搜索或选择嘉立创 EDA 专业版。")
-            record = self.drafts.pop(ticket, None) if isinstance(ticket, str) else None
-            if not record or time.monotonic() - record[2] > (30 if automatic else 1800):
+            record = self.drafts.get(ticket) if isinstance(ticket, str) else None
+            if not record or time.monotonic() - record[2] > (
+                AUTO_TTL if automatic else MANUAL_TTL
+            ):
+                if record:
+                    del self.drafts[ticket]
                 raise Notice("这次确认已使用或过期，请在工程列表中检查，或重新预览。")
+            if live and (
+                record[0].get("spec", {}).get("connection_source") == "system"
+                or "pcb_revision" in record[0]
+            ):
+                raise Notice(SYSTEM_DRAWING_NOTICE)
+            del self.drafts[ticket]
+            if record[0].get("edit") and (
+                modes.active.get()["base"] != modes.TUNE or automatic
+            ):
+                raise Notice("请在微调模式下人工确认此改版。")
             if "pcb_revision" in record[0] and (automatic or pcb_files is not True):
                 raise Notice("改板须明确确认重新生成工程和 PCB 评审资料。")
             if type(pcb_files) is not bool or (
@@ -2996,13 +3158,19 @@ class Desk:
                 "state": "building",
                 "id": name,
                 "stage": "validate",
+                **native_design.test_project_status(record[0]),
                 "description": record[0]["description"],
                 **({"outputs": record[0]["outputs"]} if "outputs" in record[0] else {}),
                 **({"pcb_files": True} if pcb_files else {}),
                 **pcb_revision.progress(record[0]),
                 "message": "正在核对确认的方案和原版。",
             }
-            result = self.job
+            self.live = (
+                collaboration.LiveDrawing(name)
+                if live and record[0].get("kind") != "fab"
+                else None
+            )
+            result = self._job_view()
             threading.Thread(
                 target=copy_context().run,
                 args=(self._generate, name, *record[:2]),
@@ -3021,6 +3189,7 @@ class Desk:
                     "id": name,
                     "state": data["state"],
                     "stage": stage,
+                    **native_design.test_project_status(card),
                     "description": card["description"],
                     **({"outputs": card["outputs"]} if "outputs" in card else {}),
                     **({"pcb_files": True} if card.get("pcb_files") else {}),
@@ -3035,10 +3204,21 @@ class Desk:
                         if data.get(key)
                     },
                     "message": data["message"],
+                    **(
+                        {"recovery_folder": True}
+                        if live
+                        and data["state"] in ("interrupted", "failed")
+                        and (self.projects / name).is_dir()
+                        and (self.projects / name).resolve() == self.projects / name
+                        else {}
+                    ),
                 }
 
+        live = self.live
         try:
-            with writer(self.projects):
+            with writer(self.projects), live.bind() if live else nullcontext():
+                if src is not None:
+                    require_design_source(path=src)
                 if card.get("kind") == "product":
                     try:
                         data = product.build(
@@ -3060,6 +3240,28 @@ class Desk:
                             "message": f"{label}未完成，已保留需求。本次未签发交付结果，也未重复提交。",
                         }
                 elif card.get("kind") == "study":
+                    if card.get("edit"):
+                        try:
+                            verified = board_edit.revision(
+                                self.resolve(card["source"]["id"]),
+                                card["source"]["version"],
+                                card["edit"]["request"],
+                            )
+                            if src != self.resolve(card["source"]["id"]) or fingerprint(
+                                verified
+                            ) != fingerprint(card):
+                                raise ValueError
+                        except (
+                            OSError,
+                            ValueError,
+                            KeyError,
+                            TypeError,
+                            AttributeError,
+                            OverflowError,
+                        ):
+                            raise Notice(
+                                "确认后原版或摆位记录已变化，已停止，未绘制副本。"
+                            ) from None
                     path = self.projects / name
                     if revision := card.get("pcb_revision"):
                         original = self.resolve(revision["steps"][-1]["source"])
@@ -3137,6 +3339,16 @@ class Desk:
                     )
         except (ResourceTimeout, IncompleteTemplate) as e:
             data = {"state": "interrupted", "message": str(e)}
+        except collaboration.Handoff:
+            data = {
+                "state": "interrupted",
+                "message": (live.reason if live and live.disconnected else "")
+                + (
+                    "已停止绘图，LCEDA 窗口交给你。请自行保存需要的编辑。本次未签发复核结果。"
+                    if live and live.opened
+                    else "已停止，未继续绘图。"
+                ),
+            }
         except (Notice, layout_rules.LayoutError, WriterBusy) as e:
             data = {"state": "failed", "message": str(e)}
         except Exception:  # noqa: BLE001 - a native save can still be pending
@@ -3149,7 +3361,99 @@ class Desk:
                 )
                 or "无法确认是否保存。请检查原版和工程目录，不要重复提交。",
             }
+        if live:
+            live.finish(data["state"] == "review")
         update(data)
+
+    def _job_view(self):
+        return (
+            {**self.job, "live": self.live.status(touch=True)}
+            if self.live
+            else self.job
+        )
+
+    def drawing_control(self, name, revision, action):
+        with self.lock:
+            if (
+                not self.live
+                or self.live.job != name
+                or self.job["state"] != "building"
+            ):
+                raise Notice("当前没有可接管的绘图窗口。")
+            try:
+                return self.live.command(revision, action)
+            except ValueError as exc:
+                raise Notice(str(exc)) from None
+
+    @design_action
+    def drawing_question(self, name, text, provider):
+        """Advisory only. No tickets, project records, files or tool calls."""
+        with self.lock:
+            if (
+                not self.live
+                or self.live.job != name
+                or self.job["state"] != "building"
+            ):
+                raise Notice("本次绘图已经结束。")
+            live = self.live
+            stage = self.job["stage"]
+        if (
+            not isinstance(text, str)
+            or not text.strip()
+            or not isinstance(provider, str)
+            or not provider
+        ):
+            raise Notice("请选择模型并填写问题。")
+        try:
+            check_private_input(text)
+        except ValueError as exc:
+            raise Notice(str(exc)) from None
+
+        def parse(data):
+            if (
+                not isinstance(data, dict)
+                or set(data) != {"answer"}
+                or not isinstance(data["answer"], str)
+                or not data["answer"].strip()
+            ):
+                raise ValueError("无效回答。")
+            return data["answer"].strip()
+
+        if not live.asking.acquire(blocking=False):
+            raise Notice("请等待上一条回答。")
+        try:
+            with self._connection(provider), providers.time_budget(provider, 45):
+                answer, _ = providers.request(
+                    provider,
+                    {
+                        "question": text.strip(),
+                        "stage": stage,
+                        "phase": live.status()["phase"],
+                    },
+                    providers.credential(provider),
+                    prompt=(
+                        "你是 ALECE 的绘图问答助手。只能解释和建议，无权操作 LCEDA、批准或修改设计。"
+                        "你只看到问题和当前绘图阶段，不能假装已读工程、做了修改或通过了复核。"
+                        "drawing 时提示先点接管，等待暂停。paused 时用户已接管，不必再点接管，完成后点读取改动。"
+                        "review 时提示核对改动，只有界面提供继续按钮时才可确认继续。ready 时可选择关闭窗口并复核或保留窗口。"
+                        '用提问者的语言简短回答，输出 JSON 对象 {"answer":"回答"}。'
+                    ),
+                    parse=parse,
+                    schema={
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["answer"],
+                        "properties": {"answer": {"type": "string"}},
+                    },
+                    name="drawing_question",
+                )
+        except providers.ProviderError as exc:
+            raise Notice(
+                PROVIDER_NOTICES.get(exc.reason, "未取得回答，绘图状态不变。")
+            ) from None
+        finally:
+            live.asking.release()
+        return {"answer": answer}
 
     def progress(self, name):
         with self.lock:
@@ -3163,8 +3467,8 @@ class Desk:
                 )
             ):
                 if self.job["state"] != "building" or self.job_started is None:
-                    return self.job
-                current = dict(self.job)
+                    return self._job_view()
+                current = dict(self._job_view())
                 current["elapsed_seconds"] = max(
                     0, int(time.monotonic() - self.job_started)
                 )
@@ -3182,6 +3486,7 @@ class Desk:
             result = self.result(name)
             return {
                 "id": name,
+                **native_design.test_project_status(result),
                 "state": "review" if result.get("audit") else "failed",
                 "message": result["message"],
             }
@@ -3189,6 +3494,7 @@ class Desk:
             result = self.result(name)
             return {
                 "id": name,
+                **native_design.test_project_status(result),
                 "state": "review" if result.get("study") else "failed",
                 "message": result.get("message", "已重开 PCB 初版。"),
             }
@@ -3227,6 +3533,8 @@ class Desk:
                 continue
             try:
                 path = self.resolve(candidate)
+                if native_design.is_test_project(path=path):
+                    continue
                 if read(path / "complete.json")["core"] != source["manifest"]:
                     continue
                 prior = station.status(path)
@@ -3478,9 +3786,18 @@ class Desk:
 
     def result(self, name, expected_version=None):
         path = self.resolve(name)
+        data = self._result(path, name, expected_version)
+        flags = native_design.test_project_status(data, path)
+        if flags:
+            data = {**data, **flags}
+            if data.get("state") == "failed":
+                data["message"] = native_design.TEST_NOTICE + data.get("message", "")
+        return data
+
+    def _result(self, path, name, expected_version):
         with self.lock:
             if self.job and self.job["id"] == name and self.job["state"] == "building":
-                return self.job
+                return self._job_view()
         kind = name.partition("-")[0]
         if kind == "product":
             try:
@@ -3753,6 +4070,7 @@ ROUTES = {
         "rebuild_pcb_package",
         "preflight_folder",
         "prepare_study",
+        "adjust_study",
         "resume_idea",
         "prepare_sheet",
         "prepare_pads",
@@ -3762,6 +4080,8 @@ ROUTES = {
         "board_study",
         "review_board",
         "start",
+        "drawing_control",
+        "drawing_question",
         "progress",
         "result",
         "folder",
@@ -3889,14 +4209,13 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     self.server.pcb_inspection.release()
                 return self.reply(200, data)
-            if (
-                not 0
-                < size
-                <= {"/api/inspect_pcb": 18_000_000, "/api/configure": 65536}.get(
-                    self.path, 8192
+            # Use the same bounded JSON budget as the model transport for text
+            # and settings. PCB upload has a separate file and escaping budget.
+            budget = 18_000_000 if self.path == "/api/inspect_pcb" else providers.LIMIT
+            if size <= 0 or size > budget:
+                raise Notice(
+                    f"本地请求为空或超过 {budget:,} 字节的接收预算，请分批提交。"
                 )
-            ):
-                raise Notice("请缩短输入后再试。")
             params = json.loads(self.rfile.read(size))
             self.server.touch()
             data = action(self.server.desk, **params)
@@ -4030,11 +4349,50 @@ def _desktop(app, webview):
         easy_drag=False,
         background_color="#006833",
     )
+    previous = None
 
     def frame(command):
+        nonlocal previous
         hwnd = c_void_p(window.native.Handle.ToInt64())
         user = windll.user32
         maximized = bool(user.IsZoomed(hwnd))
+        if command in ("compact", "workbench"):
+            from System import Action
+            from System.Drawing import Rectangle, Size
+            from System.Windows.Forms import FormWindowState, Screen
+
+            def resize():
+                nonlocal previous
+                form = window.native
+                area = Screen.FromHandle(form.Handle).WorkingArea
+                if command == "compact" and previous is None:
+                    previous = (
+                        form.RestoreBounds if maximized else form.Bounds,
+                        form.MinimumSize,
+                        form.TopMost,
+                        maximized,
+                    )
+                    form.WindowState = FormWindowState.Normal
+                    # Older WinForms builds can report 96 even on a scaled monitor.
+                    dpi = getattr(user, "GetDpiForWindow", lambda _: 0)(hwnd)
+                    scale = max(1, (dpi or getattr(form, "DeviceDpi", 96)) / 96)
+                    form.MinimumSize = Size(round(350 * scale), round(430 * scale))
+                    w = min(round(430 * scale), area.Width)
+                    h = min(round(720 * scale), area.Height - 24)
+                    form.Bounds = Rectangle(area.Right - w - 12, area.Top + 12, w, h)
+                    form.TopMost = True
+                elif command == "workbench" and previous is not None:
+                    bounds, minimum, pinned, was_maximized = previous
+                    form.WindowState = FormWindowState.Normal
+                    form.TopMost = pinned
+                    form.MinimumSize = minimum
+                    form.Bounds = bounds
+                    if was_maximized:
+                        form.WindowState = FormWindowState.Maximized
+                    previous = None
+
+            window.native.Invoke(Action(resize))
+            return previous is not None
         if command == "drag":
             from System import Action
 
@@ -4069,5 +4427,7 @@ def _desktop(app, webview):
     try:
         webview.start(gui="edgechromium", icon=str(ASSETS / "alece.ico"))
     finally:
+        if app.desk.live:
+            app.desk.live.stop()
         app.shutdown()
         worker.join()

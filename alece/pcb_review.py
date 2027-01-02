@@ -6,9 +6,10 @@ import sys
 from hashlib import sha256
 from pathlib import Path
 
-from .board_rules import JLC, check, evaluate, num, sequence, text
+from . import project_use
+from .board_rules import BOARD_BYTES, JLC, check, evaluate, num, sequence, text
 
-MAX_BOARD = 12_000_000
+MAX_BOARD = BOARD_BYTES
 MAX_RULES = 512_000
 
 
@@ -79,10 +80,9 @@ def measured_pad(p, ref, gaps):
         p.get("layer") in (1, 2) if p["hole"] is None else p.get("layer") == 12
     )
     if not valid_layer:
-        if len(gaps) < 100:
-            gaps.append(
-                f"{ref}.{number} 的层与孔信息不一致或不完整，请核对原生钻孔和飞针文件。"
-            )
+        gaps.append(
+            f"{ref}.{number} 的层与孔信息不一致或不完整，请核对原生钻孔和飞针文件。"
+        )
         return unknown
     centered = None
     if p.get("dx") is not None and p.get("dy") is not None:
@@ -121,7 +121,7 @@ def observed(o):
         ref = text(a["Designator"])
         check(ref not in props, "回读位号重复。")
         props[ref] = a
-    for c in sequence(o["placed"], 20000):
+    for c in sequence(o["placed"]):
         ref = c["ref"]
         check(ref in props, "放置记录缺少对应器件。")
         part = {"ref": ref, "pads": []}
@@ -199,17 +199,21 @@ def review(raw, config=None, *, candidate=False, name=None):
     )
     data = raw.decode("utf-8-sig")
     source = "alece.pcb/1"
+    testing = False
     if "||" in data.partition("\n")[0] and "DOCHEAD" in data.partition("\n")[0]:
         from .eda.native_pcb import decode
 
         b = decode(data)
+        testing = project_use.marked_board(raw)
         source = "LCEDA .epcb2"
     else:
         b = parse(data)
+        testing = project_use.is_test_project(b)
         if type(b) is not dict or "schema" not in b:
             b = observed(b)
             source = "LCEDA observe"
-    return _report(b, raw, source, config, candidate, name)
+    report = _report(b, raw, source, config, candidate, name)
+    return project_use.mark_report(report) if testing else report
 
 
 def _report(b, raw, source, config, candidate, name):
@@ -277,7 +281,7 @@ def review_project(core, config=None, *, candidate=False, name=None):
         # Older versions recorded either net pairs alone or pads without a stack.
         # A current snapshot that fails verification must not trigger fallback.
         if "pad_geometry_version" in data or not boards:
-            return _report(
+            return project_use.test_project_status(data, core) | _report(
                 observed(data),
                 raw,
                 "LCEDA CLI · 已保存的工程回读",
@@ -288,7 +292,11 @@ def review_project(core, config=None, *, candidate=False, name=None):
     board = boards[0][1]
     check(board.resolve() == board, "请选择本地原件。")
     result = review(load(board, MAX_BOARD), config, candidate=candidate, name=name)
-    return result | {"source": "LCEDA .epcb2 · 旧版工程缺少完整回读"}
+    return (
+        result
+        | {"source": "LCEDA .epcb2 · 旧版工程缺少完整回读"}
+        | project_use.test_project_status(path=core)
+    )
 
 
 def run(argv=None):
@@ -305,6 +313,7 @@ def run(argv=None):
         result = review(
             load(args.file, MAX_BOARD), cfg, candidate=args.jlc_2l, name=args.file.name
         )
+        result.update(project_use.test_project_status(path=args.file.parent))
         output = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False)
         if args.out:
             with args.out.open("x", encoding="utf8", newline="\n") as out:

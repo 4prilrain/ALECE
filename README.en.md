@@ -67,6 +67,16 @@ To create a new board, prepare a model endpoint and install and sign into LCEDA 
 3. **Generate the project.** Check **Settings → Local tools** for LCEDA Pro. If needed, browse to `lceda-pro.exe` and select **Apply**. Approve the plan with **生成电路板** (Generate board). Inspect the PCB, each schematic sheet and any unresolved issues.
 4. **Keep editing.** Choose **打开工程目录** (Open project folder). Copy the entire `project` directory and open the `.eprj3` in that copy. The index alone does not contain the drawings.
 
+**Current source build.** Standard mode helps beginners combine ready-made modules on a carrier board. Professional mode starts from chips and support circuits for a complete board. For general pin-level designs, the model explains its choice of 2, 4, 6 or 8 copper layers unless you specify the count. Fine-tune mode replaces Teaching and can apply placement, rotation or layer changes to a new copy of a supported local design.
+
+Projects used in software acceptance checks are visibly labeled as test-only. They are neither physically validated nor trusted as inputs to later designs. The workbench blocks fine-tuning or resuming a design from a labeled test board. A `software_recorded` archive state means only that software checks were recorded.
+
+For pin-by-pin designs, use **实时绘图** (Live drawing) to watch LCEDA draw and **只看对话** (Chat only) for a compact view. Dedicated system layouts and dimension changes to an original system board run in the background. Select **接管** (Take over), wait for the paused state, edit, then select **读取改动** (Read edits). Review the differences before resuming. You can also leave the window open or allow it to close for independent verification. See the [drawing guide](docs/live-drawing.md) and [fixed-value audit](docs/hardcoded-values.md) in Chinese. Older downloads may differ.
+
+The current source preserves long requests, clarification answers and the selection history for the same draft and model. General designs query the catalog in batches and fit sheets to the space required by symbols, wires and labels. Incomplete searches are flagged. Review part identities, connections, board dimensions and copper layers before approving a drawing.
+
+Fine-tune accepts fractional angles. “把 R2 旋转 17.25 度” turns R2 counterclockwise by 17.25° from its current orientation. “把 R2 旋转到 17.25 度” sets its final orientation to 17.25°. Check the designator and the new position in the preview. Test projects cannot serve as the source for a revision.
+
 To reuse design preferences, open **Settings → Work modes → Custom mode**. For example, name a mode “Hand soldering” and add “Prefer hand-solderable parts and explain why.” Apply the settings, then select that mode in the chat composer.
 
 **Part selection in the current source (unreleased)**　Open **Settings → Preferred parts → Part selection agent**. Choose a category, enter the requirements and select **Select part** or **Expand category**. Review the catalog evidence and the separate model assessment, then add a part and apply the settings. Identical criteria can reuse that choice. Pro and Super modes can request an extra wiring or pin assignment check when needed. See the [admission criteria](docs/preferred-parts.md) and [DeepSeek results and limitations](docs/validation/2027-01-01/README.md) in Chinese.

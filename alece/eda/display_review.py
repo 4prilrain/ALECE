@@ -38,7 +38,7 @@ def _snapshot(project, drawing):
     sheets = drawing["sheetIds"]
     require(
         isinstance(sheets, list)
-        and 1 <= len(sheets) <= 16
+        and bool(sheets)
         and all(isinstance(uid, str) and uid for uid in sheets)
         and len(set(sheets)) == len(sheets)
         and project.resolve() == project,

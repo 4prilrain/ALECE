@@ -1,77 +1,114 @@
 "use strict";
-// Explanations are derived from the actual projection, not additional model calls.
-function lesson(d) {
-  const p = d.proposal,
-    a = d.analysis;
-  let title = "从使用效果倒推",
-    steps = [];
-  if (d.architecture) {
-    const { blocks, checks } = d.architecture.plan;
-    title = `读懂这 ${blocks.length} 个功能模块`;
-    steps = blocks
-      .slice(0, 3)
-      .map((b) => `${b.name}：输入是“${b.incoming}”，输出是“${b.outgoing}”。`);
-    steps.push(`验收就是检查结果是否符合预期。例如：${checks[0]}`);
-  } else if (p) {
-    title = "跟着信号读图";
-    if (a) {
-      const [net, ends] = Object.entries(a.nets)[0];
-      steps.push(
-        `同名网络表示电气相连。${net} 把 ${ends.join("、")} 连在一起；小数点后是脚号。`,
-      );
-      const example = [...a.points, ...(a.chords || [])].find(
-        (r, i) => i > 0 && r.slice(1).some((v, k) => v !== a.points[0][k + 1]),
-      );
-      if (example)
-        steps.push(
-          `${example[0]} 时，${a.outputs.map((n, i) => `${n} 从 ${a.points[0][i + 1]} V 变为 ${example[i + 1]} V`).join("，")}。这是理想直流试算，不是实测。`,
-        );
-    } else if (d.kind === "chain") {
-      steps.push(`信号按 ${p.functions.join(" → ")} 的顺序通过各级。`);
-      if (p.functions.includes("分压"))
-        steps.push(
-          "只看这一对等值电阻，空载分压比为 10 ÷ (10 + 10) = 1/2。接入后级后可能改变。",
-        );
-      if (p.functions.includes("低通"))
-        steps.push(
-          "单独的 1 kΩ 与 100 nF 滤波级，截止频率 1/(2πRC) ≈ 1.59 kHz。它不是整条信号链的实测带宽。",
-        );
-      if (p.functions.includes("高通"))
-        steps.push(
-          "单独的 100 nF 与 10 kΩ 高通级，截止频率 1/(2πRC) ≈ 159 Hz。整板频响还要考虑级间影响。",
-        );
-    } else if (d.kind === "keys")
-      steps.push(
-        `看第一路：${p.details[0]}。SW 表示开关，J 表示连接器。`,
-        "按下时输出接近地电位，这叫低电平有效。主控读到它以后，还需要固件把这个动作变成快捷键。",
-      );
-    else if (d.kind === "bus")
-      steps.push(
-        `从第一个外设开始：${p.details[0]}。`,
-        "I²C 总线让多个外设共用两条线。SCL 负责节拍，SDA 传数据。地址就像门牌号，重复时主控可能分不清它们。",
-      );
-    else if (p.allocated_ma != null)
-      steps.push(
-        `供电上限按 ${p.limit_ma} mA 设计，预留 ${p.allocated_ma} mA，相差 ${p.limit_ma - p.allocated_ma} mA。这是预算，不是实测余量。`,
-      );
-    steps.push(
-      `${p.board_mm.join(" × ")} mm，${p.parts} 件元件。${p.layers} 层指 PCB 内外有 ${p.layers} 层铜，不是 ${p.layers} 块板。`,
-    );
-    if (d.board)
-      steps.push(
-        `DRC 即设计规则检查。本版 ${d.board.checks.drc} 条，剩余飞线 ${d.board.checks.ratlines} 条。飞线表示还需要接通的连接，全部接通也不代表实物就能工作。`,
-      );
-  } else if (d.brief)
-    steps.push(
-      "把想法分成触发条件、要做的动作和可观察的结果。",
-      ...(d.architecture ? openQuestions(d) : d.brief.questions).slice(0, 1).map((q) => `先试着回答：${q}`),
-    );
-  if (!steps.length) return "";
-  return `<section class="mode-sheet lesson"><strong>${ic("learn")}${title}</strong><ol>${serialList(steps)}</ol>${d.board ? btn("tab", "对照原理图" + ic("arrow"), "link", "schematic") : ""}</section>`;
+function startSheet() {
+  const style = styleFor(workMode);
+  const pro = workMode === "pro", tuning = workMode === "tune";
+  const heading = tuning ? tr("修改已有设计", "Edit a design") : tr("新建设计", "New design");
+  const prompts = {
+    standard: tr(
+      [["想做什么", "希望它在什么情况下做什么？"], ["手头的模块", "已经有主控板、屏幕或传感器吗？"], ["底板要求", "怎么供电，装在哪里，需要留哪些接口？"]],
+      [["Goal", "What should it do, and when?"], ["Modules", "Any boards, displays or sensors on hand?"], ["Carrier board", "How will it get power, connect and fit?"]],
+    ),
+    pro: tr(
+      [["系统架构", "主控、存储、时钟、电源域和接口速率"], ["叠层与布线", "参考面、回流路径、阻抗和等长约束"], ["制造与验证", "板框、工艺限制和验收条件"]],
+      [["Architecture", "Controller, memory, clocks, rails and interface rates"], ["Stackup", "Reference planes, return paths, impedance and length matching"], ["Verification", "Outline, fabrication limits and acceptance criteria"]],
+    ),
+    tune: tr(
+      [["原版", "选择本地版本，或先描述现有电路。"], ["改动", "要增减哪个模块，或调整哪条连接？"], ["保留", "哪些接口、尺寸或功能必须保持不变？"]],
+      [["Original", "Open a local version or describe the existing circuit."], ["Change", "Which module or connection should change?"], ["Keep", "What must stay the same?"]],
+    ),
+    super: tr(
+      [["用途", "你想实现什么效果？"], ["场景", "在哪里、由谁使用？"], ["限制", "有哪些一定要保留或避免的事？"]],
+      [["Purpose", "What should it do?"], ["Context", "Who will use it and where?"], ["Constraints", "What must it include or avoid?"]],
+    ),
+  }[workMode];
+  const layerPicker = pro ? `<div class="layer-picker" role="group" aria-label="${tr("目标铜层数", "Target copper layers")}">
+    <b>${tr("指定层数", "Layers")}</b>
+    ${btn("targetLayers", tr("模型选择", "Let the model choose"), "outline", "auto")}
+    ${[2, 4, 6, 8].map(n => btn("targetLayers", n + tr(" 层", " layers"), "outline", n)).join("")}
+    <small>${tr("默认由模型根据电路需求选择，点击层数可指定。", "The model chooses unless you specify a layer count.")}</small></div>` : "";
+  const versions = tuning ? env.items : [];
+  const recent = versions.length ? `<div class="folio">${tr("最近的本地版本", "Recent versions")}</div>
+    <div class="routes">${versions.map(it => btn("open",
+      `${ic("branch")}<span><b>${esc(it.label)}</b><em>${esc(projectNames[it.kind] || "")} · ${identify(it.id)}</em></span>${ic("arrow")}`, "route", it.id)).join("")}</div>` : "";
+  const cta = tuning ? tr("描述原板和改动", "Describe a change") : pro ? tr("填写设计约束", "Specify constraints") : tr("写下我的想法", "Write my idea");
+  const note = tuning
+    ? tr("打开本地版本会重新核对工程。只描述电路时，无法核实原版的实际接线。", "Opening a version rechecks its records. A description alone cannot verify the original wiring.")
+    : allowed("auto")
+      ? tr("只向所选模型发送需求。自动绘制需要本次授权，关键条件缺失时暂停。", "Automatic drawing requires a one-time opt-in. Missing key details pause the process.")
+      : tr("点发送才会请求模型。绘图前会显示可生成的范围，请核对后确认。", "Only Send contacts a model. Review the proposed scope before confirming a drawing.");
+  return `<section class="start-sheet"><div class="folio">${ic(style.icon)} ${heading}</div>
+    <h2>${style.heading}</h2><p>${style.lead}</p>${layerPicker}
+    <div class="synthesis">
+      ${!selected ? btn("settings", ic("settings") + tr("设置模型连接", "Connect model"), "primary") : ""}
+      ${btn("compose", ic("pen") + cta, selected ? "primary" : "outline")}</div>
+    ${recent || `<div class="folio">${tr(pro ? "可按以下项目补充约束" : tuning ? "还没有本地版本，可以先描述原板" : "按自己的方式描述，不必先选器件", pro ? "Include relevant constraints" : tuning ? "No local versions yet. Describe your board first." : "Use your own words. No parts list needed.")}</div>
+    <div class="routes">${prompts.map(([kind,hint], i) => btn("compose", `<small>0${i+1}</small><span><b>${kind}</b><em>${hint}</em></span>${ic("pen")}`, "route")).join("")}</div>`}
+    <p class="sheet-note">${note}</p></section>`;
+}
+
+function tuneExample(d) {
+  if (d.kind === "keys") return "把第一个按键和第二个按键对调";
+  if (d.kind === "bus") return d.proposal.functions.length === 3
+    ? "去掉光照传感器"
+    : "把第一个外设和第二个外设对调";
+  if (d.kind === "chain") return d.proposal.functions[0] === "低通"
+    ? "把第一级换成高通" : "把第一级换成低通";
+  if (!moduleType(d)) return d.proposal.features.serial ? "去掉调试串口" : "增加调试串口";
+  return "";
+}
+
+function draftChanges(before, after) {
+  const describe = b => [b.name, b.incoming, b.outgoing].join(" · ");
+  const removed = before.blocks.map(describe), added = [];
+  for (const block of after.blocks.map(describe)) {
+    const i = removed.indexOf(block);
+    if (i === -1) added.push(block);
+    else removed.splice(i, 1);
+  }
+  if (!removed.length && !added.length)
+    return "<p>" + tr("草案的功能和接口描述未变。", "Functional blocks and interfaces are unchanged.") + "</p>";
+  const group = (label, entries) => entries.length
+    ? "<p>" + label + "</p><ul>" + serialList(entries) + "</ul>" : "";
+  return "<details><summary>" + tr("对照上版草案", "Compare with previous draft") + "</summary>" +
+    group(tr("上版", "Before"), removed) + group(tr("本版", "After"), added) + "</details>";
+}
+
+function tuneSheet(d) {
+  if (d.board && draft) return "";
+  let title = tr("微调当前版本", "Edit this version"), body;
+  if (d.board) {
+    const example = tuneExample(d);
+    body = `<p>${d.can_resume
+      ? tr("发送改动时会恢复整机方案，保留当前子板。", "Sending an edit resumes the system design and preserves this sub-board.")
+      : tr("说出改动，先对照原版核对差异。", "Describe the change and compare it with the original.")}</p>`;
+    if (example) body += btn("tuneExample", ic("pen") + esc(example), "link", example);
+  } else if (d.study) {
+    const first = d.editable_refs?.[0];
+    const example = first && `把 ${first} 向右移动 1 mm`;
+    body = first
+      ? '<p>'+tr("按位号移动、旋转器件，或指定新的层数。确认后另建副本。调整功能或接线请先回到设计方案。", "Move or rotate a part, or change the layer count. Confirm to create a copy. Return to the brief for wiring changes.")+'</p>' +
+        '<p>'+esc(d.editable_refs.join(" · "))+'</p>'+btn("tuneExample", ic("pen")+esc(example), "link", example)
+      : tr("专用布局无法直接移动。可回到设计方案，保留原 PCB 重新规划。","This fixed layout can be replanned from the original brief.");
+  } else if (d.state === "confirm" && d.previous && current()) {
+    title = tr("改动预览", "Change preview");
+    const before = viewed.proposal.details, after = d.proposal.details;
+    const differences = Array.from({length: Math.max(before.length, after.length)}, (_, i) =>
+      before[i] === after[i] ? "" : `<li>${esc(before[i] || "—")} → ${esc(after[i] || "—")}</li>`).join("");
+    const dims = p => p.board_mm.join(" × ") + " mm";
+    body = `<ol>${differences}</ol><p>${tr("板框", "Outline")} · ${dims(viewed.proposal)} → ${dims(d.proposal)}</p>`;
+  } else if (d.architecture || (d.state === "confirm" && !base)) {
+    title = tr("修改设计草案", "Revise the draft");
+    const turns = (d.text || d.description || "").split("；补充：");
+    body = turns.length > 1
+      ? `<p>${tr("本次补充", "Latest change")} · ${esc(turns.at(-1))}</p>`
+      : tr("请核对要保留的功能和接口。只有打开原工程才能对照实际接线。", "Check which functions and interfaces to keep. Open the original project to compare its wiring.");
+    if (d.originalPlan && d.architecture) body += draftChanges(d.originalPlan, d.architecture.plan);
+  } else return "";
+  return `<section class="mode-sheet tune"><strong>${ic("tune")}${title}</strong>${body}</section>`;
 }
 function modeSheet(d) {
   if (!d || (d.alignment?.blocked && workMode !== "super")) return "";
-  if (workMode === "teach") return lesson(d);
+  if (workMode === "tune") return tuneSheet(d);
   if (workMode === "standard")
     return d.board?.checks && allowed("step")
       ? btn("boardStep", ic("cube") + tr("导出板框 STEP", "Export board STEP"), "link")
@@ -110,12 +147,18 @@ function modeSheet(d) {
     list.push(`板框基准：左下角，安装孔 ${d.board.holes.length} 个。`);
   if (workMode === "pro" && d.architecture) {
     const a = d.architecture;
+    if (d.delivery?.copper_layers)
+      list.push(tr(`目标 PCB · ${d.delivery.copper_layers} 层，待核对叠层和布线约束`, `Target PCB · ${d.delivery.copper_layers} layers, pending stackup and routing review`));
+    else if (!d.hardware && !d.measurement && !d.io_trial && !d.wiring && d.delivery?.study?.type !== "bridge")
+      list.push(tr("没有指定层数。模型会结合实际器件和接线提出建议。", "The model will propose a layer count based on the components and connections."));
     list.push(
       `系统分解 ${a.plan.blocks.length} 项 · 待定 ${questionSlots(d).length} 项 · 待核对 ${a.pending.length} 项`,
     );
   }
   if (r?.calls.some(row => row.stage === "wiring_requirements"))
     list.push(d.state === "confirm" ? "已独立提取线束要求，按排针脚号与实际开关位号核对。" : "已调用线束要求复核，方案仍待确认。");
+  if (d.study?.layers)
+    list.push(tr(`独立重开 · ${d.study.layers} 个铜层`, `Reopened · ${d.study.layers} copper layers`));
   if (r?.calls.length) {
     const total = (k) =>
       r.calls.some((row) => row[k] == null)
@@ -135,7 +178,8 @@ function boardStep() {
     "FreeCAD · 板框 STEP",
     `<p>矩形板框 ${p.board_mm.join(" × ")} mm · ${viewed.board.holes.length} 个安装孔</p>
   <p class="sub">按已核对的板框尺寸和安装孔生成机械占位体。厚度是你指定的假设，不包含元件、铜、焊盘孔或插拔空间。</p>
-  <label>假设板厚 <select id="stepThickness">${env.thicknesses.map((t) => `<option value="${t}" ${t === 1.6 ? "selected" : ""}>${t} mm</option>`).join("")}</select></label>
+  <label>假设板厚（mm）<input type="number" required min="0" step="any" value="1.6" id="stepThickness" list="suggestedThickness"></label>
+  <datalist id="suggestedThickness">${env.thicknesses.map((t) => `<option value="${Number(t)}"></option>`).join("")}</datalist>
   <div id="stepResult" role="status"></div>
   ${env.freecad ? `<div class="actions">${btn("exportStep", "运行 FreeCAD 并回读", "primary")}<small>本机运行 · 不修改电路板</small></div>` : "<p class='caution'>未找到 FreeCAD，请在设置的「本机工具」中选择程序。</p>"}`,
   );
@@ -144,6 +188,10 @@ async function exportStep() {
   const out = $("#stepResult"),
     t = $("#stepThickness"),
     button = $("[data-act=exportStep]");
+  if (!t.reportValidity() || !(Number(t.value) > 0)) {
+    out.textContent = "请填写大于零的板厚（mm）。";
+    return;
+  }
   t.disabled = button.disabled = true;
   out.textContent = "正在生成并重新读取 STEP 实体…";
   try {

@@ -112,8 +112,7 @@ def check(manifest, native):
     points = panel["centres_mm"]
     reserved = panel["reserved"]
     require(
-        0 < len(points) <= manifest["board"]["parts"] <= 180
-        and set(points) == set(reserved),
+        0 < len(points) <= manifest["board"]["parts"] and set(points) == set(reserved),
         "按键数量有误",
     )
     controls = []

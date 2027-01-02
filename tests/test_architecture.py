@@ -105,10 +105,12 @@ class ArchitectureTest(unittest.TestCase):
             "8通道总采样每路1MS/s，16位",
             "8路每路1 mS/s 16位",
             "八通道每路 1 MS/s 16位 改成 2 MS/s",
-            "十二路每路1MS/s，16位",
         ]:
             with self.subTest(text=text):
                 self.assertIsNone(architecture.payload_budget(text))
+        self.assertEqual(
+            architecture.payload_budget("十二路每路1MS/s，16位")["mb_s"], 24
+        )
         self.assertEqual(
             architecture.payload_budget("4路每通道采样率 250 kS/s，12bit")["mbit_s"], 12
         )

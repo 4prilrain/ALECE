@@ -182,7 +182,7 @@ def _rectangle(poly, w, h):
 
 
 def geometry(layout, obs, board, count):
-    w, h = layout["width"] * 1000, layout["height"] * 1000
+    w, h = board_intent.dimensions(layout)
     require(
         len(board.get("POLY", [])) == len(obs["outline"]) == obs["outlines"] == 1,
         "板框不唯一。",
@@ -311,7 +311,7 @@ def audit(root, base, plan, *, routed=False):
         not pads["errors"]
         and pads["state"] == "review"
         and pads["pads"] == saved["initialPads"],
-        f"回读焊盘或连接异常：{pads['errors'][:2]}",
+        f"回读焊盘或连接异常：{pads['errors']}",
     )
     _, board = pad_check.embedded(project, ".epcb2", obs["identity"]["pcb"])
     _, before = pad_check.embedded(

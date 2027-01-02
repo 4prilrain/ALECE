@@ -78,8 +78,8 @@ class Geometry(unittest.TestCase):
         opt = {"width": 45, "height": 30, "header": "top", "first_key": "left"}
         for change in (
             {"width": True},
-            {"height": 21.5},
-            {"width": 151},
+            {"height": 21.5001},
+            {"width": float("inf")},
             {"height": 0},
             {"header": "east"},
             {"first_key": "SW2"},

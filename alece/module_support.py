@@ -46,8 +46,7 @@ def complete_selection(text, items, suggested):
             },
         )
     for p in items:
-        if len(ordered) < 8:
-            ordered.setdefault(p["mpn"], p)
+        ordered.setdefault(p["mpn"], p)
     return list(ordered.values()), max(len(ordered), suggested)
 
 
@@ -59,9 +58,7 @@ def support_graph(text, library):
     if not root:
         return None
     wanted = next(iter(requirements.controller_specs(text)))
-    if not (
-        root["mpn"].upper() == wanted or root["mpn"].upper().startswith(wanted + "-")
-    ):
+    if not requirements.controller_matches(wanted, root["mpn"], text):
         return None
     return base_graph(root, library, expansion=True)
 
@@ -168,17 +165,9 @@ def deck(placed):
 
     controls = [p for p in placed if control_kind(p)]
     rc = [p for p in placed if p["package"] == "0603" and len(p.get("pins", {})) == 2]
-    ports = [
-        p
-        for p in placed
-        if p["package"] == "插件,P=2.54mm" and 4 <= len(p.get("pins", {})) <= 6
-    ]
-    if (
-        len(chips) != 1
-        or len(rc) > 8
-        or len(ports) > 4
-        or len(controls) > 5
-        or len(chips) + len(rc) + len(ports) + len(controls) != len(placed)
+    ports = [p for p in placed if p["package"] == "插件,P=2.54mm" and p.get("pins")]
+    if len(chips) != 1 or len(chips) + len(rc) + len(ports) + len(controls) != len(
+        placed
     ):
         return None
     # Pad 2 is 7.73 mm left and 9 mm below the origin on the observed footprint.
@@ -194,12 +183,27 @@ def deck(placed):
     )
     for i, p in enumerate(rc):
         p.update(pcb_mm=[3.0 + 4.6 * i, 15.5, 0], offset=1.6)
+    # Keep the two rows clear of the RF edge. Extend the board to the right
+    # instead of wrapping into the mounting holes or below y=0.
+    port_columns = max(2, (len(ports) + 1) // 2)
+    # Reserve the full length of a single row, including one end cell.
+    # Recheck real lands, board edges and mounting holes in the editor.
+    row_gap = 4.6
+    span = max((len(p["pins"]) * 2.54 for p in ports), default=0)
+    port_pitch = max(20, span + row_gap)
     for i, p in enumerate(ports):
-        p.update(pcb_mm=[14 + 20 * (i % 2), 10.7 - 4.6 * (i // 2), 0], offset=2.0)
+        row, col = divmod(i, port_columns)
+        x = round(4 + port_pitch * (col + 0.5), 6)
+        p.update(pcb_mm=[x, 10.7 - row_gap * row, 0], offset=2.0)
+    support_width = max(round(port_pitch * port_columns, 6), round(4.6 * len(rc), 1))
     if controls:
-        # A separate bank to the right, clear of the RF edge and the power row.
-        # Candidate locations only: require live pad/outline checks as before.
+        # Retain the previous small-board locations. The final placement
+        # must still pass live footprint, mounting-hole and antenna checks.
+        columns = max(min(3, len(controls)), (len(controls) + 1) // 2)
         for i, part in enumerate(controls):
-            part.update(pcb_mm=[49 + 22 * (i % 3), 34 - 22 * (i // 3), 0], offset=8)
-        return [min(3, len(controls)) * 22 + 40, 48]
-    return [48, 46]
+            row, col = divmod(i, columns)
+            part.update(
+                pcb_mm=[support_width + 9 + 22 * col, 34 - 22 * row, 0], offset=8
+            )
+        return [support_width + columns * 22, 48]
+    return [support_width + 8, 46]

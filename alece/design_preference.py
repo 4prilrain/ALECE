@@ -17,7 +17,13 @@ GUIDANCE = {
 
 
 def current():
-    return (modes.active.get() or {}).get("design_preference", "som_first")
+    policy = modes.active.get() or {}
+    preference = policy.get("design_preference", "som_first")
+    # Professional boards can start from chips. A modules-only constraint
+    # remains binding, including for custom presets based on Professional.
+    if policy.get("base") == "pro" and preference == "som_first":
+        return "balanced"
+    return preference
 
 
 def guidance():
@@ -89,9 +95,7 @@ def decision(text, hardware, form, exclusions):
     """Validate model arguments; module incompatibilities are claims, not test evidence."""
     model = hardware["mpn"]
     require(
-        form in ("module", "chip")
-        and type(exclusions) is list
-        and len(exclusions) <= 32,
+        form in ("module", "chip") and type(exclusions) is list,
         "form 只能是 module 或 chip；exclusions 必须为数组",
     )
     known = kind(model)
@@ -120,11 +124,11 @@ def decision(text, hardware, form, exclusions):
         fields(item, "mpn", "constraint", "conflict")
         m, q, why = item["mpn"], item["constraint"], item["conflict"]
         require(
-            all(type(v) is str and 0 < len(v) <= 100 and clean(v) for v in (m, q, why)),
+            all(type(v) is str and clean(v) for v in (m, q, why)),
             "请提供明确的模组型号、硬约束原话和冲突",
         )
         require(
-            re.fullmatch(r"[A-Z0-9][A-Z0-9._+/-]{2,47}", m)
+            re.fullmatch(r"[A-Z0-9][A-Z0-9._+/-]+", m)
             and not re.fullmatch(r"C[0-9]+", m)
             and m not in seen
             and m != model
@@ -134,7 +138,6 @@ def decision(text, hardware, form, exclusions):
         )
         require(
             q in text
-            and len(q) >= 4
             and re.search(
                 r"必须|禁止|不得|不能超过|不超过|至少|限定|只允许|仅限|上限|以内|[0-9]+\s*(?:mm|毫米|元|路|个|MHz|mA|引脚)",
                 q,
@@ -143,8 +146,7 @@ def decision(text, hardware, form, exclusions):
             "回退必须引用用户原文中的硬性要求，不能自定约束",
         )
         require(
-            len(why) >= 6
-            and re.search(
+            re.search(
                 r"无法|不支持|不具备|不足|超出|超过|缺少|不兼容|达不到|不满足", why
             )
             and not re.search(
@@ -160,7 +162,6 @@ def decision(text, hardware, form, exclusions):
         "优先选择可用的 SoM 或核心板；回退须逐一说明启用模组与硬要求的冲突",
     )
     reason = "裸片回退（模型判断，待核实）：" + "；".join(notes)
-    require(len(reason) <= 400, "请精简模组不适用依据")
     return {**hardware, "alternative": reason}
 
 
@@ -168,7 +169,7 @@ def module_mismatch(hardware, part):
     """A package conflict disproves a claimed module, never certifies one."""
     return hardware.get("form") == "module" and bool(
         re.search(
-            r"(?:^|[^A-Z])(?:[A-Z]{0,4}QF[NP]|[A-Z]{0,4}BGA|[A-Z]{0,4}SOP|[A-Z]{0,4}DFN|WLCSP)(?:$|[^A-Z])",
+            r"(?:^|[^A-Z])(?:[A-Z]*(?:QF[NP]|BGA|SOP|DFN)|WLCSP)(?:$|[^A-Z])",
             part.get("package", ""),
             re.IGNORECASE,
         )

@@ -111,10 +111,10 @@ def verify(root, spec, panel, bindings, *, case=True):
         + ([assigned["PUSH"]] if panel["dial"] else []),
         "固件绑定与板卡不一致",
     )
+    # The firmware inspector reads and verifies each WAV stream, including
+    # its frame count and format. File length alone cannot prove valid audio.
     for action in actual["sounds"]:
-        require(
-            (root / "firmware" / (action + ".wav")).stat().st_size > 100, "缺少音色"
-        )
+        require((root / "firmware" / (action + ".wav")).is_file(), "缺少音色")
 
 
 def case_note(solid, status, mx=False):
@@ -186,7 +186,7 @@ def guide(spec, panel, solid, status=None, *, firmware=True):
                 if mx["socket"]
                 else "焊接轴使用 CHERRY MX1A-11NW（C3316924）库封装；三脚轴不使用侧定位孔。库料号不是对自购轴型号的认定。先装定位板再焊轴，不要重复采购。"
             ),
-            "2. case 中的 base、lid、plate 各 1 件，spacer 共 4 件。定位板厚 1.5 mm，开口 14 mm，四个 3.5 mm 隔套垫在定位板和 PCB 间。板面上方 5 mm 为定位板上表面。量测加工误差与卡扣，先试做单孔。",
+            f"2. case 中的 base、lid、plate 各 1 件，spacer 共 {len(panel_case.plate_spacers(panel))} 件。定位板厚 1.5 mm，开口 14 mm，在每个定位板安装孔和 PCB 间垫一个 3.5 mm 隔套。板面上方 5 mm 为定位板上表面。量测加工误差与卡扣，先试做单孔。",
             "3. 断电组装，螺钉按实测柱高和咬合深度选择。试按至全行程，核对回弹、键帽互碰及壳体干涉。静态模型不证明触点接合、轴芯运动和实物配合。",
         ]
     return "\n\n".join(lines) + "\n"
@@ -205,12 +205,13 @@ def hashes(root):
             else 7_999_999
         )
         require(
-            path.is_file() and 0 < path.stat().st_size <= limit and len(result) < 200,
+            path.is_file() and 0 < path.stat().st_size <= limit,
             "工程文件异常",
         )
-        result[path.relative_to(root).as_posix()] = hashlib.sha256(
-            path.read_bytes()
-        ).hexdigest()
+        with path.open("rb") as source:
+            result[path.relative_to(root).as_posix()] = hashlib.file_digest(
+                source, "sha256"
+            ).hexdigest()
     return result
 
 
@@ -244,9 +245,7 @@ def binding(measured, design, obs):
         "size_mm": design["board_mm"],
         "keys": keys,
         "mx": measured["mx"],
-        "spacers": [
-            [x, measured["height"] - y] for x, y in measured["mounts"] if x > 64
-        ],
+        "spacers": panel_case.plate_spacers(measured),
         "travel_mm": 4,
         "plate_mm": [3.5, 5],
         "opening_mm": 14,
@@ -645,7 +644,7 @@ def result(root, expected=None):
     if audit.get("assembly", {}).get("render") == "rendered":
         for name in ("assembled", "exploded"):
             data = fabrication._load(root / "assembly", name + ".png", 8_000_000)
-            require(data.startswith(board_study.PNG), "装配预览格式错误")
+            assembly_review.check_render(data)
             views[name] = "data:image/png;base64," + b64encode(data).decode("ascii")
     layers = {}
     if audit.get("cam", {}).get("status") in ("review", "screened"):

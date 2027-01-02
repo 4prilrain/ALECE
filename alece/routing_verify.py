@@ -3,14 +3,14 @@
 import json
 from collections import Counter, defaultdict
 from itertools import pairwise
-from math import hypot
+from math import hypot, isfinite
 
+from .layout_rules import mil_to_um, routing_land
 from .sheet import require
 
 
 def _um(n):
-    require(type(n) in (int, float), "无效铜坐标。")
-    return round(n * 25.4)
+    return round(mil_to_um(n))
 
 
 def _read(line, native=False):
@@ -27,12 +27,17 @@ def segments(lines):
     # not the raw number of line primitives. Keep the endpoints' net, layer and width.
     delta = Counter()
     for net, layer, width, x, y, u, v in lines:
+        require(
+            all(type(n) in (float, int) and isfinite(n) for n in (x, y, u, v, width)),
+            "无效铜坐标或线宽。",
+        )
         a, b = sorted(((x, y), (u, v)))
         dx, dy = b[0] - a[0], b[1] - a[1]
         require(
-            layer in (1, 2)
+            type(layer) is int
+            and layer in (1, 2)
             and (layer == 1 or net == "GND")
-            and width in (10, 14)
+            and width > 0
             and a != b
             and (not dx or not dy or dx == abs(dy)),
             "铜层、线宽或走线角度异常。",
@@ -41,6 +46,31 @@ def segments(lines):
         delta[key, a] += 1
         delta[key, b] -= 1
     return {k: v for k, v in delta.items() if v}
+
+
+def _enters_land(kind, land, x, y, u, v):
+    """Require the trace centre line to enter the interior of the actual pad."""
+    px, py, rx, ry = land
+    a, b = (x - px) / rx, (y - py) / ry
+    dx, dy = (u - x) / rx, (v - y) / ry
+    require(
+        all(isfinite(n) for n in (a, b, dx, dy)) and (dx or dy),
+        "无法核实焊盘与走线的交点。",
+    )
+    if kind == "ELLIPSE":
+        # The nearest point in the scaled coordinates handles narrow ellipses.
+        t = max(0, min(1, -(a * dx + b * dy) / (dx * dx + dy * dy)))
+        return hypot(a + t * dx, b + t * dy) < 1
+    # Intersect the two open slabs of the rectangle with the finite line.
+    lo, hi = 0, 1
+    for start, step in ((a, dx), (b, dy)):
+        if not step:
+            if abs(start) >= 1:
+                return False
+            continue
+        p, q = sorted(((-1 - start) / step, (1 - start) / step))
+        lo, hi = max(lo, p), min(hi, q)
+    return lo < hi
 
 
 def connectivity(lines, obs):
@@ -63,17 +93,11 @@ def connectivity(lines, obs):
             net = pad["net"]
             pin = (net, part["ref"], pad["number"])
             endpoints[net].append(pin)
-            # A pad can lie inside a coalesced line. A centre hit within 150 µm
-            # is inside every supported pad, even with grid rounding.
-            px, py = _um(pad["x"]), _um(pad["y"])
+            land = routing_land(pad)
             for name, layer, _, x, y, u, v in lines:
                 if name != net or pad["layer"] not in (12, layer):
                     continue
-                dx, dy = u - x, v - y
-                t = max(
-                    0, min(1, ((px - x) * dx + (py - y) * dy) / (dx * dx + dy * dy))
-                )
-                if hypot(px - x - t * dx, py - y - t * dy) <= 150:
+                if _enters_land(pad["shape"][0], land, x, y, u, v):
                     link(pin, (net, layer, x, y))
     for net, layer, _, x, y, u, v in lines:
         for pt in by_net[net, layer]:

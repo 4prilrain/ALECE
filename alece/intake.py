@@ -8,15 +8,15 @@ from .intent import clean
 
 # Display-only hint. A voltage next to a load is not an input specification.
 _LOAD = re.compile(
-    r"(?<![\d.])(?P<count>[1-9]\d{0,2}|[一二两三四五六七八九十])\s*(?:个|台|只|条|盏)\s*"
+    rf"{requirements.NUMBER_START}(?P<count>{requirements.QUANTITY})\s*(?:个|台|只|条|盏)\s*"
     r"(?P<rating>\d+(?:\.\d+)?\s*(?:V|伏))\s*(?:的)?"
-    r"(?P<load>[\u4e00-\u9fffA-Z]{0,6}?(?:电机|马达|风扇|泵|灯带|灯条|电磁阀|灯泡|继电器|负载))",
+    r"(?P<load>(?:(?!供电|电源|不用|不要|不接|不含|排除|取消|以及|和|与)[\u4e00-\u9fffA-Z])*?(?:电机|马达|风扇|泵|灯带|灯条|电磁阀|灯泡|继电器|负载))",
     re.IGNORECASE,
 )
 
 
 _SUPPLY_VOLTS = re.compile(
-    r"(?:电源|供电|输入电压|适配器|电池组?)(?:电压|输入|接入|输出|为|是|约|的|[:：\s]){0,6}(\d+(?:\.\d+)?)\s*(?:V|伏)"
+    r"(?:电源|供电|输入电压|适配器|电池组?)(?:电压|输入|接入|输出|为|是|约|的|[:：\s])*(\d+(?:\.\d+)?)\s*(?:V|伏)"
     r"|(\d+(?:\.\d+)?)\s*(?:V|伏)\s*(?:的)?(?:直流)?(?:电源|供电|适配器|电池)",
     re.IGNORECASE,
 )
@@ -90,7 +90,7 @@ def context(text, plan):
         for s in plan["checks"]
         if not unsupported.intersection(_supply_ratings(s))
         and not re.search(
-            r"已(?:提交|提供|收到|回答|确认|给出).{0,30}(?:补充|条件|参数)|(?:用户|你)已(?:经)?(?:提交|提供|回答|确认)|补充和改版条件",
+            r"已(?:提交|提供|收到|回答|确认|给出)[^，,。；;]*(?:补充|条件|参数)|(?:用户|你)已(?:经)?(?:提交|提供|回答|确认)|补充和改版条件",
             s,
         )
     ]

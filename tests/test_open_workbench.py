@@ -103,7 +103,7 @@ class OpenWorkbench(TestCase):
             "三口 I2C 扩展板，接显示屏和环境传感器",
             "两口扩展板，接显示屏和光照传感器",
             "做一块先分压再低通的信号调理板，截止频率 10 kHz",
-            "低通再低通再低通再低通",
+            "低通再低通再低通再低通再低通",
             "两键控制台，从左到右是撤销、撤销",
             "不是环境站，我要画一块灯板",
         ]:
@@ -235,7 +235,7 @@ class OpenWorkbench(TestCase):
         self.assertFalse(dest.exists())
 
     def test_invalid_chain_spec_does_not_create_a_directory(self):
-        for items in [[], ["未知"], ["低通"] * 4, "低通", ["高通", None]]:
+        for items in [[], ["未知"], ["低通"] * 5, "低通", ["高通", None]]:
             with self.assertRaises(ValueError):
                 workflow.plan_chain(
                     self.root / "invalid",

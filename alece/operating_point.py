@@ -110,7 +110,9 @@ def explain(spec):
         levels = voltage(graph, inputs, hi, sw)
         rows.append([label, *[round(levels[n], 4) for n in outputs]])
     result = {"nets": dict(endpoints), "outputs": outputs, "points": rows}
-    if not inputs and 2 <= len(switches) <= 5:
+    # Only alece.circuit/1 enters this exhaustive calculation. Its validated
+    # one-page placement bounds the number of contacts before enumeration.
+    if not inputs and len(switches) >= 2:
         chords = []
         for size in range(2, len(switches) + 1):
             for group in combinations(switches, size):

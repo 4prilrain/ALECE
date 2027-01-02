@@ -541,7 +541,7 @@ def inspect(record, raw):
         return {}
     root = roots[0]
     other = [s for s in raw["signals"] if not s["pin"].startswith(root["ref"] + ".")]
-    if not other or len(other) > 24 or len({s["pin"] for s in other}) != len(other):
+    if not other or len({s["pin"] for s in other}) != len(other):
         return {}
     parts = {p["ref"]: p for p in items}
     path = usb_port.path(items)

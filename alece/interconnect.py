@@ -3,6 +3,7 @@
 from collections import defaultdict
 from itertools import product
 
+from . import requirements
 from .circuit import fields, require
 from .host_verify import LABELS, PERIPHERALS
 
@@ -40,6 +41,18 @@ SPECIAL = {
     48: "VIO",
 }
 DEBUG = {"SWDIO": "debug", "SWCLK": "debug", "NRST": "debug"}
+# Physical controller pin and capacitance in nF. Pin 0 denotes the bulk capacitor.
+CONTROLLER_CAPS = (
+    (1, 100),
+    (9, 100),
+    (9, 1000),
+    (24, 100),
+    (36, 100),
+    (48, 100),
+    (0, 10000),
+    (7, 100),
+)
+BOOT_PINS = (0, 1)
 # Supported HR output data rates, not a guarantee about actual firmware or clock quality.
 HR_RATES = (250, 500, 1000, 2000, 4000, 8000, 16000, 32000)
 
@@ -67,21 +80,25 @@ def _options(report, cfg):
     row = report["results"][idx]
     if "required_controllers" in report:
         require(
-            report["required_controllers"]
-            == [row.get("part", {}).get("mpn", "").upper()],
+            len(report["required_controllers"]) == 1
+            and row.get("controller_match") in (None, "exact", "family")
+            and requirements.controller_matches(
+                report["required_controllers"][0],
+                row.get("part", {}).get("mpn", ""),
+                row.get("controller_basis", ""),
+            ),
             "板载主控与用户指定的型号不一致，不能替代。",
         )
     require(is_controller(row), "未核对主控的身份、单元和全部引脚。")
     keep = cfg["reserve"]
     require(
         type(keep) is list
-        and len(keep) <= 16
         and all(type(s) is str and s in LABELS for s in keep)
         and len(set(keep)) == len(keep),
         "主控保留引脚不正确。",
     )
     for k in ("i2c_khz", "spi_khz", "clk_in_hz", "rate_hz"):
-        require(type(cfg[k]) is int and 0 <= cfg[k] <= 10**12, "请核对时钟或采样速率。")
+        require(type(cfg[k]) is int and 0 <= cfg[k], "请核对时钟或采样速率。")
     return row
 
 
@@ -225,16 +242,7 @@ def _attach(graph, row, links):
         }
     )
     caps = graph["capacitors"]
-    for n, nf in [
-        (1, 100),
-        (9, 100),
-        (9, 1000),
-        (24, 100),
-        (36, 100),
-        (48, 100),
-        (0, 10000),
-        (7, 100),
-    ]:
+    for n, nf in CONTROLLER_CAPS:
         caps.append(
             {
                 "ref": f"C{len(caps) + 1}",
@@ -251,7 +259,7 @@ def _attach(graph, row, links):
             "b": "GND",
             "ohms": 10000,
         }
-        for i in (0, 1)
+        for i in BOOT_PINS
     ]
     graph["controller"] = ref
     graph["links"] = links

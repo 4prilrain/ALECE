@@ -42,7 +42,7 @@ def _sources(project):
         entries[key] = _sha(_read(f, MAX_MEMBER))
     pages = len(entries) - 2
     require(
-        1 <= pages <= 16
+        pages > 0
         and set(entries)
         == {
             "project/pcb/PCB1.epcb2",

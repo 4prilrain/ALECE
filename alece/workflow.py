@@ -7,7 +7,7 @@ import tempfile
 import time
 import uuid
 from contextlib import contextmanager
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from pathlib import Path
 
 from . import signal_bank
@@ -18,7 +18,7 @@ from .core_verify import inspect_core
 from .eda.client import LCEDA, event, write
 from .eda.stackup import apply_stack, verify_edit
 from .fanout import Fanout, propose_fanout
-from .intent import Decision
+from .intent import Decision, check_private_input
 from .panel import Panel, propose
 from .prototype import assembly
 from .prototype_verify import inspect_prototype
@@ -27,6 +27,16 @@ from .sheet import Sheet, preflight
 from .signal_chain import Chain
 from .station_verify import inspect_placement
 from .verify import inspect_board, inspect_chain, inspect_fanout
+
+
+def failure_detail(exc):
+    """Preserve the full diagnostic without logging credential-like input."""
+    message = str(exc)
+    try:
+        check_private_input(message)
+    except ValueError:
+        return type(exc).__name__ + "（详情可能包含凭据，已隐藏）"
+    return message
 
 
 def read(path):
@@ -215,6 +225,42 @@ def single_writer(*, wait=0):
         yield
 
 
+def _check_project_documents(project, identity):
+    """Tie each native document to the session, irrespective of its byte count."""
+
+    def unique(suffix):
+        matches = list(project.rglob("*" + suffix))
+        if len(matches) != 1 or not matches[0].is_file():
+            raise ValueError("工程文档不唯一或缺失：" + suffix)
+        return matches[0]
+
+    index = read(unique(".eprj3"))
+    profile = index.get("profile") if isinstance(index, dict) else None
+    boards = profile.get("boards") if isinstance(profile, dict) else None
+    if not isinstance(boards, dict) or identity["board"] not in boards:
+        raise ValueError("工程索引与当前板卡不符。")
+    for suffix, kind, key in ((".esch2", "SCH_PAGE", "page"), (".epcb2", "PCB", "pcb")):
+        identifiers = []
+        with unique(suffix).open(encoding="utf-8-sig") as source:
+            for line in source:
+                if not line.strip():
+                    continue
+                header, sep, payload = line.rstrip("\r\n").partition("||")
+                if not sep:
+                    raise ValueError("工程文档记录不完整：" + suffix)
+                meta = json.loads(header)
+                if not isinstance(meta, dict) or not meta.get("type"):
+                    raise ValueError("工程文档记录类型缺失：" + suffix)
+                if meta["type"] == "DOCHEAD":
+                    doc = json.loads(payload.removesuffix("|"))
+                    if not isinstance(doc, dict):
+                        raise ValueError("工程文档头损坏：" + suffix)
+                    if doc.get("docType") == kind:
+                        identifiers.append(doc.get("uuid"))
+        if identifiers != [identity[key]]:
+            raise ValueError("工程文档与回读标识不符：" + suffix)
+
+
 def evidence(root):
     build = root / "execution"
     files = [
@@ -236,15 +282,15 @@ def evidence(root):
     if schema in ("station.core/4", "station.core/5"):
         files.extend([root / "assembly.md", build / "stack-before.bin"])
     project = build / "project"
-    for ext in ("*.eprj3", "*.esch2", "*.epcb2"):
-        matches = list(project.rglob(ext))
-        if len(matches) != 1 or matches[0].stat().st_size < 10:
-            raise ValueError("工程文档数量或大小异常：" + ext)
+    _check_project_documents(project, read(build / "draw.json")["identity"])
     files.extend(f for f in project.rglob("*") if f.is_file())
-    return {
-        path.relative_to(root).as_posix(): sha256(path.read_bytes()).hexdigest()
-        for path in files
-    }
+    hashes = {}
+    for path in files:
+        with path.open("rb") as stream:
+            hashes[path.relative_to(root).as_posix()] = file_digest(
+                stream, "sha256"
+            ).hexdigest()
+    return hashes
 
 
 def review(root):
@@ -451,7 +497,7 @@ def build(root: Path, token: str):
                     "status": "unknown"
                     if client and client.uncertain
                     else "incomplete",
-                    "error": str(exc)[:1200],
+                    "error": failure_detail(exc),
                     "retry": False,
                 },
             )

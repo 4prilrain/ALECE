@@ -3,16 +3,18 @@
 import hashlib
 import io
 import json
+import math
 import re
 import subprocess
 import zipfile
 from base64 import b64encode
+from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import local_tools, mechanical, requirements
+from . import local_tools, mechanical, providers, requirements
 
-MX = r"(?<![a-z])(?:cherry\s*MX(?:2A)?(?![a-z0-9])|MX(?:2A)?(?:-[a-z0-9]{4})?(?![a-z0-9])\s*(?:(?:[35三五]\s*(?:脚|针|pin)|热插拔)\s*){0,2}(?:机械键盘开关|机械键盘轴|机械轴|键轴|轴体|轴|[青茶红黑银]轴|switch(?:es)?))"
+MX = r"(?<![a-z])(?:cherry\s*MX(?:2A)?(?![a-z0-9])|MX(?:2A)?(?:-[a-z0-9]{4})?(?![a-z0-9])\s*(?:(?:[35三五]\s*(?:脚|针|pin)|热插拔)\s*)*+(?:机械键盘开关|机械键盘轴|机械轴|键轴|轴体|轴|[青茶红黑银]轴|switch(?:es)?))"
 SWITCH = MX + r"|机械轴(?:体)?|机械键轴|机械键盘轴|键轴"
 CAP = r"(?:\d+(?:\.\d+)?\s*U\s*)?(?:键帽|keycaps?)"
 BUY = r"(?:自行购买|自行采购|自己买|自购|自备|外购|另购)"
@@ -41,6 +43,26 @@ def _requested(pattern, clause):
     )
 
 
+def _centres(count, columns, pitch):
+    """Keep large regular arrays parametric if coordinate JSON exceeds the UI budget."""
+    rows = []
+    remaining = providers.LIMIT - len("[]")
+    # Even the shortest pair occupies at least [0,0]. Do not expand an
+    # arbitrarily large integer supplied in a single user sentence.
+    if count * len("[0,0]") > remaining:
+        return []
+    for i in range(count):
+        point = [
+            round((i % columns + 0.5) * pitch, 4),
+            round((i // columns + 0.5) * pitch, 4),
+        ]
+        remaining -= len(json.dumps(point, separators=(",", ":"))) + bool(i)
+        if remaining < 0:
+            return []
+        rows.append(point)
+    return rows
+
+
 def plan(text):
     """Derive reservations from user facts only; never put them in the SMT BOM."""
     clauses = list(requirements.user_clauses(text))
@@ -53,7 +75,9 @@ def plan(text):
         _requested(CAP, c)
         and not re.search(r"打印|自制|建模", c)
         and (
-            switch or wants(BUY) or not re.search(r"大(?:号|尺寸)?键帽|键帽.{0,4}大", c)
+            switch
+            or wants(BUY)
+            or not re.search(r"大(?:号|尺寸)?键帽|键帽(?:(?!不|和|与).)*?大", c)
         )
         for c in clauses
     )
@@ -121,11 +145,13 @@ def plan(text):
         and not re.search(r"和|与|、|以及|还有", other[0]["label"])
     ):
         dims = re.findall(
-            r"(?:预留|占位)(?:空间|尺寸)?\s*[:：]?\s*(\d{1,3}(?:\.\d{1,3})?)\s*[×x*]\s*(\d{1,3}(?:\.\d{1,3})?)\s*(?:mm|毫米)",
+            r"(?:预留|占位)(?:空间|尺寸)?\s*[:：]?\s*(\d+(?:\.\d+)?)\s*[×x*]\s*(\d+(?:\.\d+)?)\s*(?:mm|毫米)",
             text,
             re.IGNORECASE,
         )
-        if len(dims) == 1 and all(1 <= float(x) <= 500 for x in dims[0]):
+        if len(dims) == 1 and all(
+            math.isfinite(float(x)) and float(x) > 0 for x in dims[0]
+        ):
             width, height = map(float, dims[0])
             result.update(
                 size_mm=[width, height],
@@ -163,12 +189,12 @@ def plan(text):
         if mx:
             result["items"][0]["label"] = "MX 机械轴体"
         pitches = re.findall(
-            r"(?:键距|中心距|pitch)\s*(?:为|[:：=])?\s*(\d{1,3}(?:\.\d{1,3})?)\s*(?:mm|毫米)",
+            r"(?:键距|中心距|pitch)\s*(?:为|[:：=])?\s*(\d+(?:\.\d+)?)\s*(?:mm|毫米)",
             text,
             re.IGNORECASE,
         )
         pitches += re.findall(
-            r"(\d{1,3}(?:\.\d{1,3})?)\s*(?:mm|毫米)\s*(?:键距|中心距|pitch)",
+            r"(?<![.\d])(\d+(?:\.\d+)?)\s*(?:mm|毫米)\s*(?:键距|中心距|pitch)",
             text,
             re.IGNORECASE,
         )
@@ -177,13 +203,15 @@ def plan(text):
         # Only infer a grid if both axes are explicitly named, never from a board size.
         grid_pattern = requirements.NUM + r"[行排]\s*" + requirements.NUM + "列"
         grid_pattern = rf"(?:{grid_pattern})|(?:{requirements.NUM}[×x*]\s*{requirements.NUM}(?:排列|排布|布局|键位))"
-        grids = [
-            tuple(n for n in match if n) for match in re.findall(grid_pattern, text)
-        ]
-        grid = [requirements.number(n) for n in grids[0]] if len(grids) == 1 else []
-        remaining = re.sub(grid_pattern, "", text, count=1) if grid else text
+        # Repeating a dimension in a clarification does not create another grid.
+        grids = {
+            tuple(requirements.number(n) for n in match if n)
+            for match in re.findall(grid_pattern, text)
+        }
+        grid = next(iter(grids)) if len(grids) == 1 else ()
+        remaining = re.sub(grid_pattern, "", text) if grid else text
         custom = re.search(
-            r"矮轴|磁轴|光轴|low[- ]?profile|异形|空格键|分体|错列|卫星轴|\d\s*[×x*]\s*\d|[排行列]布置|[一二两三四五六七八九十\d][排行列]|(?:键帽|键宽)[为用宽约:： ]{0,4}\d+(?:\.\d+)?\s*(?:mm|毫米)|\d+\s*(?:mm|毫米)\s*(?:宽的?)?键帽",
+            r"矮轴|磁轴|光轴|low[- ]?profile|异形|空格键|分体|错列|卫星轴|\d\s*[×x*]\s*\d|[排行列]布置|[一二两三四五六七八九十\d][排行列]|(?:键帽|键宽)[为用宽约:： ]*\d+(?:\.\d+)?\s*(?:mm|毫米)|\d+\s*(?:mm|毫米)\s*(?:宽的?)?键帽",
             remaining,
             re.IGNORECASE,
         )
@@ -196,15 +224,28 @@ def plan(text):
             mx
             and len(legs) <= 1
             and count is not None
-            and 1 <= count <= 12
+            and count > 0
+            and len(grids) <= 1
             and not custom
             and (not grid or grid[0] * grid[1] == count)
-            and all(float(u) == 1 for u in sizes)
-            and 19.05 <= pitch <= 30
-            and len(pitches) == pitch_mentions <= 1
+            and all(Decimal(u) == 1 for u in sizes)
+            and math.isfinite(pitch)
+            and pitch >= 19.05
+            and len(pitches) == pitch_mentions
+            and len(set(map(Decimal, pitches))) <= 1
         ):
             columns = grid[1] if grid else (count if count <= 4 else (count + 1) // 2)
             rows = (count + columns - 1) // columns
+            try:
+                size = [round(n * pitch, 4) for n in (columns, rows)]
+            except OverflowError:
+                size = []
+            if not size or not all(
+                math.isfinite(n) and math.ulp(n) < pitch for n in size
+            ):
+                result["note"] = "键区尺寸超出可准确表示的范围，请核对键数与单位。"
+                result["items"].extend(other)
+                return result
             result.update(
                 mx={
                     "legs": next(iter(legs), 5),
@@ -214,22 +255,19 @@ def plan(text):
                     "pitch_mm": pitch,
                 },
                 pitch_mm=pitch,
-                size_mm=[
-                    round(columns * pitch, 4),
-                    round(rows * pitch, 4),
-                ],
-                centres_mm=[
-                    [
-                        round((i % columns + 0.5) * pitch, 4),
-                        round((i // columns + 0.5) * pitch, 4),
-                    ]
-                    for i in range(count)
-                ],
+                size_mm=size,
+                centres_mm=_centres(count, columns, pitch),
                 note=f"1U 等距预留草图 · 键距 {pitch:g} mm（{'按输入' if pitches else '暂定'}）。原点在预留区左上，向右、向下为正。不是板框、焊盘或开孔图。",
             )
+            if not result["centres_mm"]:
+                result["note"] += (
+                    f" 完整坐标超过 {providers.LIMIT:,} 字节，保留 {rows} 行、{columns} 列、"
+                    f"{count} 个位置。按行顺序填充，行列从 1 起算，中心为"
+                    " ((列号 − 0.5) × 键距, (行号 − 0.5) × 键距)，未展开装配。"
+                )
         elif mx:
             result["note"] = (
-                "请核对键数、键宽和排列。仅对 1–12 个等距 1U 键生成预留草图，不猜测特殊键位。"
+                "请核对键数、键宽、键距和排列。预留草图按等距 1U、键距至少 19.05 mm 估算，不猜测特殊键位。"
             )
     if items and other:
         result["note"] += " 其他自购件未定位，不纳入本次键位装配。"
@@ -240,7 +278,7 @@ def plan(text):
 def native_mx(text):
     """Only bind known, complete 1U assemblies; keep all other requests editable."""
     spec = plan(text)
-    if not spec or not spec.get("mx") or spec["mx"]["rows"] > 3:
+    if not spec or not spec.get("mx") or not spec["centres_mm"]:
         return None
     if {r["role"] for r in spec["items"]} - {"switch", "cap", "socket"} or not any(
         r["role"] == "cap" for r in spec["items"]
@@ -253,7 +291,7 @@ def native_mx(text):
     ):
         return None
     if re.search(
-        r"大(?:号|尺寸)?键帽|宽键帽|加大键|侧刻异形|[\d.]\s*(?:mm|毫米)\s*(?:厚的?)?定位板|(?:定位板|行程|板厚|开孔|孔径)[^，,。；;]{0,8}\d+(?:\.\d+)?\s*(?:mm|毫米)",
+        r"大(?:号|尺寸)?键帽|宽键帽|加大键|侧刻异形|[\d.]\s*(?:mm|毫米)\s*(?:厚的?)?定位板|(?:定位板|行程|板厚|开孔|孔径)[^，,。；;]*?\d+(?:\.\d+)?\s*(?:mm|毫米)",
         text,
         re.IGNORECASE,
     ):
@@ -263,19 +301,60 @@ def native_mx(text):
     return {**spec["mx"], "count": len(spec["centres_mm"])}
 
 
+_MODEL_KEY = r"(switch|socket|cap|other)-([a-f0-9]{64})"
+
+
 def library_entries(folder):
-    """Only offer local, previously validated copies; do not expose their source paths."""
+    """Keep each original basename separate from its role and content digest."""
     entries = []
-    if folder.is_dir() and folder.resolve() == folder:
-        for path in sorted(folder.glob("*.step")):
-            match = re.fullmatch(
-                r"(switch|socket|cap|other)-([a-f0-9]{64})-(.{1,72})\.step", path.name
+    if not folder.is_dir() or folder.resolve() != folder:
+        return entries
+    for item in sorted(folder.iterdir()):
+        if item.resolve() != item:
+            continue
+        if match := re.fullmatch(_MODEL_KEY, item.name):
+            if not item.is_dir():
+                continue
+            files = list(item.iterdir())
+            if len(files) != 1:
+                continue
+            path = files[0]
+            if path.suffix.lower() not in (".stp", ".step"):
+                continue
+            name = path.name
+        elif match := re.fullmatch(_MODEL_KEY + r"-(.+)\.step", item.name):
+            # Existing flat copies stored a shortened, sanitised label.
+            path, name = item, match[3]
+        else:
+            continue
+        if path.is_file() and path.resolve() == path:
+            entries.append(
+                {"role": match[1], "id": match[2], "name": name, "path": path}
             )
-            if match and path.is_file() and path.resolve() == path:
-                entries.append(
-                    {"role": match[1], "id": match[2], "name": match[3], "path": path}
-                )
     return entries
+
+
+def _remember_model(library, role, model, source):
+    key = f"{role}-{model['sha256']}"
+    name = model["file"]
+    if (
+        not re.fullmatch(_MODEL_KEY, key)
+        or Path(name).name != name
+        or Path(name).suffix.lower() not in (".stp", ".step")
+        or library.resolve() != library
+    ):
+        raise ValueError("本机模型库路径或名称无效。")
+    # A directory component for the digest leaves the entire filename component
+    # available. Never overwrite an existing model or follow a redirected path.
+    folder = library / key
+    folder.mkdir(exist_ok=True)
+    if folder.resolve() != folder or any(folder.iterdir()):
+        raise ValueError("本机模型库目录已改变或已有副本。")
+    raw = source.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != model["sha256"]:
+        raise ValueError("模型内容已改变，未保存到本机模型库。")
+    with (folder / name).open("xb") as stream:
+        stream.write(raw)
 
 
 def assemble(spec, *, native=None, library=None, selected=None, remember=False):
@@ -390,12 +469,9 @@ def assemble(spec, *, native=None, library=None, selected=None, remember=False):
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         report = json.loads((root / "checked.json").read_text("ascii"))
-        output = root / "assembly.step"
-        if (
-            report["instances"] != len(models) * len(spec["centres_mm"])
-            or not 128 < output.stat().st_size <= 48_000_000
-        ):
-            raise ValueError("装配体回读数量或大小异常。")
+        if report["instances"] != len(models) * len(spec["centres_mm"]):
+            raise ValueError("装配体回读数量异常。")
+        output = mechanical.read_step(root / "assembly.step", 48_000_000)
         manifest = {
             "reservation": spec,
             "models": models,
@@ -416,13 +492,10 @@ def assemble(spec, *, native=None, library=None, selected=None, remember=False):
                     e["id"] == model["sha256"] and e["role"] == role for e in entries
                 ):
                     continue
-                label = re.sub(r"[^\w. ()-]", "_", model["file"])[:72]
-                target = library / f"{role}-{model['sha256']}-{label}.step"
-                with target.open("xb") as stream:
-                    stream.write((root / f"{role}.step").read_bytes())
+                _remember_model(library, role, model, root / f"{role}.step")
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.write(output, "assembly.step")
+            archive.writestr("assembly.step", output)
             archive.writestr(
                 "assembly.json", json.dumps(manifest, ensure_ascii=False, indent=2)
             )

@@ -381,7 +381,7 @@ def repair_data_pair(record, result, rows, items, lookup):
     unchanged = result, rows, items, []
     parts = inventory(result, rows)
     link = usb_port.path(parts)
-    if not link or len(parts) > 94:
+    if not link:
         return unchanged
     chip, port, links = link
     module = som_catalog.CATALOG[chip["mpn"]]
@@ -432,7 +432,7 @@ def repair_data_pair(record, result, rows, items, lookup):
         and not component_preferences.disabled(code)
     ]
     model = next((m for m in candidates if m in cache), None)
-    if not model and lookup and candidates and len(rows) < 24:
+    if not model and lookup and candidates:
         model = candidates[0]
         row = lookup(model)
         cache[model] = {**row, "mpn": model}
@@ -450,14 +450,14 @@ def repair_data_pair(record, result, rows, items, lookup):
     wiring = {d["ref"]: dict(d["pins"]) for d in parts}
     instances = {d["ref"]: d["code"] for d in parts}
     reserved = set(instances) | bill_review.retired_refs(record)
-    free = (f"R{i}" for i in range(1, 100) if f"R{i}" not in reserved)
+    # Two new series resistors need two unused positive numbers.
+    free = (f"R{i}" for i in range(1, len(reserved) + 3) if f"R{i}" not in reserved)
     block = next(i["block"] for i in items if port["ref"] in i["refs"])
     changes = []
     occupied = {net for pins in wiring.values() for net in pins.values()}
     refs = []
     for side, (inner, _, _) in zip(("DM", "DP"), links, strict=True):
         ref = next(free)
-        # The native graph accepts at most ten characters before aliasing.
         outer = next(
             (
                 prefix + side + "_CON"
@@ -608,7 +608,6 @@ def repair_download(record, result, rows, items):
         len(choices) != 1
         or rail not in regulators.OUTPUT_3V3
         or electrical.source_rails(by_ref) != [rail]
-        or len(parts) + len(add) > 96
     ):
         require(not needed, "下载模式缺少确定的启动电平，未核实可复用的上拉器件或供电")
         return result, items, []
@@ -623,7 +622,10 @@ def repair_download(record, result, rows, items):
         label = chip["labels"][n]
         net = chip["pins"][n] or "STRAP_" + label
         reserved = set(instances) | bill_review.retired_refs(record)
-        ref = next((f"R{i}" for i in range(1, 100) if f"R{i}" not in reserved), None)
+        ref = next(
+            (f"R{i}" for i in range(1, len(reserved) + 2) if f"R{i}" not in reserved),
+            None,
+        )
         require(
             ref
             and (
@@ -747,7 +749,7 @@ def validate_system(record, lookup=None):
     codes = hardware_design.controller_codes(hw, lib)
     bindings = {row["mpn"]: row["part"]["code"] for row in rows}
     instances = {ref: bindings[item["mpn"]] for item in items for ref in item["refs"]}
-    require(len(instances) == sum(len(i["refs"]) for i in items) <= 96, "实例清单不符")
+    require(len(instances) == sum(len(i["refs"]) for i in items), "实例清单不符")
     raw = {
         "connections": [
             {
@@ -1443,9 +1445,9 @@ def pages_for(parts, width, height, marks):
         pages[-1]["frames"].append([x, y, 352, 182, p["ref"] + " / " + p["code"]])
         p.update(page=len(pages) - 1, sch=[x + 170, y - 100])
     require(
-        len(pages) <= 16
+        pages
         and Counter(p["ref"] for p in parts) == Counter({p["ref"]: 1 for p in parts}),
-        "页数或位号异常",
+        "缺少图页或位号重复",
     )
     return {
         "system": True,

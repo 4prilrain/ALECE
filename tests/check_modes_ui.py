@@ -10,14 +10,31 @@ from unittest.mock import patch
 
 from alece.workbench import LocalApp
 from tests.model_fixtures import BRIEF, response
+from tests.test_graph_delivery import observed
 from tests.test_guidance import GOAL, plan
 from tests.test_modes import BOARD
+from tests.test_native_design import proposal
 
 
 def run():
+    subprocess.run(
+        ["node", str(Path(__file__).with_name("check_layers.cjs"))], check=True
+    )
     sent = []
+    engineering = [
+        plan([], "rc"),
+        {
+            "items": [
+                {"block": 1, "mpn": m, "reason": "核对封装"}
+                for m in ("TEST100", "TEST200")
+            ]
+        },
+        proposal(),
+    ]
 
     def answer(target, body, key):
+        if "专业模式" in body["messages"][0]["content"]:
+            return response(target.model, engineering.pop(0))
         sent.append(body)
         if len(sent) > 3:
             assert key == "dummy-test-only" and target.model == "deepseek-flash"
@@ -37,6 +54,8 @@ def run():
         LocalApp(Path(tmp)) as app,
         patch("alece.providers.post", side_effect=answer),
         patch("alece.workbench.has_eda", return_value=True),
+        patch("alece.parts.lookup", return_value=observed()),
+        patch("alece.board_study.build", side_effect=AssertionError),
         patch(
             "alece.modules.create",
             return_value={"state": "failed", "message": "模拟结束"},
@@ -68,9 +87,10 @@ def run():
             app.shutdown()
             worker.join(2)
         assert (
-            len(sent) == 7 and "教学模式" in str(sent[1]) and "超能模式" in str(sent[2])
+            len(sent) == 7 and "微调模式" in str(sent[1]) and "超能模式" in str(sent[2])
         )
         assert not app.desk.settings.public()["profiles"]
+        assert not engineering
         if not os.getenv("MODE_FREECAD"):
             assert not list(Path(tmp).rglob("*.eprj3"))
         create.assert_called_once()

@@ -29,6 +29,20 @@ def source(light=False, serial=False):
 
 
 class Words(TestCase):
+    def test_explicit_station_stack_preserves_other_constraints(self):
+        for phrase in ("四层 PCB", "4 层板", "PCB四铜层"):
+            with self.subTest(phrase):
+                text = "看温湿度，" + phrase
+                self.assertEqual(local(text, False)["state"], "parsed")
+                self.assertEqual(station.preview(text)["description"], text)
+        for text in (
+            "看温湿度，不要四层板",
+            "看温湿度，四层或六层",
+            "四层板，温湿度和蓝牙",
+            "四层板，温湿度，USB传数据",
+        ):
+            self.assertEqual(local(text, False)["state"], "unsupported")
+
     def test_first_request_and_budget(self):
         with (
             patch("alece.providers.request", side_effect=AssertionError),
@@ -150,7 +164,12 @@ class Words(TestCase):
 
     def test_no_secret_or_unknown_provider(self):
         with patch("alece.providers.credential", side_effect=AssertionError):
-            for text in ("", "温湿度\n加串口", "温湿度，密钥：不允许", "温度" * 201):
+            for text in (
+                "",
+                "温湿度\n加串口",
+                "温湿度，密钥：不允许",
+                "温度" * 201 + "\x00",
+            ):
                 with self.assertRaises(ValueError):
                     station.preview(text, provider="deepseek")
             with self.assertRaises(ValueError):

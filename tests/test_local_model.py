@@ -133,8 +133,13 @@ class LocalModel(unittest.TestCase):
         self.assertNotIn("event_1", plan)
         self.assertFalse(architecture.review("天黑关灯，天亮开灯", plan)["blocked"])
         self.assertTrue(architecture.review("天亮关灯，天黑开灯", plan)["blocked"])
+        expanded = parse({**value, "blocks": value["blocks"] * 4})
+        self.assertEqual(
+            expanded["blocks"],
+            value["blocks"] * 4 + [value["event_1"], value["event_2"]],
+        )
         with self.assertRaises(ValueError):
-            parse({**value, "blocks": value["blocks"] * 4})
+            parse({**value, "blocks": [*value["blocks"] * 4, {"kind": "missing"}]})
 
     def test_wrong_resistance_or_polarity_does_not_pass(self):
         graph = {

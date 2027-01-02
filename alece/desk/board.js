@@ -41,7 +41,9 @@ function boardMap({ board, proposal, materials }) {
         rect(0, 0, 268, 268, black, 7) +
         circle(-106, -106, 12, "#0b1c21") +
         circle(-106, -106, 8, "#9dadac");
-      legend = `<text text-anchor="middle" class="silk" x="0" y="9">${esc(item.model.slice(0, 5))}</text>`;
+      // Fit the full part number inside the 268 mil package face.
+      const width = Math.min(268 - 2 * 12, Array.from(item.model).length * 39 * 0.6);
+      legend = `<text text-anchor="middle" class="silk" x="0" y="9" textLength="${width}" lengthAdjust="spacingAndGlyphs">${esc(item.model)}</text>`;
     } else if (ref === "J1" && !proposal.title) {
       for (const [a, b] of pins)
         term += rect(
@@ -92,7 +94,7 @@ function boardMap({ board, proposal, materials }) {
         body = `<g transform="rotate(90)">${body}</g>`;
     }
     const label = esc(ref),
-      title = esc(item.value);
+      title = esc(item.model && item.value !== item.model ? `${item.model} · ${item.value}` : item.value);
     return `<g class="part" data-ref="${label}" tabindex="0" role="button" aria-label="${label} · ${title}"><title>${label} · ${title}</title>
       <g transform="translate(${x} ${h - y})"><g transform="scale(1 -1)">${term}<g class="package">${body}</g></g>${legend}</g>
       <text class="ref" x="${tx}" y="${h - ty}">${label}</text></g>`;

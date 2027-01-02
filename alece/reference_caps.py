@@ -43,7 +43,7 @@ def inspect(record, raw, *, existing=False, supplies=None):
     catalog = electrical.repair_catalog(record["catalog"])
     items = electrical.pending_inventory(raw, record["instances"], catalog)
     placed = {p["ref"]: p for p in items}
-    if len(items) >= 96 or not items:
+    if not items:
         return {}
     rails = jlc_ratings.sources(items, electrical.bus_supplies(placed))
     signals = {s["pin"] for s in raw["signals"]}
@@ -138,7 +138,7 @@ def apply(record, raw, response, *, existing=False, supplies=None):
         )
         return raw, []
     require(
-        evidence and len(edits) <= 4 and len(record["instances"]) + len(edits) <= 96,
+        evidence,
         "去耦补件超出独立核实的范围",
     )
     refs = evidence["references"]
@@ -166,8 +166,7 @@ def apply(record, raw, response, *, existing=False, supplies=None):
             and type(code) is str
             and code in evidence["inspected_caps"]
             and type(reason) is str
-            and 0 < len(reason.strip())
-            and len(reason) <= 240,
+            and reason.strip(),
             "补件必须列出已查库的电容、对应物理脚及 fix 依据",
         )
         candidate = evidence["inspected_caps"][code]
@@ -179,7 +178,10 @@ def apply(record, raw, response, *, existing=False, supplies=None):
         )
         remaining[pin][value] -= 1
         reserved = set(record["instances"]) | bill_review.retired_refs(record)
-        ref = next((f"C{i}" for i in range(1, 100) if f"C{i}" not in reserved), None)
+        ref = next(
+            (f"C{i}" for i in range(1, len(reserved) + 2) if f"C{i}" not in reserved),
+            None,
+        )
         require(ref, "没有可分配的空闲电容位号")
         part = catalog[code]
         owner = pin.split(".")[0]

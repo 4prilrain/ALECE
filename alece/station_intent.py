@@ -3,7 +3,7 @@
 import re
 from unicodedata import normalize
 
-from . import providers
+from . import board_layers, providers
 from .intent import clean
 
 FIELDS = {
@@ -44,6 +44,7 @@ def parse(value):
 # Matching a single keyword never grants permission to discard the rest of a request.
 # Longest meaningful phrases come before fillers. A negative applies to a coordinated list.
 _TERMS = {
+    "stack": r"(?:pcb\s*)?(?:4|四)\s*铜?层(?:\s*(?:pcb板?|板))?",
     "light": r"光照(?:强度|度|传感器)?|光线(?:强度|亮度)?|亮不亮|明暗|照度|测光|亮度传感器|bh1750",
     "serial": r"调试串口|串口(?:调试|接口|输出)?|uart|串行接口",
     "computer": r"(?:电脑|计算机|pc)(?:端)?",
@@ -59,7 +60,7 @@ _TERMS = {
 _TOKEN = re.compile("|".join(f"(?P<{key}>{pat})" for key, pat in _TERMS.items()))
 _LIMITS = (
     (
-        r"usb.{0,8}(?:数据|传|通信|串口|电脑|连接)|(?:电脑|数据|通讯|通信).{0,8}usb",
+        r"usb[^,。;!?\n]*(?:数据|传输|传送|通信|通讯|串口|电脑|连接)|(?:电脑|数据|通讯|通信)[^,。;!?\n]*usb",
         "USB-C 目前只供电，不能传数据。若接受另配转换器，请改为“加串口”。",
     ),
     (
@@ -118,7 +119,12 @@ def local(text, revision, answer=None):
             )
         pos = match.end()
         kind = match.lastgroup
-        if kind in ("positive", "negative"):
+        if kind == "stack":
+            # The dedicated station template always has four copper layers.
+            # Keep the original request for the model and the saved decision.
+            if negative or board_layers.requested(text) != 4:
+                return _stop("环境站仅支持明确的四层板，请核对层数要求。")
+        elif kind in ("positive", "negative"):
             if negative and pending:
                 return _ask(
                     "rewrite", "这句话有多重否定，请分开说明要增加和去掉的功能。"

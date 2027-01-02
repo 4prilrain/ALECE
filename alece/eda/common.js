@@ -67,7 +67,10 @@ async function openDoc(uuid) {
         'Document not ready');
     // Readiness and selection are separate observations. Never reopen a tab.
     for (let n=0; n<25; n++) {
-        if ((await eda.dmt_SelectControl.getCurrentDocumentInfo())?.uuid === uuid) return tab;
+        if ((await eda.dmt_SelectControl.getCurrentDocumentInfo())?.uuid === uuid) {
+            if (typeof guardDrawing !== 'undefined') await guardDrawing.enter(uuid);
+            return tab;
+        }
         if (n<24) await pause(100);
     }
     check(false, 'Wrong document');
@@ -126,6 +129,31 @@ async function devicesByCode(requested, library) {
     return result;
 }
 
+async function commitPrimitive(row,area) {
+    if (typeof guardDrawing !== 'undefined') return guardDrawing.commit(row,area);
+    return row.done();
+}
+
+// Route only on physical copper confirmed by the host, in stack order. No
+// hard-coded inner layer IDs, dielectric dimensions or manufacturing presets.
+async function studyLayers(count) {
+    check([4, 6, 8].includes(count), 'Unsupported copper count');
+    const active = (await eda.pcb_Layer.getAllLayers())
+        .filter(l => l.type === 'SIGNAL' && l.layerStatus === 1).map(l => l.id);
+    const stack = (await eda.pcb_Layer.getStackup()).layers.filter(l => l.kind !== 'other');
+    const copper = stack.filter(l => l.kind === 'copper').map(l => l.layerId);
+    check(stack.length === count * 2 - 1 &&
+          stack.every((l,i) => l.kind === (i % 2 ? 'dielectric' : 'copper') &&
+              Number.isInteger(l.layerId) && l.layerId > 0 &&
+              Number.isFinite(l.thickness) && l.thickness > 0 &&
+              Number.isFinite(l.zIndex) && (!i || stack[i-1].zIndex <= l.zIndex)) &&
+          new Set(stack.map(l => l.layerId)).size === stack.length &&
+          copper[0] === 1 && copper[count-1] === 2 &&
+          active.length === count && copper.every(id => active.includes(id)),
+          'Copper stack differs from requested layers');
+    return copper;
+}
+
 function measurePad(p) {
     return {number:String(p.getState_PadNumber?.() ?? p.getState_Number()),
         net:p.getState_Net(), x:p.getState_X(), y:p.getState_Y(), layer:p.getState_Layer(),
@@ -139,4 +167,42 @@ function measureMounts(pads) {
         x:p.getState_X(), y:p.getState_Y(), hole:p.getState_Hole(), pad:p.getState_Pad(),
         plated:p.getState_Metallization(), dx:p.getState_HoleOffsetX(), dy:p.getState_HoleOffsetY()
     }));
+}
+
+// Read all unfiltered ratlines while the same PCB is active. Never enable
+// calculation here. A stale or partial page cannot establish connectivity.
+async function readRatlines() {
+    const active = async () => check(await PD.getCalculatingRatlineStatus() === 'active',
+        'Ratline calculation is not active');
+    await active();
+    const items = [], ids = new Set(), cursors = new Set();
+    const limit = 500; // One CLI page. Unique cursors and IDs must keep advancing.
+    let cursor, total;
+    for (;;) {
+        const batch = await PD.getRatlines(cursor ? {limit,cursor} : {limit});
+        check(Array.isArray(batch?.items) && batch.items.length <= limit &&
+              typeof batch.hasMore === 'boolean', 'Invalid ratline page');
+        if (batch.total !== undefined) {
+            check(Number.isSafeInteger(batch.total) && batch.total >= 0 &&
+                  (total === undefined || total === batch.total), 'Changed ratline count');
+            total = batch.total;
+        }
+        for (const row of batch.items) {
+            const key = row?.primitiveId;
+            check(typeof key === 'string' && key.trim() && !ids.has(key), 'Invalid or duplicate ratline');
+            ids.add(key);
+            items.push(row);
+        }
+        check((total === undefined || items.length <= total) && (!cursor || batch.items.length), 'Invalid ratline count');
+        if (!batch.hasMore) {
+            check(!batch.nextCursor && (total === undefined || items.length === total), 'Incomplete ratline list');
+            await active();
+            check((await eda.dmt_SelectControl.getCurrentDocumentInfo())?.uuid === identity.pcb, 'Changed ratline document');
+            return {items, total:items.length, hasMore:false};
+        }
+        cursor = batch.nextCursor;
+        check(batch.items.length && (total === undefined || items.length < total) &&
+              typeof cursor === 'string' && cursor.trim() && !cursors.has(cursor), 'Invalid ratline cursor');
+        cursors.add(cursor);
+    }
 }

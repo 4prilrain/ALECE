@@ -18,10 +18,10 @@
             d="M2.5 19V5a1 1 0 0 1 1-1H9l2.5 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1ZM3 10h18"
           />
         </symbol>
-        <symbol id="learn" viewBox="0 0 24 24">
-          <path
-            d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14M6 9l3 1m-3 3 3 1"
-          />
+        <symbol id="tune" viewBox="0 0 24 24">
+          <path d="M3 7h4m5 0h9M3 17h9m5 0h4" />
+          <circle cx="9.5" cy="7" r="2.5" />
+          <circle cx="14.5" cy="17" r="2.5" />
         </symbol>
         <symbol id="scope" viewBox="0 0 24 24">
           <rect x="2" y="4" width="20" height="15" rx="2" />
@@ -224,6 +224,9 @@
       <span class="divider"></span>
       <div id="crumb">正在打开本地工作区…</div>
       <div class="spacer"></div>
+      <button type="button" id="chatOnly" aria-pressed="false" title="切换到对话小窗">
+        <svg class="ic" aria-hidden="true"><use href="#conversation" /></svg><span>只看对话</span>
+      </button>
       <button
         data-act="folder"
         title="打开工程目录"
@@ -303,6 +306,9 @@
           <img src="/avatar.webp" alt="" /><strong>ALECE</strong
           ><span>设计助手</span>
           <div class="spacer"></div>
+          <label class="live-choice" title="绘图时打开可见的 LCEDA 窗口，支持接管和改动复核">
+            <input id="liveDrawing" type="checkbox" checked autocomplete="off" /><span>实时绘图</span>
+          </label>
           <button
             type="button"
             class="icon"
@@ -384,6 +390,17 @@
               </button>
             </div>
           </div>
+        </section>
+        <section id="liveDesk" aria-label="实时协作" hidden>
+          <div id="liveState" role="status"></div>
+          <div id="liveActions"></div>
+          <form id="liveForm" class="editor">
+            <textarea id="liveWords" rows="2" aria-label="绘图中提问" placeholder="问进度，或说“我来接管”"></textarea>
+            <div class="controls">
+              <small id="livePrivacy">仅提问和绘图阶段发送给模型</small><div class="spacer"></div>
+              <button type="submit" class="icon send" aria-label="发送问题"><svg class="ic" aria-hidden="true"><use href="#send" /></svg></button>
+            </div>
+          </form>
         </section>
       </aside>
     </div>

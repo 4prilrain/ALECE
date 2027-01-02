@@ -14,7 +14,9 @@ const diag = require("./ui_diagnostics.cjs");
     assert(await p.isDisabled("#skipModel"));
     assert(await p.isDisabled("#addModel"));
     const pick = id => p.check(`#welcome input[value=${id}]`);
-    for (const [id, label] of Object.entries({standard: "常规模式", pro: "专业模式", super: "超能模式", teach: "教学模式"})) {
+    assert.equal(await p.locator("#welcome input").first().getAttribute("value"), "standard");
+    assert.doesNotMatch(await p.innerText("#welcome"), /教学|边做边学/);
+    for (const [id, label] of Object.entries({standard: "常规模式", pro: "专业模式", super: "超能模式", tune: "微调模式"})) {
       await pick(id);
       assert.equal(await p.innerText(".welcome-match b"), label);
     }
@@ -23,11 +25,11 @@ const diag = require("./ui_diagnostics.cjs");
     await p.waitForSelector("#apiModel");
     await p.keyboard.press("Escape");
     await p.waitForSelector("#modal", { state: "hidden" });
-    assert(await p.isChecked("#welcome input[value=teach]"));
+    assert(await p.isChecked("#welcome input[value=tune]"));
     await p.click("#skipModel");
     await p.waitForSelector("#welcome", {state: "detached"});
     await p.reload();
-    await p.waitForFunction(() => typeof modeId !== "undefined" && modeId === "teach");
+    await p.waitForFunction(() => typeof modeId !== "undefined" && modeId === "tune");
     await p.click(".topbar [data-act=settings]");
     await p.click("[data-page=general]");
     await p.click("#showWelcome");

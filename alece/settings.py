@@ -60,7 +60,7 @@ def endpoint(base_url, protocol):
     if protocol not in ("chat", "llama", "responses"):
         raise ConfigError("请选择兼容的 API 格式。")
     try:
-        if not isinstance(base_url, str) or not re.fullmatch(r"[!-~]{1,320}", base_url):
+        if not isinstance(base_url, str) or not re.fullmatch(r"[!-~]+", base_url):
             raise ValueError
         url = urlsplit(base_url)
         if (
@@ -116,9 +116,7 @@ def _validate(form, saved):
     try:
         model = clean(form["model"])
         label = clean(form["label"] or model)
-        if len(label) > 100 or not re.fullmatch(
-            r"[A-Za-z0-9][A-Za-z0-9_.:/@+~-]{0,159}", model
-        ):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/@+~-]*", model):
             raise ValueError
     except ValueError:
         raise ConfigError("请检查名称和模型 ID；密钥只填在 API Key 一栏。") from None
@@ -128,16 +126,17 @@ def _validate(form, saved):
     key = form["key"]
     same = old and old["base_url"] == base and old["protocol"] == form["protocol"]
     thinking = _thinking(form, old.get("thinking", "off") if same else "off")
-    if not isinstance(key, str) or (
-        key
-        and (
-            not re.fullmatch(r"[!-~]{1,1024}", key)
-            or (len(key) >= 8 and any(key in field for field in (label, model, base)))
+    if key == "" and same:
+        key = _secret(old)
+    # Check retained keys as well, before any public field is saved or returned.
+    if key != "" and (
+        not providers.valid_key(key)
+        or any(
+            key == field or (len(key) >= 8 and key in field)
+            for field in (label, model, base)
         )
     ):
         raise ConfigError("请检查密钥格式，不要在其他字段重复填写密钥。")
-    if not key and same:
-        key = _secret(old)
     if not key and not local:
         raise ConfigError("请填写 API Key。更换地址或协议时须重新输入。")
     return {
@@ -203,6 +202,41 @@ def defaults():
     }
 
 
+def _migrate_modes(policies):
+    """Read the old preset and its custom descendants without rewriting the file."""
+    if not isinstance(policies, dict) or "teach" not in policies:
+        return policies
+    if modes.TUNE in policies:
+        raise ConfigError("工作模式包含重复的微调预设。")
+    names = {
+        str(item.get("name")).casefold()
+        for item in policies.values()
+        if isinstance(item, dict)
+    }
+    migrated = {}
+    for key, item in policies.items():
+        if isinstance(item, dict):
+            item = {**item, "base": modes.canonical(item.get("base"))}
+            # These names were valid for user presets before the rename.
+            name = item.get("name")
+            if (
+                isinstance(key, str)
+                and key.startswith("custom-")
+                and str(name).strip().casefold() in TUNE_NAMES
+            ):
+                for i in range(1, len(policies) + 2):
+                    candidate = f"{name.strip()} ({i})"
+                    if candidate.casefold() not in names:
+                        item["name"] = candidate
+                        names.add(candidate.casefold())
+                        break
+        migrated[modes.canonical(key)] = item
+    return migrated
+
+
+TUNE_NAMES = {"微调模式", "fine-tune"}
+
+
 def validate_options(data, old=None):
     # An absent field is a legacy profile/client. An empty list is intentional.
     if isinstance(data, dict):
@@ -222,9 +256,10 @@ def validate_options(data, old=None):
             data["components"], data["controllers"], old["components"] if old else None
         )
         component_preferences.validate_bindings(data["controllers"], data["components"])
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         raise ConfigError(str(exc)) from None
-    general, tools, policies = data["general"], data["tools"], data["modes"]
+    general, tools = data["general"], data["tools"]
+    policies = _migrate_modes(data["modes"])
     # Older installs and already-open clients have no source toggle. Never
     # re-enable an explicit opt-out on a partial update from an old client.
     if isinstance(general, dict):
@@ -257,7 +292,7 @@ def validate_options(data, old=None):
     for kind, value in tools.items():
         if (
             not isinstance(value, str)
-            or len(value) > 1024
+            or "\0" in value
             or (value and not Path(value).is_absolute())
         ):
             raise ConfigError("请选择本机工具的完整安装路径。")
@@ -267,19 +302,14 @@ def validate_options(data, old=None):
             if not normalized:
                 raise ConfigError("未找到匹配的程序，请在本机工具中重新选择。")
             tools[kind] = normalized
-    if (
-        not isinstance(policies, dict)
-        or not set(modes.CHOICES) <= set(policies)
-        or len(policies) > 12
-    ):
-        raise ConfigError("请保留四个预设，最多可添加 8 个自定义模式。")
+    if not isinstance(policies, dict) or not set(modes.CHOICES) <= set(policies):
+        raise ConfigError("请保留全部预设模式。")
     names = {
         "常规模式",
-        "教学模式",
+        *TUNE_NAMES,
         "专业模式",
         "超能模式",
         "standard",
-        "teaching",
         "professional",
         "super",
     }
@@ -305,21 +335,20 @@ def validate_options(data, old=None):
                 name = clean(item["name"])
                 if (
                     not re.fullmatch(r"custom-[a-f0-9]{12}", key)
-                    or len(name) > 20
                     or name.casefold() in names
                 ):
                     raise ValueError
                 names.add(name.casefold())
                 item["name"] = name
             text = item["prompt"]
-            if not isinstance(text, str) or len(text) > 400:
-                raise ValueError
+            if not isinstance(text, str):
+                raise TypeError
             if text.strip():
                 clean(text.replace("\n", " "))
             item["prompt"] = text.strip()
         except (TypeError, ValueError):
             raise ConfigError(
-                "模式名称须唯一（1–20 字），补充提示词限 400 字，请勿填写密钥。"
+                "请使用唯一的模式名称和有效的补充提示词，请勿填写密钥。"
             ) from None
         allowed = modes.preset(base)["permissions"]
         if (
@@ -334,6 +363,7 @@ def validate_options(data, old=None):
             raise ConfigError("请检查模式权限；自动绘制需要超能模式和查库、绘制权限。")
         if not flags["step"]:
             item["outputs"]["case_check"] = False
+    data["modes"] = {key: policies[key] for key in modes.CHOICES} | policies
     return data
 
 
@@ -347,10 +377,9 @@ class Settings:
             return modes.DEFAULT, None, {}, defaults(), []
         try:
             obj = json.loads(self.path.read_text("utf8"))
-            if (
-                obj["mode"] not in modes.CHOICES
-                or not isinstance(obj["profiles"], list)
-                or len(obj["profiles"]) > 16
+            obj["mode"] = modes.canonical(obj["mode"])
+            if obj["mode"] not in modes.CHOICES or not isinstance(
+                obj["profiles"], list
             ):
                 raise ValueError
             rows = {}
@@ -385,14 +414,14 @@ class Settings:
             # preset; custom policies and later explicit opt-outs stay untouched.
             if "mode_defaults_version" not in obj:
                 options["modes"][modes.DEFAULT]["permissions"]["step"] = True
-            selected = obj.get("active_mode", obj["mode"])
+            selected = modes.canonical(obj.get("active_mode", obj["mode"]))
             if options["modes"][selected]["base"] != obj["mode"]:
                 raise ValueError
             from . import part_selection
 
             records = obj.get("part_selections", [])
-            if not isinstance(records, list) or len(records) > 128:
-                raise ValueError
+            if not isinstance(records, list):
+                raise TypeError
             return (
                 selected,
                 startup,
@@ -458,6 +487,7 @@ class Settings:
         *,
         adoptions=(),
     ):
+        mode = modes.canonical(mode)
         if (
             not isinstance(mode, str)
             or type(remember) is not bool
@@ -516,8 +546,6 @@ class Settings:
             if form is not None:
                 row, key = _validate(form, rows)
                 rows.pop(form["id"], None)
-                if len(rows) >= 16:
-                    raise ConfigError("最多保存 16 个模型。请先移除不再使用的配置。")
                 provider = row["id"]
                 rows[provider] = {
                     **row,

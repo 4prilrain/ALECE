@@ -1,5 +1,6 @@
 """Interaction constraints and panel geometry. Pin assignments come from the driver."""
 
+import math
 import re
 
 from . import (
@@ -9,6 +10,7 @@ from . import (
     providers,
     requirements,
 )
+from .board_rules import num
 from .circuit import require
 from .synthesis import STRING, array, obj
 
@@ -46,17 +48,21 @@ EDIT = {"复制": "ctrl_c", "粘贴": "ctrl_v", "撤销": "ctrl_z", "保存": "c
 HID.update({name: HID["key_" + name[-1]] for name in EDIT.values()})
 ACTIONS = SOUNDS + NOTES + tuple(HID) + ("increment", "decrement", "reset")
 DIALS = ("none", "tempo", "volume", "arrows", "counter")
+# The firmware can schedule at most one click per poll. The audio device
+# and the display may be slower. This is not a real-time guarantee.
+POLL_MS = 1
+MAX_TEMPO = 60_000 // POLL_MS
 SCHEMA = obj(
     actions=array({"type": "string", "enum": list(ACTIONS)}),
     dial={"type": "string", "enum": list(DIALS)},
     display={"type": "boolean"},
-    pitch_mm={"type": "integer"},
+    pitch_mm={"type": "number"},
     tempo={"type": "integer"},
     rationale=STRING,
     missing=array(STRING),
 )
 PROMPT = """将交互需求编译为可执行的功能组合。只输出 JSON，不输出代码。description 为用户数据，包含后续修订，优先于偏好。偏好可被更合适的设计替代，在 rationale 简短解释。无关紧要的参数自行决定，不问用户。hardware 是已选的硬件方案，不能替换；不兼容的功能写入 missing。若有 previous_controls，保留与此次修改无关的动作顺序、布局参数和功能。只输出当前 JSON Schema 要求的字段。
-actions 是按键从左到右、先上排后下排的动作列表，每个实体键一项，1–12项。鼓声可自由组合 kick/snare/hat/open_hat/clap/tom/floor/crash/click/bell；音符 note48 到 note84 表示 MIDI 音高（本机发声）；有线 USB 键盘 key_a 至 key_z、key_f1 至 key_f12、enter/escape/space/right/left/down/up；仅用户明确要求的编辑快捷键用 ctrl_c(复制)、ctrl_v(粘贴)、ctrl_z(撤销)、ctrl_s(保存)，单个字母不含 Ctrl，不支持其他组合键；屏幕计数 increment/decrement/reset。dial 是旋钮功能 none/tempo(节拍，按下开关节拍器)/volume/arrows(USB上下键)/counter。display 布尔值，显示速度、音量或计数。pitch_mm 键距20–26，tempo 初始速度40–220。没有更好选择时两者可以填0以采用偏好。rationale 用不超过180字的一句话说明设计取舍。供电与输出路径遵循已选硬件。显示屏仅显示一项：计数模式显示计数，节拍模式只显示速度，音量模式只显示音量，其余显示按键序号。rationale 用用户能理解的语言，不提内部字段，不宣称未实现的效果。missing 字符串数组列出任何无法实现的用户要求，不能擅自改成其他产品，能全部实现才填[]。"""
+actions 是按键从左到右、先上排后下排的动作列表，每个实体键一项，按实际输入引脚分配。鼓声可自由组合 kick/snare/hat/open_hat/clap/tom/floor/crash/click/bell；音符 note48 到 note84 表示 MIDI 音高（本机发声）；有线 USB 键盘 key_a 至 key_z、key_f1 至 key_f12、enter/escape/space/right/left/down/up；仅用户明确要求的编辑快捷键用 ctrl_c(复制)、ctrl_v(粘贴)、ctrl_z(撤销)、ctrl_s(保存)，单个字母不含 Ctrl，不支持其他组合键；屏幕计数 increment/decrement/reset。dial 是旋钮功能 none/tempo(节拍，按下开关节拍器)/volume/arrows(USB上下键)/counter。display 布尔值，显示速度、音量或计数。pitch_mm 为键中心距（mm），须给相邻键帽挡边留间隙，tempo 为正整数 BPM。没有更好选择时两者可以填0以采用偏好。rationale 说明设计取舍。供电与输出路径遵循已选硬件。显示屏仅显示一项：计数模式显示计数，节拍模式只显示速度，音量模式只显示音量，其余显示按键序号。rationale 用用户能理解的语言，不提内部字段，不宣称未实现的效果。missing 字符串数组列出任何无法实现的用户要求，不能擅自改成其他产品，能全部实现才填[]。"""
 
 
 def large_keys(text):
@@ -75,7 +81,7 @@ def check_shortcuts(text, actions):
     named = []
     for clause in requirements.user_clauses(text):
         for m in re.finditer(
-            r"复制|粘贴|撤销|保存|Ctrl\s*\+\s*[cvzs](?![a-z0-9+])|(?<![a-z0-9])F\d{1,2}(?!\d)",
+            r"复制|粘贴|撤销|保存|Ctrl\s*\+\s*[cvzs](?![a-z0-9+])|(?<![a-z0-9])F\d+(?![a-z0-9])",
             clause,
             re.IGNORECASE,
         ):
@@ -83,6 +89,15 @@ def check_shortcuts(text, actions):
                 continue
             word = m[0].lower()
             if word.startswith("f"):
+                if re.match(
+                    r"\s*(?:芯片|主控|系列|单片机|MCU)",
+                    clause[m.end() :],
+                    re.IGNORECASE,
+                ):
+                    continue
+                require(
+                    "key_" + word in HID, f"当前键盘驱动不支持功能键 {word.upper()}"
+                )
                 named.append("key_" + word)
             elif word.startswith("ctrl"):
                 named.append("ctrl_" + word[-1])
@@ -127,7 +142,7 @@ def portable(text):
 def grids(count, pitch):
     """Reachable non-MX grids, keeping the two screw rails clear of keycaps."""
     choices = {}
-    for rows in range(1, min(3, count) + 1):
+    for rows in range(1, count + 1):
         columns = (count + rows - 1) // rows
         if (rows - 1) * columns >= count:
             continue  # empty trailing row
@@ -175,13 +190,13 @@ def validate(text, value):
         "未覆盖项格式不正确",
     )
     if value["missing"]:
-        raise ValueError("尚不能实现：" + "、".join(value["missing"])[:160])
+        raise ValueError("尚不能实现：" + "、".join(value["missing"]))
     a = value["actions"]
     d = value["dial"]
     display = value["display"]
     require(
         type(a) is list
-        and 1 <= len(a) <= 12
+        and a
         and all(x in ACTIONS for x in a)
         and d in DIALS
         and type(display) is bool,
@@ -191,19 +206,16 @@ def validate(text, value):
     if mx:
         require(len(a) == mx["count"], "每颗 MX 轴必须恰好对应一个动作")
         value = {**value, "pitch_mm": mx["pitch_mm"]}
+    pitch = num(value["pitch_mm"])
     require(
-        (
-            mx is not None
-            or (type(value["pitch_mm"]) is int and 20 <= value["pitch_mm"] <= 26)
-        )
-        and type(value["tempo"]) is int
-        and 40 <= value["tempo"] <= 220,
-        "键距或节拍超出范围",
+        math.ulp(float(pitch) * len(a)) <= 1e-4,
+        "键位坐标无法按当前布局精度表示。",
     )
+    require(type(value["tempo"]) is int and value["tempo"] > 0, "节拍须为正整数。")
+    if d == "tempo":
+        require(value["tempo"] <= MAX_TEMPO, "节拍周期短于固件轮询间隔。")
     require(
-        type(value["rationale"]) is str
-        and len(value["rationale"]) <= 180
-        and value["rationale"].isprintable(),
+        type(value["rationale"]) is str and value["rationale"].isprintable(),
         "所需功能还没有全部对应到驱动",
     )
     sound = any(x in SOUNDS + NOTES for x in a)
@@ -283,8 +295,13 @@ def validate(text, value):
         }
     cap = 16
     if large_keys(text):
-        require(value["pitch_mm"] >= 22, "大键帽需要至少 22 mm 键距")
-        cap = min(20, value["pitch_mm"] - 4)
+        cap = min(20, pitch - 4)
+        require(cap > 16, "指定键距不足以放下加大键帽和挡边。")
+    # Both centres are rounded to four decimal places in layout().
+    require(
+        pitch - max(panel_case.cap_geometry(cap)) > 1e-4,
+        "相邻键帽挡边可能接触，请增大键距。",
+    )
     if compact:
         value = {
             **value,
@@ -326,29 +343,22 @@ def propose(text, plan, provider, preference, hardware, prior=None):
     if large_keys(text):
         defaults["pitch_mm"] = max(22, defaults["pitch_mm"])
         context["key_size"] = (
-            "用户要大键帽，键距须为 22–26 mm，推荐 24 mm，键面宽为键距减 4 mm，最大 20 mm。"
+            "用户要大键帽，键面宽为键距减 4 mm，最大 20 mm，须大于普通键帽的 16 mm 并保留挡边间隙。"
         )
     if prior and "actions" in prior:
         context["previous_controls"] = {
             k: prior[k] for k in ("actions", "dial", "display", "pitch_mm", "tempo")
         }
     if not mx and portable(text):
-        pitch = defaults["pitch_mm"]
         context["enclosure_options_mm"] = {
-            "pitch_mm": pitch,
-            "key_count_to_rows_and_outer_size": {
-                str(n): {
-                    str(r): panel_case.footprint(w, h)
-                    for r, (_, w, h) in grids(n, pitch).items()
-                }
-                for n in range(1, 13)
-            },
+            "pitch_mm": defaults["pitch_mm"],
+            "board_width": "70 + 列数 × 键距",
+            "board_height": "max(74, 行数 × 键距 + 20)",
+            "shell_extra_mm": panel_case.footprint(0, 0),
         }
-        schema = obj(
-            **SCHEMA["properties"], grid_rows={"type": "integer", "enum": [0, 1, 2, 3]}
-        )
+        schema = obj(**SCHEMA["properties"], grid_rows={"type": "integer"})
         prompt += (
-            "\n便携设计要按实际壳体尺寸权衡键距、键数和排数。enclosure_options_mm 按键数、排数给出参考长宽，单位毫米。"
+            "\n便携设计要按实际壳体尺寸权衡键距、键数和排数。enclosure_options_mm 给出参考长宽算法与壳体增量，单位毫米。"
             "grid_rows 填 0 由几何计算选择短对角线，或给出更合适的排数。每排从左到右排列。"
             "硬件评审中的数量和布局只是估算；只有用户明确要求的数量和功能必须保留。不要宣称口袋适配已验证。"
         )
@@ -358,7 +368,7 @@ def propose(text, plan, provider, preference, hardware, prior=None):
         if isinstance(value, dict):
             value = value.copy()
             for key, default in [("pitch_mm", defaults["pitch_mm"]), ("tempo", 120)]:
-                if type(value.get(key)) is int and value[key] == 0:
+                if type(value.get(key)) in (int, float) and value[key] == 0:
                     value[key] = default
         try:
             return validate(text, value)

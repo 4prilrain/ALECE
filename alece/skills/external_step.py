@@ -97,6 +97,28 @@ def overlap(a, b):
     return round(abs(common.Volume), 6)
 
 
+def check_spacers(plate, spacer, centres):
+    """The MX plate has round mounting bores and rectangular switch openings."""
+    radii = {
+        f.Surface.Radius for f in spacer.Faces if isinstance(f.Surface, Part.Cylinder)
+    }
+    if not centres or not radii:
+        raise ValueError("Missing plate supports or spacer bore")
+    bores = {
+        (f.Surface.Center.x, f.Surface.Center.y)
+        for f in plate.Faces
+        if isinstance(f.Surface, Part.Cylinder)
+        and abs(f.Surface.Radius - min(radii)) <= 0.001
+    }
+    for centre in centres:
+        matches = [xy for xy in bores if math.dist(xy, centre) <= 0.001]
+        if len(matches) != 1:
+            raise ValueError("Missing or ambiguous spacer bore")
+        bores.remove(matches[0])
+    if bores:
+        raise ValueError("Unmatched plate bore")
+
+
 spec = json.loads(Path("input.json").read_text("ascii"))
 binding = spec.get("binding")
 bounds = {}
@@ -104,7 +126,12 @@ instances = []
 unit = {}
 for role, lift in spec["lifts"].items():
     shape = Part.read(role + ".step")
-    if not shape.Solids or not shape.isValid() or shape.Volume <= 0:
+    if (
+        not shape.Solids
+        or not shape.isValid()
+        or not math.isfinite(shape.Volume)
+        or shape.Volume <= 0
+    ):
         raise ValueError("Invalid solid")
     if lift:
         shape.rotate(App.Vector(), App.Vector(1, 0, 0), 90)
@@ -117,11 +144,7 @@ for role, lift in spec["lifts"].items():
     if not all(math.isfinite(v) for v in extents) or not (
         max(abs(b.XMin), abs(b.XMax)) <= spec["cell"][0] / 2 + 1e-6
         and max(abs(b.YMin), abs(b.YMax)) <= spec["cell"][1] / 2 + 1e-6
-        and (
-            -500 <= b.ZMin < b.ZMax <= 500
-            if role == "other"
-            else -15 <= b.ZMin < b.ZMax <= 50
-        )
+        and b.ZMin < b.ZMax
         and b.XMin < 0 < b.XMax
         and b.YMin < 0 < b.YMax
     ):
@@ -150,14 +173,11 @@ if binding:
     spacer = Part.read("spacer.step")
     if not all(s.isValid() and len(s.Solids) == 1 for s in [*case.values(), spacer]):
         raise ValueError("Invalid enclosure")
-    if (
-        len(binding["spacers"]) != 4
-        or len(binding["keys"]) != len(spec["centres"])
-        or any(
-            abs(actual - target) > 0.001
-            for actual, target in zip(
-                limits(case["plate"])[2::3], binding["plate_mm"], strict=True
-            )
+    check_spacers(case["plate"], spacer, binding["spacers"])
+    if len(binding["keys"]) != len(spec["centres"]) or any(
+        abs(actual - target) > 0.001
+        for actual, target in zip(
+            limits(case["plate"])[2::3], binding["plate_mm"], strict=True
         )
     ):
         raise ValueError("Inconsistent key or plate datum")

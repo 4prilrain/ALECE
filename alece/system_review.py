@@ -37,7 +37,7 @@ def apply_patch(previous, patch, editable, controllers, singles):
     old = {
         row["ref"] + "." + n: net
         for row in previous["connections"]
-        for n, net in (pair.split("=", 1) for pair in row["nets"])
+        for n, net in (pair.rsplit("=", 1) for pair in row["nets"])
     }
     changes = {}
     seen = set()
@@ -48,7 +48,7 @@ def apply_patch(previous, patch, editable, controllers, singles):
         pin, net, role = change["pin"], change["net"], change["role"]
         require(
             type(pin) is str and pin in old and pin not in seen,
-            "未知或重复脚号：" + str(pin)[:20],
+            "未知或重复脚号：" + str(pin),
         )
         seen.add(pin)
         if old[pin] == net:
@@ -59,10 +59,11 @@ def apply_patch(previous, patch, editable, controllers, singles):
         )
         require(
             type(net) is str and net in singles and net not in used,
-            "不是可补齐的唯一单端网：" + str(net)[:48],
+            "不是可补齐的唯一单端网：" + str(net),
         )
         require(
-            type(role) is str and 0 < len(role.strip()) <= 200, "缺少固件用途：" + pin
+            type(role) is str and role.strip() and "\0" not in role,
+            "缺少固件用途：" + pin,
         )
         changes[pin] = net
         used.add(net)
@@ -72,7 +73,7 @@ def apply_patch(previous, patch, editable, controllers, singles):
     for row in previous["connections"]:
         nets = []
         for pair in row["nets"]:
-            n = pair.split("=", 1)[0]
+            n = pair.rsplit("=", 1)[0]
             pin = row["ref"] + "." + n
             nets.append(n + "=" + changes[pin] if pin in changes else pair)
         rows.append({"ref": row["ref"], "nets": nets})
@@ -93,7 +94,7 @@ def repair_scope(raw, instances, lib, codes):
         ref = row["ref"]
         code = instances[ref]
         for pair in row["nets"]:
-            n, net = pair.split("=", 1)
+            n, net = pair.rsplit("=", 1)
             label = lib[code]["labels"][n].upper().strip()
             pin = ref + "." + n
             if net == "NC":

@@ -542,7 +542,7 @@ def verify(
         )
         and manifest["erc"]["unassessed"] == manifest["erc"]["other"] == 0
         and type(summary["parts"]) is int
-        and 1 <= summary["parts"] <= 180,
+        and summary["parts"] > 0,
         "清单中有未解决的设计检查项或数量异常",
     )
     notes = printed_checks(manifest, read("manufacturing/评审说明.txt"))

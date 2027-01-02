@@ -44,7 +44,6 @@ FAMILIES = {
 }
 FAMILY_BY_PART = {v: k for k, v in FAMILIES.items()}
 ALIASES = {**FAMILIES, "PMBT3906": "PMBT3906,215"}
-LIMIT = 32
 _active = ContextVar("controller_preferences", default=None)
 
 
@@ -69,8 +68,8 @@ def defaults():
 
 
 def normalize(rows, *, component=False):
-    if not isinstance(rows, list) or len(rows) > LIMIT:
-        raise ValueError(f"器件优选每类最多保留 {LIMIT} 项。")
+    if not isinstance(rows, list):
+        raise TypeError("器件优选须为列表。")
     migrated = {}
     seen = set()
     result = []
@@ -87,9 +86,8 @@ def normalize(rows, *, component=False):
             continue  # Migrate existing custom preferences without breaking the profile.
         if (
             not re.fullmatch(
-                r"[A-Za-z0-9][A-Za-z0-9._/+-]{1,46}[A-Za-z0-9](?:,[0-9]{3})?", name
+                r"[A-Za-z0-9][A-Za-z0-9._/+-]*[A-Za-z0-9](?:,[0-9]{3})?", name
             )
-            or len(name) > 48
             or ("/" in name and (not component or "//" in name))
             or not re.search(r"[A-Za-z]" if component else r"^[A-Za-z]", name)
             or not re.search(r"[0-9]", name)
@@ -105,7 +103,7 @@ def normalize(rows, *, component=False):
         model = ALIASES.get(key, key)
         if "code" in row and (
             not isinstance(row["code"], str)
-            or not re.fullmatch(r"C[1-9][0-9]{1,11}", row["code"])
+            or not re.fullmatch(r"C[1-9][0-9]*", row["code"])
         ):
             raise ValueError("请输入有效的立创编号。")
         if model in migrated:

@@ -70,7 +70,7 @@ GROUPS = {
         "LSM6DS3TR-C": Part("C967633", 1054343, "六轴惯性测量 · 加速度与角速度", "6-axis IMU · accelerometer and gyroscope", r"姿态|加速度|陀螺仪|六轴|惯性|IMU|accelerometer|gyroscope"),
     }),
     "interfaces": Group("通信接口", "Interfaces", r"通信芯片|通信接口", {
-        "CH340C": Part("C84681", 85852, "USB 转串口", "USB to UART", r"USB.{0,5}(?:串口|UART|TTL)|串口.{0,3}USB"),
+        "CH340C": Part("C84681", 85852, "USB 转串口", "USB to UART", r"USB(?:(?!不|和|与|取消|无需).)*?(?:串口|UART|TTL)|串口(?:(?!不|和|与|取消|无需).)*?USB"),
         "SN65HVD230DR": Part("C12084", 12661, "3.3 V 经典 CAN 收发器", "3.3 V classic CAN transceiver", r"(?<![a-z])CAN(?![a-z]|[ -]?FD)(?=总线|通信|收发|接口|[ -]?(?:bus|transceiver)|[^a-z ]|$)"),
         "SP3485EN-L/TR": Part("C8963", 9482, "3.3 V 半双工 RS-485 收发器", "3.3 V half-duplex RS-485 transceiver", r"(?:RS[ -]?)?485"),
     }),
@@ -316,7 +316,7 @@ def _matches(pattern, scope):
 
 
 def preferences(text):
-    """Prefer specific matches over category fallbacks; share a small request budget."""
+    """Interleave all enabled matches, preferring specific roles over category fallbacks."""
     clauses = list(requirements.user_clauses(text))
 
     groups = _active.get() or defaults()
@@ -356,7 +356,7 @@ def preferences(text):
         ):
             continue
         if key == "controls" and _matches(
-            r"电容键|机械键|机械轴|键轴|键帽|cherry\s*MX(?![a-z0-9])|MX(?:2A)?\s*(?:轴|[青茶红黑银]轴|switch)|触摸|外接.{0,4}(?:按键|按钮)",
+            r"电容键|机械键|机械轴|键轴|键帽|cherry\s*MX(?![a-z0-9])|MX(?:2A)?\s*(?:轴|[青茶红黑银]轴|switch)|触摸|外接(?:(?!不|和|与|板载|取消|无需).)*?(?:按键|按钮)",
             scope,
         ):
             relevant.discard("TS-1187A-B-A-B")
@@ -384,7 +384,7 @@ def preferences(text):
                     else group.zh + " · 自定义",
                 )
             )
-        # Keep a confirmed matching choice in the shared twelve-item budget.
+        # Keep confirmed choices first without dropping other matching parts.
         candidates.sort(key=lambda item: item[0] not in _selected.get())
         queues.append(candidates)
     result = {}
@@ -392,6 +392,4 @@ def preferences(text):
         for item in batch:
             if item:
                 result[item[0]] = item[1]
-                if len(result) == 12:
-                    return result
     return result

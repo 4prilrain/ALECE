@@ -65,7 +65,7 @@ PROMPT = """
 返回 JSON {"findings":[{"issue":1,"action":"问题依据与具体修正","refs":["涉及的位号"]}],"items":[{"block":1,"mpn":"完整订货型号","reason":"实际用途","refs":["新位号"]}]}。
 issue 从 1 起，每项恰好一次。每项 findings.refs 必须列出对应的新增或纠正位号，撤销时也列原位号。只列实有及本次新增的位号，不列引脚名。
 keep 中的器件全部自动保留，不得在 items 中回显或重用这些位号。
-items 只放需新增的器件与纠正 editable 后保留的器件，最多 8 行。只有规则明确允许时才能撤销冲突物料，说明原因并保留原有功能。
+items 只放需新增的器件与纠正 editable 后保留的器件。只有规则明确允许时才能撤销冲突物料，说明原因并保留原有功能。
 按键或开关的实体触点、上拉电阻、指示灯分别核对。每个用户操作都有实物，不能用维护件替代用户操作。
 contact 表示开关位号下的订货型号实际没有开关触点。保留全部原位号、功能模块、操作与各自维护用途，逐项从 contact_candidates 重选匹配的真实开关。不能用电阻代替开关，不能把多个操作合并成一个。结合 sampling 核实操作时机，下载时要求为高的采样端禁止拉低。
 核对平时开机、进入下载、退出下载、复位的实际操作。sampling 的 download 是进入下载时该脚必须达到的电平，1 要保持高，0 要低。用键拉低选模式时核对正常开机与下载这两列，不能拉低要求保持高的脚。同一脚不要重复上拉。电源、信号和按键不可混用。
@@ -1142,18 +1142,18 @@ def merge(items, problems, response):
             and 1 <= n <= len(problems)
             and n not in done
             and type(row["refs"]) is list
-            and 1 <= len(row["refs"]) <= 96
+            and bool(row["refs"])
             and all(type(ref) is str for ref in row["refs"])
             and len(row["refs"]) == len(set(row["refs"]))
             and set(problems[n - 1]["refs"]) <= set(row["refs"])
             and type(row["action"]) is str
-            and 0 < len(row["action"].strip()) <= 300,
+            and bool(row["action"].strip()),
             "物料复核编号或处理说明不完整",
         )
         done.add(n)
     keep, editable = split(items, problems)
     extra = response["items"]
-    require(type(extra) is list and len(extra) <= 8, "物料修订范围过大")
+    require(type(extra) is list, "物料修订须为清单")
     used = {ref for row in keep for ref in row["refs"]}
     for row in extra:
         fields(row, "block", "mpn", "reason", "refs")

@@ -38,7 +38,6 @@ def field(value):
     require(
         isinstance(value, str)
         and value.strip()
-        and len(value) <= 180
         and all(c.isprintable() for c in value),
         "物料或封装字段无效",
     )
@@ -61,7 +60,7 @@ def verify(tables, library):
     for item in tables["materials"]:
         code = item["code"]
         require(
-            re.fullmatch(r"C[1-9][0-9]+", code) and code not in codes and item["refs"],
+            re.fullmatch(r"C[1-9][0-9]*", code) and code not in codes and item["refs"],
             "立创物料分组无效",
         )
         codes.add(code)
@@ -72,7 +71,7 @@ def verify(tables, library):
         modes = set()
         for ref in item["refs"]:
             require(
-                re.fullmatch(r"[A-Z]{1,3}[1-9][0-9]?", ref)
+                re.fullmatch(r"[A-Z]+[1-9][0-9]*", ref)
                 and ref in placements
                 and ref not in seen,
                 "物料位号重复或缺失",
@@ -89,7 +88,7 @@ def verify(tables, library):
                 and type(row["angle"]) is int
                 and row["angle"] in (0, 90, 180, 270)
                 and type(row["pads"]) is int
-                and 0 < row["pads"] <= 512,
+                and row["pads"] > 0,
                 "物料与安装面、方向或数量不一致",
             )
             field(row["first"])

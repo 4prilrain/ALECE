@@ -62,7 +62,6 @@ def parse(value, root, contract):
         require(
             type(pos) is str
             and type(net) is str
-            and len(net) <= 32
             and re.fullmatch(r"[A-Z][A-Z0-9_]*|USB_?D[+-](?:_[A-Z0-9_]+)?", net)
             and net
             not in ("NC", "GND", "VCC", "VDD", "VBUS", "EN", "RST", "RESET", "BOOT")

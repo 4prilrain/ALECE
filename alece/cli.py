@@ -623,8 +623,8 @@ def main(argv=None):
             f"{labels[status]} · 预期 {result['expected_endpoints']} 个端点 · 回读 {result['read_endpoints']}"
         )
         for key in ("errors", "missing", "warnings"):
-            for item in result[key][:4]:
-                print(str(item)[:300])
+            for item in result[key]:
+                print(item)
         print("工程：", root / result["project"])
         print("报告：", root / "report.json")
         print("仅限设计数据核验，未做实测，不代表允许投产。")

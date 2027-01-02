@@ -3,8 +3,9 @@
 from collections import defaultdict
 from heapq import heappop, heappush
 from itertools import pairwise
-from math import ceil
+from math import ceil, hypot, inf
 
+from .layout_rules import routing_land
 from .sheet import require
 
 STEP = 200
@@ -18,26 +19,28 @@ def terminals(obs):
     result = []
     for part in obs["placed"]:
         for p in part["pads"]:
-            w, h = p["shape"][1:3]
-            if p["rotation"] % 180:
-                w, h = h, w
+            require(p["net"], "专用布线需要已连接的焊盘。")
+            x, y, rx, ry = routing_land(p)
+            # The rounded endpoint, including the nominal track half-width,
+            # must fit on the pad. Scale the ellipse to a unit circle and
+            # conservatively enclose the scaled track cap in a circle.
+            dx, dy = (abs(v - round(round(v) / STEP) * STEP) for v in (x, y))
+            radius = WIDTH.get(p["net"], 10) * 12.7
             require(
-                p["net"]
-                and p["rotation"] % 90 == 0
-                and p["layer"] in (1, 12)
-                and p["shape"][0] in ("RECT", "ELLIPSE")
-                and min(w, h) * 25.4 >= 760,
-                "仅支持已连接的正交顶层和通孔焊盘。",
+                (dx + radius <= rx and dy + radius <= ry)
+                if p["shape"][0] == "RECT"
+                else hypot(dx / rx, dy / ry) + radius / min(rx, ry) <= 1,
+                f"{part['ref']}.{p['number']} 的焊盘无法容纳当前网格和线宽的走线端点。",
             )
             result.append(
                 {
                     "id": part["ref"] + "." + p["number"],
                     "net": p["net"],
                     "layer": p["layer"],
-                    "x": round(p["x"] * 25.4),
-                    "y": round(p["y"] * 25.4),
-                    "rx": ceil(w * 12.7),
-                    "ry": ceil(h * 12.7),
+                    "x": round(x),
+                    "y": round(y),
+                    "rx": ceil(rx),
+                    "ry": ceil(ry),
                 }
             )
     return sorted(result, key=lambda p: p["id"])
@@ -94,7 +97,7 @@ def _walk(start, targets, blocked, limits, budget):
                 continue
             turn = prior and (x - prior[0], y - prior[1]) != (dx, dy)
             score = g + (14 if dx and dy else 10) + (18 if turn else 0)
-            if score >= cost.get(q, 10**9):
+            if score >= cost.get(q, inf):
                 continue
             cost[q] = score
             parent[q] = p

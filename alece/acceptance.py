@@ -13,7 +13,7 @@ from .circuit import RAILS, Circuit, pin, require
 from .operating_point import voltage
 from .requirements import GRAPH_COUNTS, claims, negated, user_clauses
 
-LEVEL = r"(?:按钮|按键)?(?:时|后)?(?:均|都|为|应|要|输出|变为|是|拉到|变成|保持|接|呈|\s){0,8}(低|高)电平"
+LEVEL = r"(?:按钮|按键)?(?:时|后)?(?:均|都|为|应|要|输出|变为|是|拉到|变成|保持|接|呈|\s)*(低|高)电平"
 PRESSED = r"(?<!未)(?<!没)(?:按下|按住|按压)" + LEVEL
 RELEASED = r"(?:未按下|松开|放开|释放)" + LEVEL
 ACTIVE = r"([低高])(?:电平)?有效|有效([低高])电平"
@@ -186,7 +186,7 @@ def check(circuit, *, allow_repair=False):
     active = _polarity(text)
     named = _named_levels(text)
     independent = re.search(
-        r"独立(?:的)?(?:机械|实体|常开)?(?:按键|按钮)|(?:按键|按钮).{0,5}(?:独立|互不影响|互不干扰)|每(?:个|颗)?键.{0,5}一路",
+        r"独立(?:的)?(?:机械|实体|常开)?(?:按键|按钮)|(?:按键|按钮)(?:(?!不独立|取消|无需)[^，,。;；])*?(?:独立|互不影响|互不干扰)|每(?:个|颗)?键(?:(?!不|取消|无需)[^，,。;；])*?一路",
         text,
     )
     if not (
@@ -201,7 +201,6 @@ def check(circuit, *, allow_repair=False):
         not any(role == "IN" for role, _ in pins),
         "混合外部驱动信号的按键暂不能验证独立性，需要单独核对。",
     )
-    require(len(switches) <= 5, "超过五键的组合试算范围，需单独复核。")
     try:
         mapping, result = _switch_states(graph, switches, active, named)
     except ValueError:

@@ -9,8 +9,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import local_tools
+from .board_rules import minimum_hole_gap, num
 
 SCRIPT = Path(__file__).with_name("skills") / "board_step.py"
+# Suggestions only. STEP is a mechanical envelope with user-supplied thickness.
 THICKNESSES = (0.8, 1.0, 1.2, 1.6, 2.0)
 
 
@@ -21,27 +23,44 @@ def executable():
 
 
 def geometry(board, thickness):
-    """Project only bounded dimensions. Board-local X/Y increase right/up in mil."""
-    if type(thickness) not in (int, float) or thickness not in THICKNESSES:
-        raise ValueError("板厚不在可选范围内。")
+    """Check real dimensions and drill clearance before creating a STEP solid."""
     w, h = board["proposal"]["board_mm"]
     holes = board["board"]["holes"]
-    if (
-        not all(type(v) in (float, int) and 1 <= v <= 500 for v in (w, h))
-        or len(holes) > 32
+    for v in (w, h, thickness):
+        num(v)
+    if not math.isfinite(float(w) * h * thickness) or not all(
+        round(v, 6) > 0 for v in (w, h, thickness)
     ):
-        raise ValueError("板框或孔数量异常。")
+        raise ValueError("板框或板厚超出 STEP 回读精度。")
     result = []
     for row in holes:
-        if any(type(v) not in (float, int) or not math.isfinite(v) for v in row):
+        if type(row) not in (list, tuple) or len(row) != 3:
             raise ValueError("安装孔数据异常。")
-        x, y, d = [round(v * 0.0254, 6) for v in row]
-        if not 0.1 <= d < 2 * min(x, w - x, y, h - y) or any(
-            math.hypot(x - a, y - b) <= (d + other) / 2 for a, b, other in result
-        ):
-            raise ValueError("安装孔重叠或超出板框。")
+        x, y, d = [round(num(v, signed=True) * 0.0254, 6) for v in row]
+        if not 0 < d < 2 * min(x, w - x, y, h - y):
+            raise ValueError("安装孔超出板框或尺寸无效。")
         result.append([x, y, d])
+    if (
+        len(result) > 1
+        and minimum_hole_gap({"xy": [x, y], "hole": d} for x, y, d in result) <= 0
+    ):
+        raise ValueError("安装孔重叠或相切。")
     return {"size_mm": [w, h, thickness], "holes_mm": result}
+
+
+def read_step(path, budget):
+    """Check the container of a STEP file already reopened by the CAD worker."""
+    if path.stat().st_size > budget:
+        raise ValueError("STEP 文件超过本次传输预算。")
+    with path.open("rb") as stream:
+        raw = stream.read(budget + 1)
+    if (
+        len(raw) > budget
+        or not raw.lstrip().startswith(b"ISO-10303-21;")
+        or not raw.rstrip().endswith(b"END-ISO-10303-21;")
+    ):
+        raise ValueError("STEP 文件格式或长度异常。")
+    return raw
 
 
 def export_step(board, thickness):
@@ -66,18 +85,13 @@ def export_step(board, thickness):
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         report = json.loads((path / "checked.json").read_text("ascii"))
-        step = path / "board.step"
-        if not 128 < step.stat().st_size <= 2_000_000:
-            raise ValueError("STEP 大小异常。")
-        raw = step.read_bytes()
+        raw = read_step(path / "board.step", 2_000_000)
         w, h, t = spec["size_mm"]
         volume = (
             w * h - sum(math.pi * (d / 2) ** 2 for _, _, d in spec["holes_mm"])
         ) * t
         if not (
-            raw.startswith(b"ISO-10303-21;")
-            and raw.rstrip().endswith(b"END-ISO-10303-21;")
-            and report["size_mm"] == spec["size_mm"]
+            report["size_mm"] == [round(v, 6) for v in spec["size_mm"]]
             and report["hole_count"] == len(spec["holes_mm"])
             and math.isclose(report["volume"], volume, rel_tol=1e-6)
         ):

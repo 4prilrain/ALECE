@@ -7,8 +7,11 @@ zero rotation. A study is not an editor operation or manufacturing approval.
 import json
 import math
 import re
+from decimal import Decimal
+from sys import float_info
 
 from . import pad_check
+from .pcb_review import MAX_BOARD
 from .sheet import require
 from .workflow import fingerprint, read
 
@@ -99,7 +102,7 @@ def arrange(half, rows, width, height):
     h = 2 * EDGE + sum(b[3] * 2 for b in bands) + GAP * (len(bands) - 1)
     require(
         width >= w and height >= h,
-        f"当前排列至少需要 {math.ceil(w / 1000)} × {math.ceil(h / 1000)} mm。请增大尺寸。",
+        f"当前排列至少需要 {w / 1000:g} × {h / 1000:g} mm。请增大尺寸。",
     )
     boxes = []
     slack = height - h
@@ -166,19 +169,32 @@ def check_choices(boxes, labels, options):
         )
 
 
+def dimensions(options):
+    """Convert mm once without truncating the integer micrometre layout."""
+    result = []
+    for key in ("width", "height"):
+        v = options[key]
+        require(
+            type(v) in (int, float) and 0 < v <= float_info.max,
+            "宽高请填正数，单位为毫米。",
+        )
+        a, b = Decimal(str(v)).as_integer_ratio()
+        um, remainder = divmod(a * 1000, b)
+        require(
+            not remainder and um.bit_length() <= float_info.mant_dig,
+            "板框尺寸需要能在工作台按整微米精确表示。",
+        )
+        result.append(um)
+    return tuple(result)
+
+
 def study(path, card, options):
     require(
         type(options) is dict
         and set(options) == {"width", "height", "header", "first_key"},
         "请完整选择板面条件。",
     )
-    require(
-        all(
-            type(options[k]) is int and 1 <= options[k] <= 150
-            for k in ("width", "height")
-        ),
-        "宽高请填 1–150 的整数，单位为毫米。",
-    )
+    width, height = dimensions(options)
     require(
         options["header"] in ("top", "bottom")
         and options["first_key"] in ("left", "right"),
@@ -195,7 +211,6 @@ def study(path, card, options):
         and not card["alignment"]["blocked"],
         "请从核对通过的按键与指示灯 PCB 副本开始。",
     )
-    width, height = options["width"] * 1000, options["height"] * 1000
     half = _extents(path / "core/project", report)
     labels = io["assignments"]
     require(
@@ -268,14 +283,14 @@ def saved(path, card):
 def saved_records(folder, rebuild):
     records = []
     entries = sorted(folder.glob("*.json"))
-    rejected = max(0, len(entries) - 16)
-    for f in entries[:16]:
+    rejected = 0
+    for f in entries:
         try:
             require(
                 f.is_file()
                 and f.resolve() == f
                 and re.fullmatch(r"[0-9a-f]{64}", f.stem)
-                and f.stat().st_size < 131072,
+                and f.stat().st_size <= MAX_BOARD,
                 "预排记录无效。",
             )
             record = read(f)
@@ -295,20 +310,25 @@ def store(path, record):
 
 
 def store_record(folder, record):
+    # Keep read and write budgets identical, including the actual UTF-8
+    # encoding and newline. A saved board plan must fit the local PCB budget.
+    data = (
+        json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    ).encode("utf-8")
+    require(
+        len(data) <= MAX_BOARD,
+        f"预排记录超过本地 PCB 读取预算（{MAX_BOARD} 字节），未保存。",
+    )
     folder.mkdir(parents=True, exist_ok=True)
     dest = folder / (fingerprint(record) + ".json")
     if dest.exists():
         require(
             dest.is_file()
             and dest.resolve() == dest
+            and dest.stat().st_size <= MAX_BOARD
             and fingerprint(read(dest)) == dest.stem,
             "已有记录与新内容不同。",
         )
         return
-    require(
-        len(list(folder.glob("*.json"))) < 16,
-        "此副本已保存 16 个方案。请先整理相应记录。",
-    )
-    with dest.open("x", encoding="utf8", newline="\n") as handle:
-        json.dump(record, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
+    with dest.open("xb") as handle:
+        handle.write(data)

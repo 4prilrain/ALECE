@@ -5,11 +5,12 @@ entered independently; absence of a counterpart never means compatibility.
 """
 
 import re
+from decimal import Decimal
 from itertools import product
 from unicodedata import normalize
 
 from . import active_sheet, architecture, fanout, parts, providers, requirements
-from .blocks import PARTS
+from .blocks import PARTS, SIGNAL_HEADERS
 from .circuit import fields, require
 from .io_sheet import connection_notes, topology
 from .workflow import fingerprint
@@ -55,10 +56,7 @@ def compare(board, peer):
     fields(peer, "mv", "pins")
     pins = peer["pins"]
     require(
-        type(peer["mv"]) is int
-        and 0 <= peer["mv"] <= 50000
-        and type(pins) is list
-        and len(pins) <= 16,
+        type(peer["mv"]) is int and 0 <= peer["mv"] and type(pins) is list,
         "请检查电压和脚数。",
     )
     target = {}
@@ -70,7 +68,7 @@ def compare(board, peer):
         net = pin["net"]
         require(
             isinstance(net, str)
-            and re.fullmatch("[A-Z0-9_]{1,20}", net)
+            and re.fullmatch("[A-Z0-9_]+", net)
             and isinstance(pin["role"], str)
             and pin["role"] in HOST,
             "脚位资料无效。",
@@ -244,7 +242,7 @@ def offer(card):
     ):
         return None
     if re.search(
-        r"(?:不用|无需|不接|不需要|不由|不要)(?:已有|现有|外部|板外|外接)?的?(?:控制板|开发板|主控)|(?:控制板|开发板|主控).{0,4}(?:在板上|装在板上|集成在|不参与|不用|不接)|板载主控",
+        r"(?:不用|无需|不接|不需要|不由|不要)(?:已有|现有|外部|板外|外接)?的?(?:控制板|开发板|主控)|(?:控制板|开发板|主控)[^，,。;；]*?(?:在板上|装在板上|集成在|不参与|不用|不接)|板载主控",
         joined,
     ):
         return None
@@ -256,7 +254,7 @@ def offer(card):
         type(keys) is not int
         or type(lights) is not int
         or min(keys, lights) < 1
-        or keys + lights > 4
+        or keys + lights not in SIGNAL_HEADERS
     ):
         return None
     # Require actual I/O in the plan, not a title or acceptance text alone.
@@ -271,7 +269,7 @@ def offer(card):
             return None
         if any(
             re.search(
-                rf"(?:{noun}).{{0,5}}(?:在板外|在外面|外接|由外部提供)|(?:板外|外接|外置|已有的?)(?!控制板|开发板|主控)(?:的|[一二两三四1-4]|个|只|颗|盏|机械|独立){{0,5}}(?:{noun})",
+                rf"(?:{noun})[^，,。;；]*?(?:在板外|在外面|外接|由外部提供)|(?:板外|外接|外置|已有的?)(?!控制板|开发板|主控)(?:的|[一二两三四1-4]|个|只|颗|盏|机械|独立)*(?:{noun})",
                 p,
                 re.IGNORECASE,
             )
@@ -291,18 +289,18 @@ def offer(card):
     if (
         not re.search(r"读|采集|接收|检测|识别|监测", joined)
         or not re.search(
-            r"驱动|点亮|控制(?:灯|指示灯|LED|小灯)|开关灯|控制.{1,4}灯",
+            r"驱动|点亮|控制(?:灯|指示灯|LED|小灯)|开关灯|控制(?:(?!不|无需|取消)[^，,。;；])+?灯",
             joined,
             re.IGNORECASE,
         )
         or re.search(
-            r"不(?:负责|读取|驱动|控制)|仅供电|只供电|只负责供电|灯.{0,4}直接接|直接.{0,5}点亮",
+            r"不(?:负责|读取|驱动|控制)|仅供电|只供电|只负责供电|灯[^，,。;；]*?直接接|直接[^，,。;；]*?点亮",
             joined,
         )
     ):
         problems.append("需要明确由外部控制板读取按钮，并独立控制指示灯。")
     if any(
-        m[1] not in ("3.3", "3.30", "3.300")
+        Decimal(m[1]) != Decimal("3.3")
         for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(?:伏|V)", joined, re.IGNORECASE)
     ) or re.search(
         r"市电|交流|高压|电池|USB|升压|降压|\d\s*(?:mV|毫伏)|[五九十二]伏|[五九十二]V|3V3|3[.点]三伏",
@@ -313,7 +311,7 @@ def offer(card):
             "目前只试算外部稳压 3.3 V 供电和同电平信号。请核对电源与控制板电平。"
         )
     if re.search(
-        r"常闭|自锁|矩阵|RGB|双色|多色|[黄蓝白绿紫]色?(?:的)?(?:指示灯|灯|LED)|灯带|大功率|下拉|按下.{0,6}高电平|(?:灯|LED).{0,8}低电平|低电平.{0,5}(?:亮|有效)|按下.{0,6}(?:为高|输出高)|灌电流|共阳|共阴|恒流|隔离|光耦|触摸|防水|复用|扫描|PWM|GPIO\s*\d|[A-Z]\d{3,}|[正负]极|灯.{0,6}[绿蓝白黄紫]色|串联|并联|脚序|引脚|排针|接插件|电阻|[欧Ω]|\d\s*mA",
+        r"常闭|自锁|矩阵|RGB|双色|多色|[黄蓝白绿紫]色?(?:的)?(?:指示灯|灯|LED)|灯带|大功率|下拉|按下[^，,。;；]*?高电平|(?:灯|LED)[^，,。;；]*?低电平|低电平[^，,。;；]*?(?:亮|有效)|按下[^，,。;；]*?(?:为高|输出高)|灌电流|共阳|共阴|恒流|隔离|光耦|触摸|防水|复用|扫描|PWM|GPIO\s*\d|[A-Z]\d{3,}|[正负]极|灯[^，,。;；]*?[绿蓝白黄紫]色|串联|并联|脚序|引脚|排针|接插件|电阻|[欧Ω]|\d\s*mA",
         joined,
         re.IGNORECASE,
     ):
@@ -336,15 +334,20 @@ def specs(info):
         PARTS["pull"],
         PARTS["series"],
         LED,
-        PARTS["header" + str(info["keys"] + info["lights"])],
+        PARTS[SIGNAL_HEADERS[info["keys"] + info["lights"]]],
     ]
 
 
 def lookup(root, card, info):
-    items = [{"mpn": code} for code, _, _ in specs(info)]
+    # Keep the signal-count-specific connector separate from the common BOM.
+    *common, connector = [{"mpn": code} for code, _, _ in specs(info)]
     return {
         "owner": fingerprint(card),
-        "batches": [parts.lookup(root, items[:4]), parts.lookup(root, items[4:])],
+        "batches": [
+            parts.lookup(root, batch)
+            for group in (common, [connector])
+            for batch in parts.lookup_batches(group)
+        ],
         "peer": None,
     }
 
@@ -356,24 +359,11 @@ def restore(card, record):
         info and not info["problems"] and record["owner"] == fingerprint(card),
         "操作板条件已变化。",
     )
-    batches = record["batches"]
-    require(type(batches) is list and len(batches) == 2, "器件记录不完整。")
-    for batch, n in zip(batches, (4, 1), strict=True):
-        fields(batch, "run", "library", "rows")
-        require(
-            isinstance(batch["run"], str)
-            and re.fullmatch(r"lookup-\d{8}T\d{6}Z-[a-f0-9]{8}", batch["run"])
-            and isinstance(batch["library"], str)
-            and batch["library"]
-            and type(batch["rows"]) is list
-            and len(batch["rows"]) == n,
-            "器件记录不完整。",
-        )
-    require(batches[0]["library"] == batches[1]["library"], "两次检索的器件库不同。")
-    rows = batches[0]["rows"] + batches[1]["rows"]
+    expected = specs(info)
+    batches = parts.read_batches({"batches": record["batches"]}, len(expected))
+    rows = [row for batch in batches for row in batch["rows"]]
     bom = []
     keys, lights = info["keys"], info["lights"]
-    expected = specs(info)
     header_code = expected[-1][0]
     for row, (code, mpn, package), qty in zip(
         rows, expected, (keys, keys, lights, lights, 1), strict=True

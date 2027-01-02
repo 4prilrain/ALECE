@@ -12,6 +12,8 @@ from alece import workbench as ui
 from alece import workflow
 from tests.model_fixtures import OUTLINE, response, station
 
+STATION = "看温湿度，四层 PCB"
+
 
 class Workbench(TestCase):
     def setUp(self):
@@ -32,7 +34,7 @@ class Workbench(TestCase):
 
     def test_discovery_and_preview_do_not_write_engineering_files(self):
         self.assertEqual(self.desk.home()["items"], [])
-        text = "想看温湿度，把数据传到电脑"
+        text = "想看温湿度，把数据传到电脑，四层 PCB"
         ask = self.desk.preview(text, provider="deepseek")
         self.assertEqual(ask["question"]["id"], "serial")
         self.assertNotIn("ticket", ask)
@@ -67,7 +69,7 @@ class Workbench(TestCase):
                 self.desk.resolve(name)
 
     def test_toggles_replay_the_receipt_without_inventing_a_prompt(self):
-        text = "想看温湿度"
+        text = STATION
         initial = self.desk.preview(text, provider="deepseek")
         ticket = initial["ticket"]
         for invalid in (None, {"light": 1, "serial": False}, {"light": True}):
@@ -124,7 +126,7 @@ class Workbench(TestCase):
             release.wait(4)
             return {"state": "interrupted", "message": "检查原版"}
 
-        ticket = self.desk.preview("看温湿度", provider="deepseek")["ticket"]
+        ticket = self.desk.preview(STATION, provider="deepseek")["ticket"]
         with (
             patch("alece.workbench.has_eda", return_value=True),
             patch("alece.station.create", side_effect=create) as make,
@@ -135,7 +137,7 @@ class Workbench(TestCase):
                 active = self.desk.home()["active"]
                 self.assertEqual(active["id"], job["id"])
                 self.assertEqual(active["stage"], "assembly")
-                self.assertEqual(active["description"], "看温湿度")
+                self.assertEqual(active["description"], STATION)
                 self.assertNotIn("ticket", active)
                 self.assertEqual(
                     self.desk.progress(job["id"])["message"], "正在装配核对"
@@ -154,7 +156,7 @@ class Workbench(TestCase):
             make.assert_called_once()
 
     def test_missing_eda_or_expired_ticket_prevents_creation(self):
-        ticket = self.desk.preview("看温湿度", provider="deepseek")["ticket"]
+        ticket = self.desk.preview(STATION, provider="deepseek")["ticket"]
         with (
             patch("alece.workbench.has_eda", return_value=False),
             self.assertRaises(ui.Notice),
@@ -258,7 +260,7 @@ class Workbench(TestCase):
                     session.request(
                         "POST",
                         "/api/preview",
-                        json.dumps({"text": "看温湿度", **params}),
+                        json.dumps({"text": STATION, **params}),
                         headers={
                             "Content-Type": "application/json",
                             "Origin": "http://" + app.host,

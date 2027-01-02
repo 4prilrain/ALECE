@@ -19,6 +19,7 @@ for (const [net,layer,x,y,u,v,width] of input.padSpines ?? []) {
     const spine=await eda.pcb_PrimitiveLine.create(net,layer,x,y,u,v,width,false);
     check(spine && spine.getState_Net()===net,'Polygon copper guide failed');
 }
+const layers = input.copper_layers === undefined ? [1,2] : await studyLayers(input.copper_layers);
 const signalPriority = top => (top==='H' ? input.alternateNets : null) ?? input.farSideNets ?? [];
 const routeOptions = (top) => ({optimization:2,existingPrimitiveMode:'keep',engineConfig:{
     ...(input.noPadDrills ? {rules:{viaInPadMin:mm(input.noPadDrills),viaPadGap:mm(input.viaPadGapMm ?? 0.15),
@@ -39,7 +40,7 @@ const routeOptions = (top) => ({optimization:2,existingPrimitiveMode:'keep',engi
         extraPairs:input.pairs, pairClasses:[{name:'USB',pairs:input.pairs.map(p=>p.name),
             width:7, gap:7, guard:6, layers:[1], viaCost:1000}],
     } : {}),
-    layers:[{id:1,dir:top},{id:2,dir:top==='V'?'H':'V'}]}});
+    layers:layers.map((id,i)=>({id,dir:i%2 ? (top==='V'?'H':'V') : top}))}});
 // Keep both passes in the original writer. A changed document, partial result,
 // unconfirmed stop or modified primitive disallows the alternate direction.
 async function snapshot() {
@@ -83,20 +84,25 @@ try {
             return {identity,state:'unknown',attempts};
         }
         if(previous) run.distinctJob=!!job?.jobId;
-        if(!job?.jobId) route={state:'unavailable',partial:true};
-        const deadline = started+(input.alternateLayers && top==='V' ? 145000 : 300000);
-        while(job?.jobId && Date.now()<deadline){
-            await pause(500);
-            route=await PD.getAutoJobStatus(job.jobId);
-            if(finished()) break;
-        }
-        if(!finished() && route?.state==='running'){
-            run.cancelRequested=true;
-            await PD.cancelAutoJob(job.jobId);
-            for(let i=0;i<20&&!finished();i++){
+        if (input.alternateLayers && !job?.aleceRoute) {
+            if(!job?.jobId) route={state:'unavailable',partial:true};
+            const deadline = started+(input.alternateLayers && top==='V' ? 145000 : 300000);
+            while(job?.jobId && Date.now()<deadline){
                 await pause(500);
                 route=await PD.getAutoJobStatus(job.jobId);
+                if(finished()) break;
             }
+            if(!finished() && route?.state==='running'){
+                run.cancelRequested=true;
+                await PD.cancelAutoJob(job.jobId);
+                for(let i=0;i<20&&!finished();i++){
+                    await pause(500);
+                    route=await PD.getAutoJobStatus(job.jobId);
+                }
+            }
+        } else {
+            // The visible writer has already waited while retaining control of this job.
+            route=await routingResult(PD,job);
         }
         Object.assign(run,{state:route?.state??'unknown', partial:route?.partial??true,
             elapsedMs:Date.now()-passStart});
@@ -130,7 +136,8 @@ try {
         if(!run.unchanged || Date.now()-started>180000) break;
         previous=job.jobId;
     }
-} catch {
+} catch (error) {
+    if (typeof guardDrawing !== 'undefined') throw error;
     // An exception in the job API cannot establish that routing has stopped.
     return {identity,state:'unknown',partial:true,attempts,elapsedMs:Date.now()-started};
 }
@@ -138,6 +145,19 @@ if(route?.state==='completed'){
     await pause(800);
     check((await PD.save()) === true,'Router save');
     await pause(1000);
+    if(!input.alternateLayers && !input.returnBorder && route.partial === false) {
+        initialCopper = null;
+        try {
+            const active = async () => (await eda.dmt_SelectControl.getCurrentDocumentInfo())?.uuid === identity.pcb;
+            if (await active()) {
+                const lines = await eda.pcb_PrimitiveLine.getAll();
+                const vias = await eda.pcb_PrimitiveVia.getAll();
+                if (Array.isArray(lines) && Array.isArray(vias) && await active()) {
+                    initialCopper = {lines,vias};
+                }
+            }
+        } catch { /* Absence of the writer observation remains visible. */ }
+    }
     if(input.returnBorder && route.partial === false) {
         const pour=eda.pcb_PrimitivePour;
         check(!(await pour.getAll()).length,'Unexpected copper before ground pour');
@@ -156,5 +176,5 @@ if(route?.state==='completed'){
         }
     }
 }
-return {identity,state:route?.state??'unknown',partial:route?.partial??true,elapsedMs:Date.now()-started,initialCopper,
+return {identity,...(input.copper_layers === undefined ? {} : {layers}),state:route?.state??'unknown',partial:route?.partial??true,elapsedMs:Date.now()-started,initialCopper,
     ...(input.alternateLayers ? {attempts} : {})};

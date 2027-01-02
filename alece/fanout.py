@@ -41,8 +41,8 @@ class Fanout:
         ):
             raise ValueError("仅支持 3.3 V 且主控端已提供总线上拉的接口。")
         entries = record["ports"]
-        if not isinstance(entries, list) or len(entries) not in (2, 3):
-            raise ValueError("请明确 2 或 3 个外设接口。")
+        if not isinstance(entries, list) or len(entries) < 2:
+            raise ValueError("分线板至少需要两个不同的外设接口。")
         ports = []
         for item in entries:
             if (

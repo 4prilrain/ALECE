@@ -78,7 +78,18 @@ class PageEvidence(unittest.TestCase):
         page.write_bytes(b"partial")
         self.assertEqual(sheet_progress.counts(core, 2, 3), {"written_sheets": 1})
         self.assertNotIn("器件位号", interrupted_drawing(self.root.resolve()))
-        self.assertEqual(sheet_progress.counts(core, 17, 3), {})
+        self.assertEqual(sheet_progress.counts(core, 17, 3), {"written_sheets": 1})
+        page.write_text(self.record("only"), "utf8")
+        for name in ("P17.esch2", "P100.esch2", "P018.esch2", "P1-copy.esch2"):
+            (folder / name).write_text(self.record(name), "utf8")
+        self.assertEqual(
+            sheet_progress.counts(core, 17, 181),
+            {"written_sheets": 2, "written_parts": 0},
+        )
+        self.assertEqual(
+            sheet_progress.counts(core, 10**12, 181),
+            {"written_sheets": 3, "written_parts": 0},
+        )
 
     def test_zip_indexes_must_be_complete_and_unambiguous(self):
         nums = [10, 11, 12, 2, 1, 3, 6, 7, 4, 5, 9, 8]

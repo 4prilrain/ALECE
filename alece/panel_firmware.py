@@ -8,7 +8,7 @@ import struct
 import wave
 
 from .circuit import require
-from .panel_controls import EDIT, HID, NOTES, SOUNDS
+from .panel_controls import EDIT, HID, MAX_TEMPO, NOTES, POLL_MS, SOUNDS
 
 # Start/end frequency, noise mix, decay (s). Synthesize at build time, never in the polling loop.
 VOICES = {
@@ -24,6 +24,8 @@ VOICES = {
     "bell": (1150, 1140, 0.02, 0.14),
 }
 RATE = 22050
+# Standard keyboard HID reports reserve two bytes, then six key usages.
+HID_KEY_SLOTS = 6
 
 
 def sample(path, action):
@@ -52,7 +54,8 @@ def sample(path, action):
 
 
 # Only validated enums, integers and GPIO names are interpolated. No user prose or model code.
-RUNTIME = """import board, keypad, time
+RUNTIME = (
+    """import board, keypad, time
 
 def pin(i):
     return getattr(board, i)
@@ -94,12 +97,15 @@ if codes or dial == 'arrows':
     held = set()
 
 def report(extra=None, ctrl=False):
-    data = bytearray(8)
+    data = bytearray(2+@KEY_SLOTS@)
     # Never apply Ctrl to another key the user happens to be holding.
     data[0] = int(ctrl)
     active = {extra} if ctrl else held | ({extra} if extra else set())
-    for i, code in enumerate(sorted(active)[:6]):
-        data[i+2]=code
+    if len(active)>@KEY_SLOTS@:
+        data[2:]=bytes([1])*@KEY_SLOTS@  # USB HID ErrorRollOver, never silently drop held keys.
+    else:
+        for i, code in enumerate(sorted(active)):
+            data[i+2]=code
     try:
         keyboard.send_report(data)
     except OSError:
@@ -118,22 +124,31 @@ def show(value):
     if value == last_display:
         return
     last_display=value
-    line=('%5d' % value)
-    buf=bytearray(129)
+    # Keep the full counter. Fit the glyphs to the display, including the sign.
+    columns=128
+    line=str(value)
+    # A seven-segment digit needs left, centre, right and a blank separator.
+    if len(line)*4>columns:
+        line='-----'  # display overflow, never a different numeric reading
+    line=' '*max(0,5-len(line))+line
+    cell=columns//len(line)
+    stroke=max(1,cell*3//25)
+    right=cell-max(1,cell*4//25)
+    buf=bytearray(columns+1)
     buf[0]=64
-    bus.writeto(60,bytes([0,33,0,127,34,0,7]))
+    bus.writeto(60,bytes([0,33,0,columns-1,34,0,7]))
     for page in range(8):
         for i,ch in enumerate(line):
             flags=0 if ch==' ' else digits[10 if ch=='-' else int(ch)]
-            for x in range(25):
+            for x in range(cell):
                 bits=0
-                if 3<=x<=17:
+                if stroke<=x<right-stroke:
                     if page==0 and flags&1: bits|=252
                     if page==3 and flags&64: bits|=252
                     if page==7 and flags&8: bits|=63
-                elif x<3 or x<=20:
-                    if page in (1,2,4,5,6) and flags & ((32 if x<3 else 2) if page<3 else (16 if x<3 else 4)): bits=255
-                buf[i*25+x+1]=bits
+                elif x<right:
+                    if page in (1,2,4,5,6) and flags & ((32 if x<stroke else 2) if page<3 else (16 if x<stroke else 4)): bits=255
+                buf[i*cell+x+1]=bits
         bus.writeto(60,buf)
 
 def poll(now):
@@ -163,13 +178,12 @@ def poll(now):
         position=wheel.position
         delta=position-old
         old=position
-        if dial=='tempo': tempo=max(40,min(220,tempo+delta))
+        if dial=='tempo': tempo=max(1,min(@MAX_TEMPO@,tempo+delta))
         if dial=='volume': volume=max(0,min(100,volume+delta))
         if dial=='counter': count+=delta
         if dial=='arrows' and delta:
             report(82 if delta>0 else 81)
             report()
-    count=max(-9999,min(99999,count))
     if playing and now>=beat:
         play('click')
         beat=max(now,beat)+60/tempo
@@ -177,8 +191,11 @@ def poll(now):
 
 while True:
     poll(time.monotonic())
-    time.sleep(.001)
-"""
+    time.sleep(@POLL_SECONDS@)
+""".replace("@POLL_SECONDS@", str(POLL_MS / 1000))
+    .replace("@MAX_TEMPO@", str(MAX_TEMPO))
+    .replace("@KEY_SLOTS@", str(HID_KEY_SLOTS))
+)
 
 
 def generate(root, spec, panel):
@@ -248,20 +265,24 @@ def inspect(root, bindings):
             with wave.open(str(folder / (action + ".wav")), "rb") as f:
                 count = f.getnframes()
                 require(
-                    f.getparams()[:3] == (1, 2, RATE)
-                    and 0 < count <= 2 * RATE
-                    and len(f.readframes(count)) == 2 * count,
+                    f.getparams()[:3] == (1, 2, RATE) and count > 0,
                     "音频资源参数或长度不符",
                 )
+                # Check the actual PCM stream, without allocating a buffer
+                # based on a duration or an untrusted frame count.
+                while count:
+                    frames = min(count, RATE)  # one second per read
+                    require(len(f.readframes(frames)) == 2 * frames, "音频数据缺失")
+                    count -= frames
         except (wave.Error, EOFError) as exc:
             raise ValueError("音频资源损坏") from exc
-    assets = {
-        f.name: {
-            "bytes": f.stat().st_size,
-            "sha256": hashlib.sha256(f.read_bytes()).hexdigest(),
-        }
-        for f in folder.iterdir()
-    }
+    assets = {}
+    for asset in folder.iterdir():
+        with asset.open("rb") as stream:
+            assets[asset.name] = {
+                "bytes": asset.stat().st_size,
+                "sha256": hashlib.file_digest(stream, "sha256").hexdigest(),
+            }
     require(
         set(assets) == {"code.py", *(a + ".wav" for a in bindings["sounds"])},
         "程序文件不符",

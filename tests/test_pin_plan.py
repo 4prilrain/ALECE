@@ -227,9 +227,14 @@ class ModuleRouting(TestCase):
         self.assertFalse(self.route())
 
     def test_do_not_guess_passive_or_conflicting_channel(self):
-        for rating in ("10kΩ", "1nF", None):
+        for rating in ("1nF", None):
             self.lib["R13"]["nominal"] = rating
             self.assertNotIn("I2S_DSDIN_MCU", self.route())
+        self.lib["R13"]["nominal"] = "150Ω"
+        self.assertIn("I2S_DSDIN_MCU", self.route())
+        self.rows["U2"]["6"] = self.rows["R13"]["2"] = "VREF"
+        self.assertNotIn("I2S_DSDIN_MCU", self.route())
+        self.rows["U2"]["6"] = self.rows["R13"]["2"] = "I2S_DSDIN"
         self.lib["R13"]["nominal"] = "100Ω"
         self.rows["U1"]["4"] = "I2S_DOUT"
         self.assertNotIn("I2S_DSDIN_MCU", self.route())

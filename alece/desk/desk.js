@@ -49,6 +49,7 @@ function localModel() {
   return isLoopback(env?.settings.profiles.find(p => p.id === selected)?.base_url);
 }
 async function call(op, params = {}) {
+  if (op === "start") params = { live: $("#liveDrawing").checked, ...params };
   // A brief disconnect after drawing began must not cause another write or
   // model call. Only the following local, read-only queries may be repeated.
   const waits = ["progress", "result", "home"].includes(op)
@@ -302,8 +303,17 @@ function checks(el) {
 
 function presets() {
   if (viewed?.can_resume) return btn("resumeIdea", ic("pen") + "回到整机方案");
-  if (moduleType(viewed))
-    return btn("fill", ic("pen") + "改写当前规格", "", viewed.description);
+  if (moduleType(viewed)) {
+    // A revision's last command (e.g. swap) must not be applied a second time.
+    const values = viewed.proposal?.functions;
+    let text = viewed.description;
+    if (values && viewed.source) {
+      if (viewed.kind === "keys") text = values.length + "键控制台，从左到右是" + values.join("、");
+      if (viewed.kind === "bus") text = values.length + "口I2C扩展板，接" + values.join("、");
+      if (viewed.kind === "chain") text = values.join("→");
+    }
+    return btn("fill", ic("pen") + "改写当前规格", "", text);
+  }
   return "";
 }
 const agentLabel = () =>
@@ -314,10 +324,9 @@ function intro() {
     return `<p>${esc(viewed?.message || "正在核对版本。")}</p><p>可切换其他版本或新建工程。</p>`;
   if (!base) {
     const text = {
-      teach:
-        "说出你想做的东西。我会把信号路径拆成几步，解释每个术语，再给出能核对的计算或实验。",
-      standard: "你说想要的效果，我来整理做法和取舍。没想好的地方可以先留空。",
-      pro: "请提供系统边界与电气约束。我会区分已知规格、待验证参数和验收条件。详细分析可能消耗更多 Token。",
+      tune: "打开已有工程或草案，直接告诉我要改哪里。我会保留未涉及的条件，先给你看改动，再由你确认是否生成新版本。",
+      standard: "没做过电路也没关系。告诉我想要的效果，我会优先找能搭配的模块，再说明底板怎么供电、怎么接。",
+      pro: "请说明整板目标和关键约束。我会核对器件、电源域和回流路径。没有指定层数时，我会按电路需要选层并说明理由。",
       super: allowed("auto")
         ? "一句话生成硬件！我会自行处理可逆的工程取舍，远程最多请求 5 次，本机最多 7 次。确认关键条件后，支持的设计可自动生成独立副本，不会下单。"
         : "我会自行规划和复核方案，需要绘制时再请你确认。",
@@ -339,7 +348,7 @@ function intro() {
  <div class="audit"><button data-act="tab" data-value="checks">${ic("check")}<span>核对原理图与 PCB<small>DRC ${c.drc} 项 · 飞线 ${c.ratlines} 条</small></span>${ic("arrow")}</button>
  <button data-act="tab" data-value="bom">${ic("check")}<span>核对主板物料<small>${viewed.materials.length} 种 · 共 ${p.parts} 件</small></span>${ic("arrow")}</button></div>
  <p class="audit-note">未含固件，实物还没验证。${btn("tab", "查看待办", "link", "checks")}</p>
- <p>要改什么？我会先列出差异，保留原版。</p>`;
+ ${workMode === "tune" ? "" : "<p>要改什么？我会先列出差异，保留原版。</p>"}`;
 }
 function awaitingDetail() {
   return draft?.state === "clarify" && !!(draft.intake || draft.question?.options?.length);
@@ -410,13 +419,15 @@ function renderChat() {
     $("#next").insertAdjacentHTML("afterbegin", `<div class="actions">${choices.join("")}</div>`);
   }
   if (draft) $("#next").insertAdjacentHTML("afterbegin", modeSheet(draft));
-  if (!draft && !base && workMode !== "standard")
+  if (!draft && !base)
     words.placeholder = {
-      teach: "想做什么？我们可以从一个现象开始…",
-      pro: "输入功能、接口、电气或尺寸约束…",
-      super: "一句话描述目标和必须满足的条件…",
+      standard: tr("描述想做的功能，已有模块也可以一起告诉我…", "Describe the goal and any modules you have…"),
+      tune: tr("先打开原版，或描述现有电路和想改的地方…", "Open a version or describe the board and your edit…"),
+      pro: tr("输入关键器件、接口速率、电源及板框约束，层数可选…", "Enter components, data rates, power and outline. Layer count is optional…"),
+      super: tr("一句话描述目标和必须满足的条件…", "Describe your goal and any hard constraints…"),
     }[workMode];
-  if (!base && !draft && document.documentElement.lang === "en") words.placeholder = "Describe what you'd like your board to do…";
+  if (workMode === "tune" && !awaitingDetail() && (draft?.study || draft?.architecture || draft?.state === "confirm" || current()))
+    words.placeholder = tr("说说要改哪里，哪些地方保持不变…", "What should change, and what should stay the same?");
   syncPermit();
   const saved = $(".impact[data-mode=saved]");
   if (saved) saved.hidden = !!draft;
@@ -569,7 +580,6 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
     answer || replies || recheck || retryBrief
       ? draft.text
       : words.value.replace(/[\r\n]+/g, " ").trim();
-  if ([...text].length > 400) return notice("每轮请用一行 1–400 字的需求。");
   if (!text) {
     focusInput();
     return notice("请先输入你的需求。");
@@ -597,20 +607,20 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
   }
   // Read-only project commands above do not need a model. Never queue a design
   // for automatic submission when the user returns from Settings.
+  if (workMode === "tune" && draft?.study && !answer && !replies && !recheck)
+    return adjustStudy(text);
   if (!selected) return settings(true);
+  if (workMode === "tune" && viewed?.can_resume && !(await resumeIdea(true))) return;
   const detail = !answer && awaitingDetail();
-  const thread = !answer && draft?.architecture ? draft : null;
+  const thread = !answer && draft?.architecture ? draft : detail ? draft.layerSource : null;
   const turn = { text: answer ? (answer === "yes" ? "需要" : "不需要") : text };
-  const productSource = draft?.product ? (draft.ticket || draft.id) : null;
+  const productSource = draft?.product ? (draft.ticket || draft.id) : draft?.layerProduct;
   if (!answer && draft?.kind === "product") {
     text = draft.text + "；补充：" + text;
-    if ([...text].length > 400) return notice("合并后的需求超过 400 字，请精简补充内容。");
   }
   if (thread || detail) {
     if (retryBrief || recheck) turn.text = "";
     else if (!replies) text = draft.text + "；补充：" + text;
-    if ([...text].length > 400)
-      return notice("合并后的需求超过 400 字，请精简补充内容。");
   }
   if (!thread && !answer && !detail && !productSource) dismiss();
   comparing(null);
@@ -650,6 +660,12 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
       ? thread
       : result.intake && detail ? draft?.prior : null;
     draft = result;
+    if (result.question?.id === "copper_layers") {
+      draft.layerSource = thread;
+      draft.layerProduct = productSource;
+    }
+    if (workMode === "tune" && thread && draft.architecture)
+      draft.originalPlan = thread.architecture.plan;
     if (previousDraft) draft.prior = previousDraft;
     if (replies) {
       text = draft.text;
@@ -709,6 +725,7 @@ async function preview(answer = null, replies = null, recheck = false, retryBrie
   }
   renderChat();
   lock(false);
+  if (draft?.layer_proposal) showStudy(draft.layer_proposal, draft.save_key, false);
 }
 function fill(text) {
   dismiss();
@@ -725,6 +742,7 @@ function resetChat() {
   focusInput();
 }
 function showStatus(job) {
+  if (job.live) return updateDrawing(job.live, job);
   const steps = [
     ["validate", "核对方案"],
     ...(job.id.startsWith("product-") ? [["lookup","嘉立创查库"],["design","绘制原理图与 PCB"],["route","原生布线"],["verify","独立重开核对"],["audit","复核工程与生成选项"],["export","制造预审"]] : job.id.startsWith("study-") ? [
@@ -788,8 +806,9 @@ async function watch(job) {
   lock(true);
   $("#compose").hidden = true;
   $("#directory").disabled = true;
+  beginDrawing(job);
   sessionStorage.setItem("version", job.id);
-  if (!base)
+  if (!base && !job.live)
     $("#canvas").innerHTML =
       '<div class="blank">' +
       ic("board") +
@@ -809,7 +828,7 @@ async function watch(job) {
   try {
     while (job.state === "building") {
       showStatus(job);
-      await new Promise((r) => setTimeout(r, 1100));
+      await new Promise((r) => setTimeout(r, job.live ? 340 : 1100));
       job = await call("progress", { name: job.id });
     }
     env = await call("home");
@@ -823,6 +842,24 @@ async function watch(job) {
     // Keep the task identifier for a later refresh even if the project list
     // itself could not be read. A new design would discard that association.
     $("#next").innerHTML = `<p role="alert" class="caution">${esc(job.message)} 未重复提交。恢复连接后可从本地版本查看进度。</p>`;
+    return;
+  }
+  if (drawing?.id === job.id) {
+    const session = drawing;
+    drawing = null;
+    $("#liveDesk").hidden = true;
+    $("#liveDrawing").disabled = false;
+    const unsent = $("#liveWords").value;
+    $("#liveWords").value = "";
+    await openVersion(job.state === "review" ? job.id : null);
+    if (unsent && !words.value) words.value = unsent;
+    if (job.state !== "review")
+      turns.push({text:job.description,reply:`<p class="caution">${esc(job.message)}</p>`+session.report+
+        (job.recovery_folder ? btn("drawingFolder", tr("查看本次工程目录","Show project folder"),"outline",job.id) : "")});
+    if (job.live?.accepted.length && job.state==="review")
+      turns.push({reply:"<p>已保留经你确认的摆位，并核对重开后的坐标。"+esc(job.live.accepted.join("、"))+"</p>"});
+    turns.push(...session.messages);
+    renderChat();
     return;
   }
   if (job.id.startsWith('product-') && job.state !== 'review' && job.description) {
@@ -895,7 +932,7 @@ async function openVersion(id, expected_version = null) {
       turns = [
         {
           text: draft.text,
-          reply: draft.product ? `<p>${esc(draft.message)}</p>` : draft.study ? '<p>'+esc(draft.study.title)+' 已保存。左侧可以切换 PCB 和原理图。'+(packageEdition(draft.preflight?.package) ? '点「新建编辑副本」可在嘉立创 EDA 中继续编辑，保留原件和检查记录。' : '请先复制整个工程，再编辑副本。')+'</p>' : draft.fabrication
+          reply: draft.test_only ? '<p role="alert">'+esc(draft.notice)+'</p>' : draft.product ? `<p>${esc(draft.message)}</p>` : draft.study ? '<p>'+esc(draft.study.title)+' 已保存。左侧可以切换 PCB 和原理图。'+(packageEdition(draft.preflight?.package) ? '点「新建编辑副本」可在嘉立创 EDA 中继续编辑，保留原件和检查记录。' : '请先复制整个工程，再编辑副本。')+'</p>' : draft.fabrication
             ? "<p>制板文件、物料和坐标与工程一致。请看左侧待确认项，先核对控制板和安装尺寸。这里没有向板厂提交任何文件。</p>"
             : draft.placement?.routed
             ? `<p>已重开核对 ${draft.placement.nets} 个网络、${draft.placement.pads} 个焊盘，零飞线。还需要制造文件检查和实物验证。</p>`
@@ -1031,6 +1068,14 @@ function action(a, v) {
     case "settings":
       return settings(false, v || "models");
     case "compose":
+      return focusInput();
+    case "targetLayers":
+      if (workMode !== "pro" || draft || base || !["auto", "2", "4", "6", "8"].includes(v)) return;
+      words.value = (v === "auto" ? "" : v + " 层 PCB，") + words.value.replace(/^[2468] 层 PCB，/, "");
+      return focusInput();
+    case "tuneExample":
+      if (workMode !== "tune" || !(draft?.study || (current() && !draft))) return;
+      if (!words.value.trim()) words.value = v;
       return focusInput();
     case "recheck":
       if (busy || !draft?.alignment?.blocked) return;
@@ -1249,6 +1294,8 @@ function action(a, v) {
       });
     case "refresh":
       return refresh();
+    case "drawingFolder":
+      return call("folder", { name:v });
     case "folder":
       if (draft?.study || draft?.product && draft.id) return call("folder", {name:draft.id});
       if (base) return call("folder", { name: base });
@@ -1264,6 +1311,7 @@ words.oninput = () => {
     $("#next").replaceChildren();
     return;
   }
+  if (workMode === "tune" && draft?.study) return;
   if (draft?.kind !== "product" && !draft?.architecture && !awaitingDetail()) dismiss();
 };
 words.onkeydown = (e) => {
@@ -1294,6 +1342,7 @@ document.addEventListener("keydown", (e) => {
   else if (picked && tab === "map") pickPart(null);
   else document.body.classList.remove("focus", "hide-agent");
 });
+initLiveDesk();
 narrow.onchange = () => {
   document.body.classList.remove("drawer", "hide-library");
   panels();
@@ -1307,6 +1356,7 @@ setInterval(() => {
 window.addEventListener("pywebviewready", () => {
   const frame = window.pywebview.api.frame;
   if (!frame) return;
+  if (document.body.classList.contains("chat-only")) frame("compact");
   const controls = $("#window-controls");
   const toggle = $('[data-window="toggle"]');
   controls.hidden = false;
@@ -1333,7 +1383,7 @@ window.addEventListener("pywebviewready", () => {
     window.addEventListener("blur", stop);
   };
   $(".topbar").ondblclick = (event) => {
-    if (!event.target.closest("button")) frame("toggle");
+    if (!document.body.classList.contains("chat-only") && !event.target.closest("button")) frame("toggle");
   };
   async function syncFrame() {
     const full = await frame("state");

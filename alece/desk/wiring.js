@@ -53,7 +53,7 @@ function bindingReport(row, index, guided) {
 }
 
 function wireVoltage(label, cls, mv) {
-  return `<label>${label} (V)<input class="${cls}" required type="number" min="0" max="24" step="0.001" value="${mv / 1000}"></label>`;
+  return `<label>${label} (V)<input class="${cls}" required type="number" min="0" step="0.001" value="${mv / 1000}"></label>`;
 }
 // Offer the combined trial only when roles have no alternatives. The user can
 // still remove a target, choose a different host or cancel before solving.
@@ -98,17 +98,17 @@ function wireDialog(value) {
   if (!settings || !settings.slots.every((s) => canWire(rows[s.index]))) return;
   dialog(
     "试算接线",
-    `<form id="wireForm" class="part-form"><p>${fixedScope ? "保留已选的测量点、供电和读数方式。如要改动这些条件，请返回比较接法或补充需求。" : "这些是试算假设，不是已确认的需求。最多选 4 颗外设，可重复。共地、同电平直连，模拟前端外接。"}</p>
+    `<form id="wireForm" class="part-form"><p>${fixedScope ? "保留已选的测量点、供电和读数方式。如要改动这些条件，请返回比较接法或补充需求。" : "这些是试算假设，不是已确认的需求。按需添加外设，可重复。共地、同电平直连，模拟前端外接。"}</p>
     <label>谁来读取数据？<select id="wireController"><option value="">主控待定 · 预留排针</option><option value="external">外接主控 · 引到排针</option>${hosts}</select></label>
     ${hosts || fixedScope || !measurementHostEnabled() ? "" : "<p>需要板载主控？请将外设与 C8734 一起查库，再试算接线。</p>"}
     <div id="hostOptions" hidden>
     <p>工作台自动分配引脚，并添加启动、复位、去耦和调试接口。此方案由外部提供 3.3 V，不含固件。</p>
     <label id="hostBus">I²C 目标速率<select id="wireBusKhz"><option value="100">100 kHz</option><option value="400">400 kHz</option></select></label>
     <div id="hostSpi"><div class="wire-pair"><label>SPI 目标时钟<select id="wireSpiKhz">${[500, 1000, 2000, 4000].map((n) => `<option value="${n}">${n / 1000} MHz</option>`).join("")}</select></label>
-    <label>每路采样率（次/秒）<input id="wireRate" type="number" min="1" max="1000000000000" step="1" placeholder="请补充试算值"></label></div>
+    <label>每路采样率（次/秒）<input id="wireRate" type="number" min="1" step="1" placeholder="请补充试算值"></label></div>
     <label>采集芯片的独立时钟<select id="wireClock"><option value="0">尚未确认</option><option value="8192000">计划外接 8.192 MHz · 需验证同步</option></select></label>
     <p>试算采样率按完整帧核算；外部时钟需要你另外提供。</p></div>
-    <details><summary>预留主控引脚（可选）</summary><label>这些脚留给别的功能<input id="wireReserve" maxlength="100" placeholder="例如 PB6 PA5，空格隔开" autocomplete="off"></label></details></div>
+    <details><summary>预留主控引脚（可选）</summary><label>这些脚留给别的功能<input id="wireReserve" placeholder="例如 PB6 PA5，空格隔开" autocomplete="off"></label></details></div>
     <div class="wire-pair">${wireVoltage("器件数字供电", "wire-io", settings.io_mv)}${wireVoltage("主控接口电平", "wire-host", settings.host_mv)}</div>
     <div id="wireSlots"></div>
     <button id="wireAdd" type="button" class="link">＋ 加一颗</button>
@@ -144,7 +144,7 @@ function wireDialog(value) {
       el.querySelector("legend").textContent = "U" + (i + 1);
       el.querySelector("button").hidden = fixedScope || all.length === 1;
     });
-    $("#wireAdd").hidden = fixedScope || all.length >= 4;
+    $("#wireAdd").hidden = fixedScope;
     const onboard = controller.value !== "" && controller.value !== "external",
       hasSpi = all.some((el) => binding(el).mode === "spi"),
       hasBus = all.some((el) => binding(el).mode === "i2c");
@@ -422,7 +422,7 @@ function assignButtons(io) {
     const assignment = io.assignments?.[i] || "";
     const control = io.choices.length
       ? `<select required><option value="">请选择用途</option>${io.choices.map((v) => `<option value="${esc(v)}" ${v === assignment ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`
-      : `<input required maxlength="12" placeholder="填写简短用途" value="${esc(assignment)}">`;
+      : `<input required placeholder="填写简短用途" value="${esc(assignment)}">`;
     return `<label>按钮 ${i + 1} · KEY${i + 1} · J1 第 ${i + 3} 脚${control}</label>`;
   });
   dialog(
@@ -644,8 +644,9 @@ function peerFields(io) {
       )
       .join("");
   const names = Object.fromEntries(io.port.pins.map((p) => [p.net, p.net]));
-  return `    <p>请看另一端的资料，从 1 脚起填写。KEY 对应按键，LED 对应灯。方向从控制板看，不确定就留空。供电与信号电平不同时选“不一致”。</p>
-    <label>供电与信号电平<select id="peerMv">${choices({ "": "未知或不一致", 1800: "1.8 V", 3300: "3.3 V", 5000: "5 V" }, io.peer?.mv ? String(io.peer.mv) : "")}</select></label>
+  return `    <p>请看另一端的资料，从 1 脚起填写。KEY 对应按键，LED 对应灯。方向从控制板看，不确定就留空。供电与信号电平不同时请留空。</p>
+    <label>供电与信号电平（V）<input type="number" id="peerMv" min="0" step="0.001" list="peerVoltages" placeholder="未知或不一致请留空" value="${io.peer?.mv ? io.peer.mv/1000 : ""}"></label>
+    <datalist id="peerVoltages"><option value="1.8"></option><option value="3.3"></option><option value="5"></option></datalist>
     ${io.port.pins
       .map((_, i) => {
         const pin = io.peer?.pins[i];
@@ -661,7 +662,7 @@ function readPeer(form) {
     net: row.querySelector(".peer-net").value || `NC${i + 1}`,
     role: row.querySelector(".peer-role").value,
   }));
-  const mv = Number(form.querySelector("#peerMv").value);
+  const mv = Math.round(Number(form.querySelector("#peerMv").value)*1000);
   return { mv, pins };
 }
 function peerDialog() {

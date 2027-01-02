@@ -161,7 +161,11 @@ class TrustedParts(TestCase):
         updated = system_design.extend_assignments(initial, [extra], context, {})
         self.assertEqual(updated[:1], initial)
         self.assertEqual(updated[1]["mpn"], "CL10B104KB8NNNC")
-        for more in ([], initial, [extra] * 5):
+        many = system_design.extend_assignments(initial, [extra] * 5, context, {})
+        self.assertEqual(
+            [p["refs"][0] for p in many[1:]], [f"C{i}" for i in range(1, 6)]
+        )
+        for more in ([], initial):
             with self.assertRaises(ValueError):
                 system_design.extend_assignments(initial, more, context, {})
         with self.assertRaises(ValueError):

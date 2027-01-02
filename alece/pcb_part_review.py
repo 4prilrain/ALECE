@@ -147,7 +147,7 @@ def verify(changes, notes, parts, devices):
             set(row) == fields
             and kind in TITLES
             and type(ref) is str
-            and re.fullmatch(r"[A-Z]{1,3}[1-9][0-9]?", ref)
+            and re.fullmatch(r"[A-Z]+[1-9][0-9]*", ref)
             and (kind, ref) not in seen
             and type(ends) is list,
             "物料修订位号、类型或字段无效",

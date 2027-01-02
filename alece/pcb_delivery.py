@@ -91,7 +91,7 @@ MAX_BYTES = 128_000_000
 MAX_MEMBER = 64_000_000
 NATIVE = re.compile(
     r"project/(?:ALECE-Design-[0-9a-f]{8}\.eprj3|pcb/PCB1\.epcb2"
-    r"|sch/Schematic1/(?:P[1-9][0-9]?\.esch2|Schematic1\.ecfg)|panel/Panel1\.epan2)"
+    r"|sch/Schematic1/(?:P[1-9][0-9]*\.esch2|Schematic1\.ecfg)|panel/Panel1\.epan2)"
 )
 HASH = re.compile("[0-9a-f]{64}")
 
@@ -236,7 +236,7 @@ def inventory(source, root, summary, artifacts):
 
 def paths(manifest):
     n = manifest["board"]["pages"]
-    require(type(n) is int and 1 <= n <= 16, "图纸页数异常")
+    require(type(n) is int and n > 0, "图纸页数异常")
     index = manifest["entry"]
     require(
         type(index) is str and index.endswith(".eprj3") and NATIVE.fullmatch(index),
@@ -562,7 +562,7 @@ def _verified(raw, expected, *, pieces=None):
             members = src.infolist()
             names = {i.filename for i in members}
             require(
-                len(names) == len(members) <= 48 + int(pcb_hole_guide.FILE in names)
+                len(names) == len(members)
                 and INDEX in names
                 and all(
                     0 < i.file_size <= MAX_MEMBER
@@ -587,6 +587,10 @@ def _verified(raw, expected, *, pieces=None):
                 is False
                 and HASH.fullmatch(manifest["version"])
                 and original == encode(manifest)
+                # Bound expansion by what the archive actually contains. Each
+                # page must have both a native sheet and a corresponding PNG.
+                and type(manifest["board"]["pages"]) is int
+                and 0 < manifest["board"]["pages"] <= (len(names) - 1) // 2
                 and paths(manifest) == set(manifest["files"]) == names - {INDEX},
                 "PCB 文件清单、用途或验收状态不符",
             )

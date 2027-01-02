@@ -53,7 +53,7 @@ class IntakeTests(TestCase):
             {"control": []},
             {"condition": "密钥：不要显示"},
             {"execute": ""},
-            {"notes": "x" * 101},
+            {"notes": "x" * 101 + "\x00"},
             {"": "value"},
             {"incoming": ""},
         ]:

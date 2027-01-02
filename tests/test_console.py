@@ -1,4 +1,4 @@
-"""Replay a sanitized snapshot of a real key panel without installing LCEDA."""
+"""Offline regression only. Sanitized inputs and synthetic document headers."""
 
 import json
 import subprocess
@@ -187,9 +187,24 @@ class VerificationTests(unittest.TestCase):
                         }
                     if args[0] == "invoke":
                         if self.count == 1:
-                            for ext in (".eprj3", ".esch2", ".epcb2"):
+                            # Minimal synthetic identities exercise the same
+                            # document binding used by the offline audit.
+                            ident = observation["identity"]
+                            self.index.write_text(
+                                json.dumps(
+                                    {"profile": {"boards": {ident["board"]: {}}}}
+                                ),
+                                encoding="utf8",
+                            )
+                            for ext, kind, key in (
+                                (".esch2", "SCH_PAGE", "page"),
+                                (".epcb2", "PCB", "pcb"),
+                            ):
                                 self.index.with_suffix(ext).write_text(
-                                    "test snapshot", encoding="utf8"
+                                    '{"type":"DOCHEAD"}||'
+                                    + json.dumps({"docType": kind, "uuid": ident[key]})
+                                    + "|",
+                                    encoding="utf8",
                                 )
                             return {"identity": observation["identity"]}
                         return observation
@@ -205,10 +220,16 @@ class VerificationTests(unittest.TestCase):
                 self.assertEqual(result, audit(root))
                 with self.assertRaises(ValueError):
                     build(root, token)
-            (root / result["project"]).with_suffix(".esch2").write_text(
-                "later change", encoding="utf8"
-            )
+            document = (root / result["project"]).with_suffix(".esch2")
+            with document.open("a", encoding="utf8") as stream:
+                stream.write("\n")
             with self.assertRaisesRegex(ValueError, "文件已变化"):
+                audit(root)
+            document.write_text(
+                '{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"wrong"}|',
+                encoding="utf8",
+            )
+            with self.assertRaisesRegex(ValueError, "工程文档与回读标识不符"):
                 audit(root)
 
 

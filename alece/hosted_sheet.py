@@ -1,7 +1,23 @@
 """Pack a controller, its shared support network and peripheral groups in three columns."""
 
 from .active_devices import DEVICES
-from .sheet import require
+from .sheet import inside, require
+
+_SUPPORT_BOX = [445, 355, 735, 770]
+_SUPPORT_HALF = (65, 22)
+
+
+def _site(i):
+    return 515 + (i % 2) * 150, 720 - 55 * (i // 2)
+
+
+def fits_support(count):
+    dx, dy = _SUPPORT_HALF
+    for i in range(count):
+        x, y = _site(i)
+        if not inside([x - dx, y - dy, x + dx, y + dy], _SUPPORT_BOX, 3):
+            return False
+    return True
 
 
 def columns(graph, parts, settings):
@@ -28,12 +44,12 @@ def columns(graph, parts, settings):
     # A short trace occupies 65 units each side. Labels below each capacitor name
     # the physical pin that needs it; numbering follows the original graph.
     passive = graph["capacitors"] + graph["pullups"]
-    require(len(passive) <= 14, "旁路和上拉超出单页容量。")
+    require(fits_support(len(passive)), "旁路或上拉器件越出单页分区。")
     sites = []
     for i, p in enumerate(passive):
-        x, y = 515 + (i % 2) * 150, 720 - 55 * (i // 2)
+        x, y = _site(i)
         sites.append((p["ref"], x, y))
-        parts[p["ref"]].update(extent=[65, 22], lead=45)
+        parts[p["ref"]].update(extent=list(_SUPPORT_HALF), lead=45)
         texts.append(
             [
                 x - 45,
@@ -42,7 +58,7 @@ def columns(graph, parts, settings):
                 "@ " + p.get("anchor", p["a"] if p["a"].endswith("_AL") else "I2C"),
             ]
         )
-    section([445, 355, 735, 770], "BYPASS & BIAS   /   NOMINAL", sites)
+    section(_SUPPORT_BOX.copy(), "BYPASS & BIAS   /   NOMINAL", sites)
 
     devices = [c for c in graph["chips"] if c["mode"] != "controller"]
     h = [

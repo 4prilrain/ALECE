@@ -7,7 +7,7 @@ attributes, model paths or URLs. File order alone is not a revision indicator.
 from collections import defaultdict
 from math import cos, radians, sin
 
-from ..board_rules import check, num, text
+from ..board_rules import check, check_expansion, expanded_bytes, num, text
 from ..pcb_review import identity, mm, pad, parse
 
 
@@ -111,6 +111,9 @@ def terminal_bindings(board, footprints):
         owners == footprints.keys() and all(type(k) is str and k for k in owners),
         "原生器件与封装归属不符。",
     )
+    # There must be exactly one physical PAD_NET record per terminal.
+    # Bound expansion by the records on this PCB, including footprint vias.
+    bindings = sum(1 for _ in rows(board, "PAD_NET"))
     expected = {}
     for owner, fp in footprints.items():
         seen = set()
@@ -123,8 +126,8 @@ def terminal_bindings(board, footprints):
                 seen.add(local)
                 number = item["num"] if kind == "PAD" else local
                 check(type(number) is str, "焊盘编号无效。")
+                check(len(expected) < bindings, "焊盘或封装过孔缺少独立网络记录。")
                 expected[owner, number, local] = kind
-        check(len(expected) <= 200_000, "焊盘和过孔数量超出核对范围。")
     result = {}
     for token, item in rows(board, "PAD_NET"):
         parts = parse(token)
@@ -224,7 +227,8 @@ def decode(data):
             continue
         fields = attrs[a["parentId"]]
         check(fields.setdefault(a["key"], a["value"]) == a["value"], "器件属性冲突。")
-    total = 0
+    seen_footprints = set()
+    extra_bytes = 0
     fp_pads = {
         key: list(rows(values, "PAD"))
         for key, values in docs.items()
@@ -243,10 +247,16 @@ def decode(data):
             gaps.add("缺少封装定义，不能按料号猜测焊盘。")
         if c.get("layerId") == 2:
             gaps.add("底面器件只做封装内部尺寸检查，跨器件孔距需复核。")
-        for _, p in fp_pads.get(("FOOTPRINT", a.get("Footprint")), []):
-            total += 1
-            check(total <= 100000, "焊盘过多。")
-            item["pads"].append(land(p, c))
+        footprint = ("FOOTPRINT", a.get("Footprint"))
+        for _, p in fp_pads.get(footprint, []):
+            record = land(p, c)
+            if footprint in seen_footprints:
+                # Charge this placement's actual transformed data. A very
+                # long pad ID costs more than a short ID on the same board.
+                extra_bytes += expanded_bytes(record)
+                check_expansion(extra_bytes, "封装焊盘")
+            item["pads"].append(record)
+        seen_footprints.add(footprint)
     for _, p in rows(pcb, "PAD"):
         h = p.get("hole") or {}
         if p.get("plated") is False and h.get("holeType") == "ROUND" and h.get("width"):

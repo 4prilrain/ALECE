@@ -59,7 +59,7 @@ class IntentTests(unittest.TestCase):
         self.assertNotIn("exclude", send.call_args.args[1]["blocks"][0])
         for extra in (
             {"exclude": {}},
-            {"note": "x" * 101},
+            {"note": "x" * 101 + "\x00"},
             {"note": ["x"]},
             {"note": "密钥：测试"},
             {"run": "x"},

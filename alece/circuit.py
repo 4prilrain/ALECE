@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from unicodedata import normalize
 
-from .blocks import PARTS, part
+from .blocks import PARTS, PIN_HEADERS, part
 from .intent import clean
+from .sheet import A4_FRAME, inside, region_error, text_box
 
 SCHEMA = "alece.circuit/1"
 # BOM roles and electrical terminal identifiers, not product recipes.
@@ -18,8 +19,26 @@ DEVICES = {
     "SW": ("switch", "SW", "A", "B", "常开按键"),
 }
 RAILS = {"GND", "V33"}
-MAX_HEADERS = 3
-MAX_COMPONENTS = 10
+
+
+def _header_slot(i):
+    y = 655 - 180 * i
+    return 965, y, [810, y - 78, 1120, y + 88]
+
+
+def _component_slot(i):
+    row, col = divmod(i, 2)
+    y = 680 - 110 * row
+    return 220 + 385 * col, y, [45 + 385 * col, y - 40, 413 + 385 * col, y + 58]
+
+
+def _check_space(items, slot, name):
+    for i in range(len(items)):
+        reason = region_error(slot(i)[2], A4_FRAME)
+        if reason:
+            raise ValueError(
+                f"无源单页版式的第 {i + 1} 个{name}{reason}。请使用通用逐脚设计分页。"
+            )
 
 
 def require(ok, message):
@@ -36,8 +55,8 @@ def fields(obj, *keys):
 
 def net(value):
     require(
-        isinstance(value, str) and re.fullmatch("[A-Z][A-Z0-9_]{0,6}", value),
-        "网络名需要 1–7 位大写字母、数字或下划线，以字母开头。",
+        isinstance(value, str) and re.fullmatch("[A-Z][A-Z0-9_]*", value),
+        "网络名须以大写字母开头，只能含大写字母、数字或下划线。",
     )
     require(
         not re.fullmatch(r"(?:VCC|VDD|VSS|VIN|[0-9]*V[0-9]+|POWER|NC|AGND|DGND)", value)
@@ -78,14 +97,10 @@ def validate_graph(graph):
         "只能使用外部 0–3.3 V 共地小信号，不能转换电源域。",
     )
     headers, items = graph["headers"], graph["components"]
-    require(
-        isinstance(headers, list) and 1 <= len(headers) <= MAX_HEADERS,
-        "需要 1–3 个明确排针。",
-    )
-    require(
-        isinstance(items, list) and len(items) <= MAX_COMPONENTS,
-        "单页最多放置 10 个双端元件。",
-    )
+    require(isinstance(headers, list) and headers, "至少需要一个明确排针。")
+    require(isinstance(items, list), "双端元件应为列表。")
+    _check_space(headers, _header_slot, "排针")
+    _check_space(items, _component_slot, "双端元件")
     counts = Counter()
     sources = set()
     outputs = set()
@@ -93,8 +108,10 @@ def validate_graph(graph):
     for head in headers:
         fields(head, "pins")
         require(
-            type(head["pins"]) is list and len(head["pins"]) in (4, 5, 6),
-            "每个排针必须恰有 4、5 或 6 脚。",
+            type(head["pins"]) is list and len(head["pins"]) in PIN_HEADERS,
+            "排针脚数与已核对的型号不匹配，请选择 "
+            + "、".join(map(str, sorted(PIN_HEADERS)))
+            + " 脚。",
         )
         for token in head["pins"]:
             role, name = pin(token)
@@ -281,15 +298,14 @@ class Circuit:
 
         for i, h in enumerate(heads):
             pins = {str(j): pin(t)[1] for j, t in enumerate(h["pins"], 1)}
-            x = 965
-            y = 655 - 180 * i
+            x, y, box = _header_slot(i)
             ref = f"J{i + 1}"
             place(
                 ref,
-                "header" + str(len(pins) - 2),
+                PIN_HEADERS[len(pins)],
                 pins,
                 [round(width * (i + 1) / (len(heads) + 1), 2), 26, 0],
-                [810, y - 78, 1120, y + 88],
+                box,
                 ref + "  /  EXTERNAL  " + str(len(pins)) + "P",
                 x,
                 y,
@@ -313,17 +329,21 @@ class Circuit:
             role, prefix, a, b, _ = DEVICES[c["kind"]]
             seq[prefix] += 1
             ref = f"{prefix}{seq[prefix]}"
-            x = 220 + 385 * col
-            y = 680 - 110 * row
+            x, y, box = _component_slot(slot)
             px = round(width * (row + 1) / (((len(items) + 1) // 2) + 1), 2)
             py = 9 + 8 * col
-            title = ref + "  /  " + c["kind"] + "    " + c["a"] + "  -  " + c["b"]
+            # The wire labels and pin contract always carry both complete names.
+            # Omit the redundant copy in the heading if it would leave its box.
+            heading = ref + "  /  " + c["kind"]
+            title = heading + "    " + c["a"] + "  -  " + c["b"]
+            if not inside(text_box(box[0] + 13, box[3] - 23, 10, title), box, 3):
+                title = heading
             place(
                 ref,
                 role,
                 {a: c["a"], b: c["b"]},
                 [px, py, 0],
-                [45 + 385 * col, y - 40, 413 + 385 * col, y + 58],
+                box,
                 title,
                 x,
                 y,
@@ -345,7 +365,7 @@ def inspect_circuit(circuit, design, identity, observed):
     counts = Counter()
     for i, h in enumerate(circuit.graph["headers"], 1):
         ref = "J" + str(i)
-        catalog[ref] = PARTS[{4: "header2", 5: "header3", 6: "header4"}[len(h["pins"])]]
+        catalog[ref] = PARTS[PIN_HEADERS[len(h["pins"])]]
         for j, token in enumerate(h["pins"], 1):
             expected[f"{ref}.{j}"] = token.split(":")[-1]
     for c in circuit.graph["components"]:

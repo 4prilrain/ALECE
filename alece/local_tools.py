@@ -12,7 +12,12 @@ KINDS = ("eda", "freecad", "platformio")
 
 def checked(kind, value):
     """Normalize a manual selection. The GUI and Python belong to the same FreeCAD bin."""
-    if kind not in KINDS or not isinstance(value, str) or not 0 < len(value) <= 1024:
+    if (
+        kind not in KINDS
+        or not isinstance(value, str)
+        or not value
+        or not value.isprintable()
+    ):
         return None
     candidate = Path(value)
     if not candidate.is_absolute() or value.startswith(("\\\\", "//")):
@@ -144,7 +149,8 @@ def browse(kind):
             ("extra", w.DWORD),
         ]
 
-    buf = c.create_unicode_buffer(1025)
+    # OPENFILENAMEW expresses the filename and extension offsets as WORDs.
+    buf = c.create_unicode_buffer(1 << (c.sizeof(w.WORD) * 8))
     dialog = OpenFile()
     dialog.size = c.sizeof(dialog)
     dialog.title, pattern = {

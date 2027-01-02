@@ -58,12 +58,14 @@ try:
                 "assembly.js",
                 "catalog.js",
                 "common.js",
+                "live.js",
                 "draw.js",
                 "place.js",
                 "rewire.js",
                 "route.js",
                 "lookup.js",
                 "frame.js",
+                "prepare_layers.js",
                 "active.js",
                 "observe.js",
                 "transfer.js",
@@ -72,6 +74,7 @@ try:
                 "graph_route.js",
                 "blank_stack.js",
                 "refine_ground.js",
+                "routing.js",
             )
         ):
             sys.exit(7)
@@ -88,7 +91,7 @@ try:
             worker.start()
             try:
                 conn = HTTPConnection("127.0.0.1", app.server_port, timeout=8)
-                for asset in ("", "desk.js", "projects.js", "modes.js", "receiving.js"):
+                for asset in ("", "desk.js", "live.js", "projects.js", "modes.js", "receiving.js"):
                     conn.request("GET", "/" + asset)
                     resp = conn.getresponse()
                     body = resp.read()

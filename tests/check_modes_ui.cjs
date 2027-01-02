@@ -45,6 +45,7 @@ const diag = require("./ui_diagnostics.cjs");
   try {
     await p.goto(process.env.DESK_PAGE, { timeout: 30000 });
     await p.waitForSelector(".start-sheet", { timeout: 30000 });
+    assert.match(await p.innerText(".start-sheet"), /模块.*底板/);
     assert.equal(
       await p.locator("#provider,#compose [data-act=settings]").count(),
       0,
@@ -74,13 +75,20 @@ const diag = require("./ui_diagnostics.cjs");
     await p.keyboard.press("Escape");
     assert.match(await p.innerText("#workMode"), /常规模式/);
     await p.click("#workMode");
+    assert.match(await p.innerText("#modeList"), /微调模式/);
+    assert.doesNotMatch(await p.innerText("#modeList"), /教学/);
     await shot("modes-1631");
-    await p.keyboard.press("ArrowUp");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("ArrowDown");
     await p.keyboard.press("Enter");
-    await p.waitForSelector("#workMode[data-mode=teach]:enabled");
+    await p.waitForSelector("#workMode[data-mode=tune]:enabled");
+    assert.match(await p.innerText(".start-sheet"), /原版/);
     assert.equal(await p.inputValue("#words"), "保留我输入的想法");
     await settings();
-    assert.ok(await p.isChecked("input[value=teach]"));
+    assert.ok(await p.isChecked("input[value=tune]"));
+    assert.match(await p.innerText("#pane-modes .instructions"), /微调模式/);
+    assert.ok(await p.isDisabled("[data-allow=step]"));
+    assert.ok(await p.isDisabled("[data-allow=auto]"));
     await click("editModel");
     await p.selectOption("#apiFormat", "llama");
     assert.ok(await p.isVisible("#llamaHelp"));
@@ -107,14 +115,14 @@ const diag = require("./ui_diagnostics.cjs");
     await p.waitForSelector('#prefFeedback:has-text("连接通过")');
     await apply();
     await p.reload();
-    await p.waitForSelector("#workMode[data-mode=teach]");
+    await p.waitForSelector("#workMode[data-mode=tune]");
     await settings();
     assert.match(await p.inputValue("#models"), /^api-/);
     await p.click('#connectionInfo [data-act="editModel"]');
     assert.equal(await p.inputValue("#apiKey"), "");
     await p.keyboard.press("Escape");
     await send(process.env.GOAL);
-    await p.waitForSelector(".lesson");
+    await p.waitForSelector(".mode-sheet.tune");
     await click("guide");
     await p.fill("#guideFields input >> nth=0", "振动");
     await p.keyboard.press("Escape");
@@ -154,14 +162,37 @@ const diag = require("./ui_diagnostics.cjs");
     assert.ok(await p.isVisible("#autoPermit"));
     assert.ok(!(await p.isChecked("#autoDraw")));
     await click("new");
-    await quick("teach");
+    await quick("tune");
+    await send("加一个串口");
+    await p.waitForSelector('#log:has-text("还没有选择原版")');
+    assert.equal(await p.locator("#start").count(), 0);
+    await click("new");
     await send("做一块先分压再低通的信号调理板");
     await p.waitForSelector("#start");
-    assert.match(await p.innerText(".lesson"), /1\.59 kHz/);
-    await shot("lesson-1631");
+    assert.match(await p.innerText(".mode-sheet.tune"), /修改设计草案/);
+    await shot("tune-preview");
     await quick("pro");
     assert.equal(await p.locator("#start").count(), 0);
     assert.match(await p.inputValue("#words"), /分压/);
+    const beforeLayers = await p.inputValue("#words");
+    for (const n of [4, 6, 8]) {
+      await p.click(`[data-act=targetLayers][data-value="${n}"]`);
+      assert.equal(await p.inputValue("#words"), n + " 层 PCB，" + beforeLayers);
+    }
+    await shot("pro-board");
+    await send("4/6层去耦板");
+    await p.waitForSelector('#next [data-act=pickDetail]:has-text("6 层 PCB")');
+    await p.click('#next [data-act=pickDetail]:has-text("6 层 PCB")');
+    assert.equal(await p.inputValue("#words"), "改为 6 层 PCB");
+    await p.press("#words", "Enter");
+    await p.waitForSelector('.mode-sheet:has-text("目标 PCB · 6 层")');
+    await click("designOutline");
+    await p.waitForSelector("#buildStudy");
+    assert.match(await p.innerText("#modal"), /6 层 PCB 初版/);
+    assert.equal(await p.locator("[data-act=prepareStudy],[data-act=inputStudy]").count(), 0);
+    assert.equal(starts(), 0);
+    await shot("pro-confirm");
+    await p.keyboard.press("Escape");
     if (process.env.MODE_FREECAD) {
       await p.click("[data-act=open][data-value=station-20261214-120000-11111111]");
       await p.waitForSelector("[data-act=boardStep]");
@@ -227,7 +258,7 @@ const diag = require("./ui_diagnostics.cjs");
     assert.equal(starts(), 1);
     assert.deepEqual(errors, []);
     console.log(
-      "Modes: settings, profiles, probe, persistence, keyboard, guide preservation, teaching, pro, super stop and one-shot dispatch passed",
+      "Modes: settings, profiles, probe, persistence, keyboard, guide preservation, fine-tuning, pro layer choice, super stop and one-shot dispatch passed",
     );
   } catch (e) {
     await diag.dump();

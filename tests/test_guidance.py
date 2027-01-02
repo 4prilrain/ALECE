@@ -193,7 +193,6 @@ class GuidanceTests(unittest.TestCase):
                 [1, None, None],
                 ["a\nb", None, None],
                 ["还没想好", None, "暂不确定"],
-                ["字" * 398, None, None],
                 [None, "密钥：示意文字", None],
             ]:
                 with self.subTest(replies=replies), self.assertRaises(Notice):
@@ -205,6 +204,14 @@ class GuidanceTests(unittest.TestCase):
         self.assertEqual(len(self.log), 1)
         self.assertFalse(self.desk.drafts)
         self.assertFalse(self.desk.projects.exists())
+
+    def test_long_valid_answer_preserves_all_text_and_unanswered_questions(self):
+        answer = "字" * 398
+        text, pending = architecture.apply_replies(
+            GOAL, QUESTIONS, [answer, None, None]
+        )
+        self.assertTrue(text.endswith("提醒方式：" + answer))
+        self.assertEqual(pending, QUESTIONS[1:])
 
     def test_unsupported_categories_never_fall_back_to_supported_circuits(self):
         original = plan([], "haptics")

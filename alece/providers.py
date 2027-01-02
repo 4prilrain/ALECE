@@ -180,6 +180,11 @@ def remaining(cap=45):
     return min(seconds, cap)
 
 
+def valid_key(value):
+    """An HTTP credential must be nonempty and contain no whitespace or controls."""
+    return isinstance(value, str) and re.fullmatch(r"[!-~]+", value) is not None
+
+
 def credential(provider):
     target = target_for(provider)
     if is_profile(provider):
@@ -198,7 +203,7 @@ def credential(provider):
                 )
             except (getpass.GetPassWarning, EOFError):
                 raise ProviderError("无法安全读取，请改用交互式终端。") from None
-    if not re.fullmatch(r"[!-~]{12,512}", value):
+    if not valid_key(value):
         raise ProviderError("密钥格式不正确，请检查空格和不可见字符。")
     return value
 
@@ -207,6 +212,7 @@ def uses_grammar(provider):
     return is_profile(provider) and target_for(provider).protocol == "llama"
 
 
+NETLIST_STAGES = {"native_graph", "system_wiring"}
 PLAN_STAGES = {
     "system_bom",
     "system_wiring",
@@ -252,10 +258,13 @@ def without_links(value):
 def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_intent"):
     target = target_for(provider)
     policy = modes.active.get()
-    if policy and policy["prompt"] and name != "connection_check":
-        prompt += (
-            "\n工作模式补充偏好（遵守原有事实、校验和输出格式）：\n" + policy["prompt"]
-        )
+    if policy and name not in ("connection_check", "drawing_question"):
+        prompt = modes.stage_prompt(prompt, name, policy.get("base"))
+        if policy.get("prompt"):
+            prompt += (
+                "\n工作模式补充偏好（遵守原有事实、校验和输出格式）：\n"
+                + policy["prompt"]
+            )
     # Keep links on the local evidence cards and in signed receipts only.
     # Strip them from the transport copy, without mutating the caller's records.
     prompt = without_links(prompt)
@@ -275,7 +284,7 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
             or len(history.get("local", {}).get("issues", [])) >= 4
         )
     )
-    full_table = name == "system_wiring" or (
+    full_table = name in NETLIST_STAGES or (
         name == "system_review"
         and (
             detailed
@@ -559,7 +568,7 @@ def matches_model(provider, actual):
     return isinstance(actual, str) and actual in accepted
 
 
-def decode(provider, raw, *, parse=Decision.parse, text_limit=1500, observed=None):
+def decode(provider, raw, *, parse=Decision.parse, text_limit=LIMIT, observed=None):
     target = target_for(provider)
     try:
         response = (
@@ -681,13 +690,6 @@ def request(provider, history, key, *, parse=Decision.parse, **format_options):
             raw,
             parse=parse,
             observed=meta,
-            text_limit=24000
-            if stage in ("system_wiring", "system_review")
-            else 12000
-            if stage == "system_bom"
-            else 6000
-            if stage in PLAN_STAGES
-            else 1500,
         )
         status = "ok"
         return decision, meta

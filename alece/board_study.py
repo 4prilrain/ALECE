@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import re
 import uuid
 import zipfile
@@ -10,23 +11,33 @@ from collections import Counter
 from unicodedata import normalize
 
 from . import (
+    board_layers,
+    board_rules,
     board_stack,
     bridge_escape,
     controllers,
     jlc_process,
     jlc_ratings,
     layout_rules,
+    nominal,
     pcb_request,
     pcb_route_origin,
+    project_use,
     sheet_index,
     sheet_labels,
+    study_sheets,
 )
 from .eda import display_review, memory
 from .eda.client import LCEDA, RejectedObservation, write
 from .intent import clean
-from .requirements import negated, number
+from .requirements import NUM, negated, number
 from .sheet import Sheet, ordered_sheets, require
 from .workflow import fingerprint, read, single_writer
+
+TEST_NOTICE = project_use.TEST_NOTICE
+is_test_project = project_use.is_test_project
+test_project_status = project_use.test_project_status
+
 
 # Supplier records cross-checked against the host; pin functions per SLLSFQ3 Table 7-1 and CSD18540Q5B pinout.
 CATALOG = {
@@ -122,18 +133,14 @@ def drive_spec(text):
     counts = {
         number(m[1])
         for m in re.finditer(
-            r"(?<![.0-9一二两三四五六七八九十])([一二两三四五六七八九十]|[1-9][0-9]?)\s*(?:台|个|路)(?=\s*(?:(?:12\s*[V伏])?\s*(?:三相)?(?:无感)?(?:无刷|BLDC|电机|马达)|同步|同速|输出|调速))",
+            NUM
+            + r"(?:台|个|路)(?=\s*(?:(?:12\s*[V伏])?\s*(?:三相)?(?:无感)?(?:无刷|BLDC|电机|马达)|同步|同速|输出|调速))",
             s,
         )
         if not negated(s[: m.start()])
     }
     voltages = set(re.findall(r"(?<![.0-9])([0-9]+(?:\.[0-9]+)?)\s*[V伏]", s))
-    if (
-        len(counts) != 1
-        or not 1 <= max(counts) <= 4
-        or "12" not in voltages
-        or voltages - {"12", "3.3", "5"}
-    ):
+    if len(counts) != 1 or "12" not in voltages or voltages - {"12", "3.3", "5"}:
         return None
     return {
         "count": counts.pop(),
@@ -143,8 +150,12 @@ def drive_spec(text):
     }
 
 
-def descriptor(text, rows=()):
-    if spec := drive_spec(text):
+def descriptor(text, rows=(), *, allow_fixed=True):
+    if (
+        allow_fixed
+        and not board_layers.needs_multilayer(text)
+        and (spec := drive_spec(text))
+    ):
         return {
             "type": "bridge",
             "title": f"{spec['count']} 路三相驱动 · PCB 初版",
@@ -153,19 +164,40 @@ def descriptor(text, rows=()):
     from .design_agent import supported
 
     parts = []
+    unplaced = []
     for row in rows:
         p = row.get("part") or {}
         if (
             supported(row)
-            and re.fullmatch("C[1-9][0-9]{1,10}", p.get("code", ""))
+            and len(row.get("units", [])) <= 1
+            and re.fullmatch("C[1-9][0-9]*", p.get("code", ""))
             and p.get("package")
             and p.get("mpn")
-            and 1 <= len(row.get("pins", [])) <= 80
+            and row.get("pins")
         ):
-            parts.append({k: p[k] for k in ("code", "mpn", "package")})
-    if parts and len(parts) <= 8:
-        return {"type": "placement", "title": "候选器件 · 封装布局研究", "items": parts}
+            item = {k: p[k] for k in ("code", "mpn", "package")}
+            if "sheet_geometry" in row:
+                item["sheet_geometry"] = row["sheet_geometry"]
+            parts.append(item)
+        elif p.get("mpn") and len(row.get("units", [])) > 1:
+            unplaced.append(p["mpn"])
+    if parts:
+        return {
+            "type": "placement",
+            "title": "候选器件 · 封装布局研究",
+            "items": parts,
+            **({"unplaced_units": unplaced} if unplaced else {}),
+        }
     return None
+
+
+def net_names(spec):
+    """LCEDA stores English net names in capitals. Never shorten or merge them."""
+    names = {
+        net: net.upper() for p in spec["items"] for net in p["pins"].values() if net
+    }
+    require(len(set(names.values())) == len(names), "网络名在 LCEDA 中重名。")
+    return names
 
 
 def graph_board(spec):
@@ -173,20 +205,16 @@ def graph_board(spec):
         from .system_study import compose as system_board
 
         return system_board(spec)
+    names = net_names(spec)
+    items = [
+        dict(p, pins={pin: names.get(net) for pin, net in p["pins"].items()})
+        for p in spec["items"]
+    ]
     if spec.get("connection_source") == "interaction":
-        # Reserve a whole page for the selected controller; keep each control group legible.
         parts = [
-            dict(item, offset=2 if item["ref"][0] in "RC" else -8)
-            for item in spec["items"]
+            dict(item, offset=2 if item["ref"][0] in "RC" else -8) for item in items
         ]
-        parts[0].update(page=0, sch=[570, 490])
-        pages = [{"frames": [[30, 790, 1090, 570, "U1 / USB"]]}]
-        for i, p in enumerate(parts[1:]):
-            if i % 4 == 0:
-                pages.append({"frames": []})
-            x, y = 30 + 560 * (i % 2), 790 - 290 * ((i % 4) // 2)
-            pages[-1]["frames"].append([x, y, 530, 275, p["ref"] + " / " + p["code"]])
-            p.update(page=len(pages) - 1, sch=[x + 260, y - 150])
+        pages = study_sheets.paginate(parts)
         return {
             "panel": True,
             "library": spec["library"],
@@ -198,12 +226,10 @@ def graph_board(spec):
             "marks": [],
             "declaredNC": True,
         }
-    # 1–4 symbols per page, reserving the entire lower title strip.
-    pages = []
     parts = []
-    used = 0
-    count = len(spec["items"])
-    cols = 2 if count <= 4 else 3 if count <= 9 else 4
+    count = len(items)
+    require(count, "请先选定要放置的器件。")
+    cols = 2 if count <= 4 else 3 if count <= 9 else max(4, math.ceil(math.sqrt(count)))
     rows = (count + cols - 1) // cols
     compact = all(
         len(p["pins"]) <= 8
@@ -223,20 +249,10 @@ def graph_board(spec):
         for p in spec["items"]
     )
     pitch_x, pitch_y = (23, 12) if compact else (34, 32)
-    for i, item in enumerate(spec["items"]):
-        if i % 4 == 0:
-            pages.append({"frames": []})
-            used = 0
-        x = 30 + 560 * (used % 2)
-        y = 790 - 290 * (used // 2)
-        pages[-1]["frames"].append(
-            [x, y, 530, 275, f"{item['ref']}    /    {item['code']}"]
-        )
+    for i, item in enumerate(items):
         parts.append(
             {
                 **item,
-                "page": len(pages) - 1,
-                "sch": [x + 260, y - 150],
                 "pcb_mm": [
                     7 + pitch_x / 2 + pitch_x * (i % cols),
                     7 + pitch_y / 2 + pitch_y * (i // cols),
@@ -245,7 +261,7 @@ def graph_board(spec):
                 "offset": 2.6 if compact else 8,
             }
         )
-        used += 1
+    pages = study_sheets.paginate(parts)
     if layout_rules.radio(parts) or spec.get("placement_profile") == "module-1":
         return module_board(parts, pages)
     return {
@@ -274,42 +290,97 @@ def module_board(parts, pages):
 
 
 def compose(spec):
-    if spec["type"] == "graph":
-        return graph_board(spec)
-    if spec["type"] == "placement":
-        design = {
-            "board_mm": [105, 86 if len(spec["items"]) <= 4 else 172],
-            "pages": [
-                {
-                    "frames": [
-                        [20, 790, 1110, 570, "01   /   FOOTPRINT STUDY   -   NO WIRING"]
-                    ]
-                }
-                for _ in range((len(spec["items"]) + 3) // 4)
-            ],
-            "marks": [[10, 80, "ALECE  /  PLACEMENT STUDY", 40]],
-            "parts": [
-                dict(
-                    p,
-                    ref=f"U{i + 1}",
-                    page=i // 4,
-                    sch=[280 + 520 * (i % 2), 620 - 265 * ((i % 4) // 2)],
-                    pcb_mm=[
-                        27 + 50 * (i % 2),
-                        60 - 36 * ((i % 4) // 2) + 86 * (i // 4),
-                        0,
-                    ],
-                    offset=10,
+    board = _compose(spec)
+    if spec.get("test_only") is True:
+        # Replace only the draft label. Keep functional legends and their locations.
+        for mark in board["marks"]:
+            if mark[2].startswith("ALECE"):
+                mark[2] = project_use.LEGEND
+        if not board["marks"]:
+            board["marks"].append([9, 4, project_use.LEGEND, 34])
+    choice = spec.get("layer_choice")
+    if choice is not None:
+        require(
+            spec["type"] == "graph"
+            and type(choice.get("count")) is int
+            and choice["count"] == board.get("copper_layers", 2)
+            and choice["source"] in ("user", "model")
+            and isinstance(choice.get("reason"), str)
+            and bool(choice["reason"].strip()),
+            "层数方案与绘图参数不符。",
+        )
+    if "positions_mm" in spec:
+        poses = spec["positions_mm"]
+        require(
+            spec["type"] in ("graph", "placement")
+            and not board.get("panel")
+            and not board.get("system")
+            and not board.get("measure_layout")
+            and type(poses) is dict
+            and len(poses) == len(board["parts"])
+            and set(poses) == {p["ref"] for p in board["parts"]},
+            "摆位记录与当前 PCB 不符。",
+        )
+        w, h = board["board_mm"]
+        for part in board["parts"]:
+            at = poses[part["ref"]]
+            require(
+                type(at) is list
+                and len(at) == 3
+                and all(
+                    type(v) in (int, float) and (type(v) is int or math.isfinite(v))
+                    for v in at
                 )
-                for i, p in enumerate(spec["items"])
-            ],
+                and 0 < at[0] < w
+                and 0 < at[1] < h,
+                "摆位超出板框或角度异常。",
+            )
+            part["pcb_mm"] = [at[0], at[1], layout_rules.rotation(at[2])]
+    return board
+
+
+def _compose(spec):
+    if spec["type"] == "graph":
+        board = graph_board(spec)
+        if "copper_layers" in spec:
+            layers = spec["copper_layers"]
+            require(
+                type(layers) is int
+                and layers in board_layers.MULTILAYER
+                and not board.get("panel")
+                and not board.get("system"),
+                "多层 PCB 初版参数无效。",
+            )
+            board["copper_layers"] = layers
+        return board
+    if spec["type"] == "placement":
+        count = len(spec["items"])
+        require(count, "请先选定要放置的器件。")
+        # Board spacing is independent of the number of schematic sheets.
+        columns = math.ceil(math.sqrt(count))
+        rows = (count + columns - 1) // columns
+        width, height = 5 + 50 * columns, 14 + 36 * rows
+        placements = [
+            dict(
+                p,
+                ref=f"U{i + 1}",
+                pcb_mm=[27 + 50 * (i % columns), height - 26 - 36 * (i // columns), 0],
+                offset=10,
+            )
+            for i, p in enumerate(spec["items"])
+        ]
+        design = {
+            "board_mm": [width, height],
+            "pages": study_sheets.paginate(placements),
+            "marks": [[10, height - 6, "ALECE  /  PLACEMENT STUDY", 40]],
+            "parts": placements,
         }
         if layout_rules.radio(design["parts"]):
             return module_board(design["parts"], design["pages"])
         return design
     require(spec["type"] == "bridge", "未知工程种类")
     n, shared = spec["count"], spec["shared"]
-    if type(n) is not int or n not in range(1, 5) or type(shared) is not bool:
+    if type(n) is not int or n < 1 or type(shared) is not bool:
         raise ValueError("Invalid channel count")
     width = 14 + 52 * n
     board = {
@@ -320,7 +391,10 @@ def compose(spec):
         "marks": [[9, 2.3, "ALECE   /   DRAFT    01", 36]],
     }
     refs = Counter()
+    extra_bytes = 0
     for i in range(n):
+        local_refs = Counter()
+        first_part, first_mark = len(board["parts"]), len(board["marks"])
         x = 7 + 52 * i
         key = str(i + 1)
         board["pages"].append(
@@ -342,13 +416,21 @@ def compose(spec):
             return name + k
 
         def add(
-            family, c, sheet, pos, nets, offset=1.5, *, origin=x, page=i, resolve=net
+            family,
+            c,
+            sheet,
+            pos,
+            nets,
+            offset=1.5,
+            *,
+            origin=x,
+            page=i,
+            resolve=net,
+            ordinals=local_refs,
         ):
             refs[family] += 1
-            ordinal = (
-                refs[family] - page * {"U": 1, "Q": 6, "C": 12, "R": 9, "J": 4}[family]
-            )
-            if coords := bridge_escape.MOVED.get(family + str(ordinal)):
+            ordinals[family] += 1
+            if coords := bridge_escape.MOVED.get(family + str(ordinals[family])):
                 pos = [coords[0] - 7, coords[1]]
             mpn, package = CATALOG[c]
             item = {
@@ -446,6 +528,20 @@ def compose(spec):
             [x + 7, 6, "PWM / FG", 31],
             [x + 30, 6, "SERVICE", 31],
         ]
+        # Count actual repeated pages, parts and labels as they are created.
+        # No allocation depends directly on the requested channel count.
+        if i:
+            extra_bytes += board_rules.expanded_bytes(
+                [
+                    board["pages"][-1],
+                    board["parts"][first_part:],
+                    board["marks"][first_mark:],
+                ]
+            )
+            try:
+                board_rules.check_expansion(extra_bytes, "电机通道")
+            except ValueError as exc:
+                raise layout_rules.LayoutError(str(exc) + "未写入工程。") from exc
     return board
 
 
@@ -477,7 +573,7 @@ def _drawing_library_rows(design):
         )
         require(
             set(shared) <= labels.keys()
-            and all(type(v) is int and 1 < v <= 512 for v in shared.values())
+            and all(type(v) is int and v > 1 for v in shared.values())
             and labels.keys() == part["pins"].keys(),
             "实查符号与焊盘编号不符",
         )
@@ -633,6 +729,9 @@ def transfer_report(design, drawing, observed, *, keep, reuse=False):
 def build(path, card, progress=lambda x: None, *, read_controller=None):
     from . import pcb_native_revision, pcb_plane
 
+    testing = is_test_project(card)
+    if testing:
+        card = {**card, "spec": {**card["spec"], **test_project_status(card)}}
     design = compose(card["spec"])
     if design.get("system"):
         _drawing_library_rows(design)
@@ -652,13 +751,18 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
         require(callable(read_controller), "缺少整机主控回读接口")
     path.mkdir(exist_ok=False, parents=True)
     write(path / "decision.json", card)
-    name = "ALECE-Design-" + uuid.uuid4().hex[:8]
+    name = (
+        project_use.INDEX_PREFIX if testing else "ALECE-Design-"
+    ) + uuid.uuid4().hex[:8]
     revision = card["pcb_revision"]["steps"][-1] if "pcb_revision" in card else {}
     keep = pcb_route_origin.inherited(revision)
     retained = pcb_native_revision.retained(revision)
     root = path / "core"
     project = root / "project"
     project.mkdir(parents=True)
+    if testing:
+        for directory in (path, root, project):
+            project_use.label(directory)
     index = project / (name + ".eprj3")
     if design.get("system"):
         memory.defer(root, "design", progress)
@@ -716,14 +820,24 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
         else:
             write(index, {})
         client = LCEDA(root, index)
+        options = {"name": name, "design": design}
+        sessions = {}
+        if card["spec"]["type"] == "bridge":
+            options["fixed_layout"] = True
+        if card["spec"]["type"] == "placement":
+            options["layout_only"] = True
+        if "copper_layers" in design:
+            sessions["stack"], options["expected"] = board_layers.prepare(
+                client, name, design["copper_layers"]
+            )
         with client.session(
             "write", close_progress=progress if design.get("system") else None
         ) as writer:
+            require(writer != sessions.get("stack"), "叠层设置会话被复用。")
             drawing = client.invoke(
                 "compose",
                 {
-                    "name": name,
-                    "design": design,
+                    **options,
                     **(
                         {"mounts": pcb_plane.mounting(design["board_mm"])}
                         if design.get("system")
@@ -734,6 +848,8 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
                 },
             )
             routing_options = {"checkPour": True} if keep else {}
+            if "copper_layers" in design:
+                routing_options["copper_layers"] = design["copper_layers"]
             if design.get("system"):
                 verify_drawing_library(design, drawing)
                 verify_transfer(design, drawing, keep=keep, reuse=retained)
@@ -911,6 +1027,8 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
         from .eda import read_recovery
 
         request = observe_request(root, name, design, drawing, routing_options)
+        if testing:
+            request["testLegend"] = project_use.LEGEND
         baseline = (
             read_recovery.snapshot(project)
             if design.get("system")
@@ -919,10 +1037,10 @@ def build(path, card, progress=lambda x: None, *, read_controller=None):
         )
         try:
             with client.session("read") as reader:
-                if reader == writer:
+                if reader in (writer, sessions.get("stack")):
                     raise ValueError("Session reuse")
                 client.invoke("observe", request)
-            sessions = {"reader": reader, "writer": writer}
+            sessions.update(reader=reader, writer=writer)
         except RejectedObservation:
             if not baseline:
                 raise
@@ -960,6 +1078,11 @@ def observe_request(root, name, design, drawing, routing_options):
 
 
 PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def page_order(name):
+    """LCEDA names pages P1, P2, … P10. The verified UUID still decides identity."""
+    return [int(t) if t.isdigit() else t for t in re.split(r"([0-9]+)", name)]
 
 
 def preview_data(root, count):
@@ -1008,6 +1131,41 @@ def preview_data(root, count):
 def previews(root, count):
     for k, x in enumerate(preview_data(root, count), 1):
         (root / f"schematic-{k}.png").write_bytes(x)
+
+
+def accepted_layout(design, spec, draw):
+    """Overlay only positions individually approved before the route, never nets."""
+    moves = draw.get("accepted_positions_mil", {})
+    if not moves:
+        return []
+    require(
+        isinstance(moves, dict)
+        and spec["type"] in ("graph", "placement")
+        and not design.get("panel")
+        and not design.get("system")
+        and not design.get("measure_layout"),
+        "此布局不允许应用位置变更。",
+    )
+    width, height = design["board_mm"]
+    parts = {p["ref"]: p for p in design["parts"]}
+    changes = []
+    for ref, at in moves.items():
+        require(
+            ref in parts
+            and isinstance(at, list)
+            and len(at) == 3
+            and all(type(n) in (float, int) and math.isfinite(n) for n in at),
+            "手动调整记录无效。",
+        )
+        x, y, rotation = at
+        actual = [x * 0.0254, y * 0.0254, layout_rules.rotation(rotation)]
+        require(
+            0 < actual[0] < width and 0 < actual[1] < height,
+            "手动位置超出板框。",
+        )
+        changes.append({"ref": ref, "before": parts[ref]["pcb_mm"], "after": actual})
+        parts[ref]["pcb_mm"] = actual
+    return changes
 
 
 def check_nets(design, obs):
@@ -1075,7 +1233,7 @@ def check_nets(design, obs):
             and (
                 layout_rules.right_angle(r) == layout_rules.right_angle(rotation)
                 if design.get("system")
-                else r == rotation
+                else layout_rules.same_rotation(r, rotation)
             ),
             "布局与回读不符：" + ref,
         )
@@ -1170,6 +1328,8 @@ def review(path):
     project = root / "project"
     card = read(path / "decision.json")
     spec = card["spec"]
+    if is_test_project(card, path) and spec.get("test_only") is not True:
+        spec = {**spec, "test_only": True}
     design = compose(spec)
     obs = read(root / "observe.json")
     draw = read(root / "compose.json")
@@ -1201,10 +1361,11 @@ def review(path):
         and len(obs["outline"]) == 1,
         "缺少工程或板框",
     )
-    files = sorted(project.rglob("*.esch2"))
+    files = sorted(project.rglob("*.esch2"), key=lambda f: page_order(f.name))
     require(len(files) == count, "缺少图纸")
     if design.get("system"):
         files = ordered_sheets(files, draw["sheetIds"])
+    moves = accepted_layout(design, spec, draw)
     checks = {}
     if display_review.enabled(card):
         checks["native_display"] = display_review.audit(root, draw, sessions["writer"])
@@ -1269,7 +1430,22 @@ def review(path):
                 reserve_posts=layout_rules.system_layout(spec, since=11),
             )
     check_nets(design, obs)
+    if "positions_mm" in spec or moves:
+        targets = {
+            **spec.get("positions_mm", {}),
+            **{m["ref"]: m["after"] for m in moves},
+        }
+        layout_rules.check_reopened_positions(targets, obs["placed"])
+        layout_rules.check_rectangle(obs["outline"], design["board_mm"])
+        checks["clearance"] = layout_rules.check_clearance(
+            obs["placed"], obs["mounts"], design["board_mm"]
+        )
     sheets = []
+    by_page = [[] for _ in files]
+    for part in design["parts"]:
+        number = part["page"]
+        require(type(number) is int and 0 <= number < count, "原理图页号错误")
+        by_page[number].append(part["ref"])
     for k, file in enumerate(files):
         page = Sheet.from_page(file, {**obs["identity"], "page": draw["sheetIds"][k]})
         report = page.inspect()
@@ -1283,9 +1459,11 @@ def review(path):
             if design.get("label_version"):
                 sheet_labels.check_geometry(page)
         require(
-            set(page.parts) == {p["ref"] for p in design["parts"] if p["page"] == k},
+            set(page.parts) == set(by_page[k]),
             "原理图分组错误",
         )
+        if not design.get("system") and spec["type"] in ("graph", "placement"):
+            study_sheets.check_page(page, design["pages"][k], by_page[k])
         sheets.append(report)
     lines = obs["copper"]["lines"]
     require(obs["traces"] == len(lines), "走线回读不一致")
@@ -1310,6 +1488,29 @@ def review(path):
             route_identity = {**route_identity, "project": origin["project"]}
             checks["inherited_route"] = {**origin, "attempts": route["attempts"]}
         require(route["identity"] == route_identity, "布线会话工程不符")
+        if spec.get("layer_choice", {}).get("count") == 2:
+            board_layers.verify(2, obs)
+        if "copper_layers" in design:
+            prepared = read(root / "prepare_layers.json")
+            require(
+                prepared["identity"] == obs["identity"]
+                and sessions.get("stack")
+                and len(set(sessions.values())) == 3,
+                "叠层准备会话或工程身份不符。",
+            )
+            copper = board_layers.verify(design["copper_layers"], obs)
+            if (
+                len([r for r in prepared["stack"]["layers"] if r["kind"] == "copper"])
+                == 2
+            ):
+                board_layers.verify_prototype(design["copper_layers"], obs["stack"])
+                checks["stack"] = (
+                    "对称 FR4 评审占位，外铜 35 μm，内铜 18 μm，含阻焊约 1.6 mm。"
+                )
+            require(
+                route.get("layers") == copper == draw.get("layers"),
+                "导入、布线与独立重开时的铜层顺序不一致。",
+            )
         if spec.get("connection_source") == "system" and layout_rules.system_layout(
             spec, since=10
         ):
@@ -1406,8 +1607,19 @@ def review(path):
     drc = obs["drc"]
     return {
         "title": spec["title"],
+        **test_project_status(spec, path),
         "type": spec["type"],
         "board_mm": design["board_mm"],
+        **(
+            {
+                "layers": spec["layer_choice"]["count"],
+                "layer_choice": spec["layer_choice"],
+            }
+            if "layer_choice" in spec
+            else {"layers": design["copper_layers"]}
+            if "copper_layers" in design
+            else {}
+        ),
         "parts": len(design["parts"]),
         "pads": sum(len(p["pads"]) for p in obs["placed"]),
         "traces": len(lines),
@@ -1427,6 +1639,10 @@ def review(path):
             else {}
         ),
         "notes": notes(spec),
+        **({"manual_moves": moves} if moves else {}),
+        **(
+            {"edit": card["edit"], "source": card["source"]} if card.get("edit") else {}
+        ),
         **({"layout_checks": checks} if checks else {}),
         **(
             {
@@ -1440,22 +1656,68 @@ def review(path):
     }
 
 
-def notes(spec):
+def open_pins(spec):
+    return [
+        f"{part['ref']}.{pin}"
+        for part in spec.get("items", [])
+        for pin, net in part.get("pins", {}).items()
+        if net is None
+    ]
+
+
+def notes(spec, *, include_layer_choice=True):
     if spec["type"] == "graph":
+        mapped = [f"{a} → {b}" for a, b in net_names(spec).items() if a != b]
         return [
+            *(
+                ["LCEDA 使用大写网名。原名与图中名称对应为 " + "，".join(mapped)]
+                if mapped
+                else []
+            ),
+            *(
+                [
+                    f"{spec['layer_choice']['count']} 层 PCB 初版。{spec['layer_choice']['reason']}"
+                ]
+                if include_layer_choice and spec.get("layer_choice")
+                else []
+            ),
+            *(
+                [
+                    "各铜层可供布线，未指定内层平面、阻抗或板厂叠层，请单独复核回流和电源完整性。"
+                ]
+                if spec.get("copper_layers")
+                else []
+            ),
             f"{spec['nets']} 个网络，{spec['open_pins']} 个未接引脚。"
             if spec.get("connection_source")
             else f"{spec['nets']} 个模型提出的网络，{spec['open_pins']} 个待定引脚。",
             *[
                 f"{item['pair']}：一阶 RC 按高阻负载估算 {item['hz']:.4g} Hz，目标约 {item['target_hz']:g} Hz。"
-                + ("偏差超过 10%，建议重新选型。" if item["deviation"] > 0.1 else "")
+                + f"标称偏差 {item['deviation']:.4%}。"
+                + (
+                    "未指定截止频率容差，请核对实际要求。"
+                    if item.get("tolerance") is None
+                    else f"指定容差 {item['tolerance']:.4%}。"
+                    + (
+                        "已超出，建议重新选型。"
+                        if nominal.outside_tolerance(item)
+                        else ""
+                    )
+                )
                 for item in spec.get("calculations", [])
             ],
             *spec["notes"],
             "工程评审稿。网表和封装核对不能代替功能、供电、保护与实物验证，暂勿打样。",
         ]
     if spec["type"] == "placement":
-        return ["仅按器件库实物封装排布，供尺寸和摆位评估，尚无电气接线。"]
+        result = ["仅按器件库实物封装排布，供尺寸和摆位评估，尚无电气接线。"]
+        if spec.get("unplaced_units"):
+            result.append(
+                "以下多单元符号只能逐脚核对，本次未放置 "
+                + "、".join(spec["unplaced_units"])
+                + "。"
+            )
+        return result
     control = (
         "共用 PWM 指令，各路 FG 分别反馈；同速需要外部闭环验证。"
         if spec["shared"]
@@ -1497,6 +1759,10 @@ def digest(path, report):
     if report["type"] == "graph":
         keep = "inherited_route" in report.get("layout_checks", {})
         files.append(root / (pcb_route_origin.ORIGIN if keep else pcb_route_origin.JOB))
+        if report.get("layers") in board_layers.MULTILAYER:
+            files.append(root / "prepare_layers.json")
+            if report.get("layout_checks", {}).get("stack"):
+                files.append(root / "stack-before.bin")
         if not keep and "corners" in report.get("layout_checks", {}):
             files.extend(root / name for name in pcb_route_origin.CORNERS)
         if not keep and "silk" in report.get("layout_checks", {}):
@@ -1665,6 +1931,12 @@ def record(path, *, resume=False):
     write(path / "study.json", {"summary": report, "version": version})
     if sealed:
         pending.rename(path / "reviewed.json")
+    if report.get("test_only"):
+        return {
+            "state": "review",
+            **test_project_status(report),
+            "message": TEST_NOTICE,
+        }
     if report.get("routing_complete") is False:
         return {
             "state": "review",
@@ -1687,12 +1959,14 @@ def result(path, expected=None):
 
     def image(name):
         data = (path / "core" / name).read_bytes()
-        require(data.startswith(PNG) and len(data) < 8_000_000, "预览图错误")
+        require(data.startswith(PNG) and len(data) <= 8_000_000, "预览图错误")
         return "data:image/png;base64," + b64encode(data).decode("ascii")
 
     decision = read(path / "decision.json")
     # Re-evaluate archived geometry without rewriting the original snapshot.
     spec = decision["spec"]
+    if is_test_project(decision, path) or is_test_project(summary):
+        spec = {**spec, "test_only": True}
     verify_closed(path, spec)
     pages = [image(f"schematic-{k + 1}.png") for k in range(summary["pages"])]
     if summary["pages"] >= 10 and spec.get("connection_source") == "system":
@@ -1747,7 +2021,11 @@ def result(path, expected=None):
                 )
         except layout_rules.LayoutError as exc:
             layout = {"passed": False, "message": str(exc)}
+    status = test_project_status(spec, path)
+    if status:
+        summary = {**summary, **status}
     return {
+        **status,
         "layout_check": layout,
         "id": path.name,
         "kind": "study",
@@ -1762,12 +2040,14 @@ def result(path, expected=None):
             else {}
         ),
         **({"pcb_transfer": transfer} if transfer else {}),
+        "editable_refs": [p["ref"] for p in parts]
+        if spec["type"] in ("graph", "placement")
+        and not layout
+        and not spec.get("test_only")
+        and spec.get("connection_source") not in ("interaction", "system")
+        and not spec.get("placement_profile")
+        else [],
         "layout": image("layout.png"),
         "pages": pages,
-        "open_pins": [
-            f"{part['ref']}.{pin}"
-            for part in decision["spec"].get("items", [])
-            for pin, net in part.get("pins", {}).items()
-            if net is None
-        ],
+        "open_pins": open_pins(spec),
     }

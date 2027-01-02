@@ -84,9 +84,7 @@ def candidate(profile, rows, contact, *, selected=None):
         ):
             continue
         present = any(r["mpn"] == model for r in rows)
-        if (present or selected is not None or len(rows) < 24) and levels(
-            profile, 10000, value, contact
-        )["screened"]:
+        if levels(profile, 10000, value, contact)["screened"]:
             choices.append((not present, value, model))
     return min(choices)[2] if choices else None
 

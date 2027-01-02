@@ -188,7 +188,11 @@ class InputRecovery(unittest.TestCase):
         spec = input_roles.compile_inputs(OPTION, catalog())
         board = board_study.compose(spec)
         self.assertTrue(board["measure_layout"])
-        self.assertEqual(len(board["pages"]), 3)
+        self.assertEqual(sum(len(p["frames"]) for p in board["pages"]), 12)
+        for number, page in enumerate(board["pages"]):
+            self.assertEqual(
+                len(page["frames"]), sum(p["page"] == number for p in board["parts"])
+            )
         self.assertEqual(len({tuple(p["pcb_mm"]) for p in board["parts"]}), 12)
         pins = {p["ref"]: p["pins"] for p in spec["items"]}
         signals = [pins[f"SW{i}"]["A"] for i in range(1, 5)] + [
@@ -218,6 +222,8 @@ class InputRecovery(unittest.TestCase):
             "parts": [{"ref": p["ref"], "code": p["code"]} for p in spec["items"]],
             "nets": [{"name": name, "pins": pins} for name, pins in nets.items()],
             "notes": ["外接电源"],
+            "layers": 2,
+            "layer_reason": "低速输入双面走线。",
         }
         incomplete = {
             **graph,
@@ -269,7 +275,8 @@ class InputRecovery(unittest.TestCase):
             self.assertIsNone(input_roles.offer(TEXT + extra, rows), extra)
         with controllers.use([{"model": "ESP32-WROOM-32E", "enabled": False}]):
             self.assertIsNone(input_roles.offer(TEXT, rows))
-        self.assertIsNone(input_roles.offer("6个按键", rows))
+        self.assertEqual(input_roles.offer("6个按键", rows), {"keys": 6, "knobs": 0})
+        self.assertIsNone(input_roles.offer("11个按键", rows))
         self.assertEqual(input_roles.offer(TEXT + "，不要USB供电", rows), OPTION)
         self.assertEqual(
             input_roles.offer("两个按钮的遥控器", rows), {"keys": 2, "knobs": 0}

@@ -27,6 +27,54 @@ class Preferences(unittest.TestCase):
         self.policy = self.data["modes"][CUSTOM] = modes.preset("pro")
         self.policy.update(name="易焊接", prompt="只选手焊友好的封装。\n列出取舍。")
 
+    def test_legacy_teaching_mode_and_custom_descendant_keep_settings(self):
+        selected = self.desk.configure("tune", None, True, form=FORM)["selected"]
+        path = self.desk.settings.path
+        legacy = json.loads(path.read_text("utf8"))
+        legacy["mode"] = legacy["active_mode"] = "teach"
+        policies = legacy["options"]["modes"]
+        old = policies["teach"] = policies.pop("tune")
+        old.update(base="teach", prompt="再核对一次接口。")
+        old["permissions"]["parts"] = False
+        policies[CUSTOM] = {**old, "name": "微调模式", "prompt": "保留原板框。"}
+        for active in ("teach", CUSTOM):
+            legacy["active_mode"] = active
+            path.write_text(json.dumps(legacy), "utf8")
+            original = path.read_bytes()
+            fresh = Desk(self.root)
+            prefs = fresh.settings.public()
+            self.assertEqual(prefs["mode"], "tune" if active == "teach" else CUSTOM)
+            self.assertEqual(prefs["startup"], selected)
+            saved = prefs["options"]["modes"]
+            self.assertEqual(tuple(saved), (*modes.CHOICES, CUSTOM))
+            self.assertEqual(saved["tune"], {**old, "base": "tune"})
+            self.assertEqual(saved[CUSTOM]["name"], "微调模式 (1)")
+            self.assertEqual(saved[CUSTOM]["base"], "tune")
+            self.assertEqual(saved[CUSTOM]["prompt"], "保留原板框。")
+            self.assertFalse(
+                any(saved[CUSTOM]["permissions"][k] for k in ("parts", "step", "auto"))
+            )
+            self.assertEqual(path.read_bytes(), original)
+            fresh.configure(active, selected, True)
+            updated = json.loads(path.read_text("utf8"))
+            self.assertEqual(updated["mode"], "tune")
+            self.assertNotIn("teach", updated["options"]["modes"])
+
+    def test_legacy_client_cannot_duplicate_or_elevate_fine_tuning(self):
+        policies = self.data["modes"]
+        policies["teach"] = modes.preset("teach")
+        with self.assertRaises(Notice):
+            self.desk.configure("teach", None, False, options=self.data)
+        del policies["tune"]
+        policies["teach"]["permissions"]["auto"] = True
+        with self.assertRaises(Notice):
+            self.desk.configure("teach", None, False, options=self.data)
+        self.policy.update(name="Fine-tune")
+        del policies["teach"]
+        policies["tune"] = modes.preset("tune")
+        with self.assertRaises(Notice):
+            self.desk.configure(CUSTOM, None, False, options=self.data)
+
     def test_controller_defaults_migration_and_explicit_empty_list(self):
         names = [
             "ESP32-C3-MINI-1-H4X",
@@ -149,7 +197,6 @@ class Preferences(unittest.TestCase):
             [{**row, "model": "C8734"}],
             [{**row, "model": "<svg onload=1>"}],
             [{**row, "pinout": {}}],
-            [{**row, "model": f"MCU{i}"} for i in range(33)],
         ):
             with self.assertRaises(Notice):
                 self.desk.configure(
@@ -161,6 +208,15 @@ class Preferences(unittest.TestCase):
         self.assertEqual(
             Desk(self.root).settings.public()["options"]["controllers"],
             [{"model": "NRF52840-QIAA-F-R7", "enabled": False}],
+        )
+
+    def test_all_custom_controllers_round_trip(self):
+        rows = [{"model": f"MCU{i}", "enabled": True} for i in range(41)]
+        self.desk.configure(
+            "standard", None, False, options={**self.data, "controllers": rows}
+        )
+        self.assertEqual(
+            Desk(self.root).settings.public()["options"]["controllers"], rows
         )
 
     def test_legacy_model_migration_and_custom_lifetime(self):
@@ -258,12 +314,12 @@ class Preferences(unittest.TestCase):
         before = path.read_bytes()
         for target, field, bad in (
             (self.policy, "base", "other"),
-            (self.policy, "prompt", "a" * 401),
+            (self.policy, "prompt", "密钥：禁止保存"),
             (self.policy, "name", "常规模式"),
             (self.policy["permissions"], "auto", True),
             (self.policy["permissions"], "step", 1),
             (self.data["modes"]["standard"]["permissions"], "auto", True),
-            (self.data["modes"]["teach"]["permissions"], "step", True),
+            (self.data["modes"]["tune"]["permissions"], "step", True),
             (self.data["general"], "language", "xx"),
             (self.data["tools"], "freecad", str(self.root / "not-installed.exe")),
         ):
@@ -279,7 +335,7 @@ class Preferences(unittest.TestCase):
         standard = self.data["modes"]["standard"]["permissions"]
         self.assertTrue(standard["step"])
         self.assertFalse(standard["auto"])
-        self.assertFalse(self.data["modes"]["teach"]["permissions"]["step"])
+        self.assertFalse(self.data["modes"]["tune"]["permissions"]["step"])
         self.policy["base"] = "standard"
         self.policy["permissions"]["step"] = False
         standard.update(step=False, draw=False)

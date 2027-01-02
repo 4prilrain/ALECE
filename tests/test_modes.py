@@ -76,7 +76,7 @@ class Modes(unittest.TestCase):
             path.write_text(json.dumps({**old, "startup": retired}), "utf8")
             fresh = Desk(self.root)
             prefs = fresh.home()["settings"]
-            self.assertEqual(prefs["mode"], "teach")
+            self.assertEqual(prefs["mode"], "tune")
             self.assertIsNone(prefs["startup"])
             self.assertEqual(prefs["profiles"][0]["id"], alias)
             with self.assertRaises(Notice):
@@ -138,9 +138,9 @@ class Modes(unittest.TestCase):
             )
             self.assertIn(
                 {
-                    "teach": "教学模式",
-                    "standard": "没有电子知识",
-                    "pro": "电子工程师",
+                    "tune": "微调模式",
+                    "standard": "底板",
+                    "pro": "四层、六层或八层",
                     "super": "超能模式",
                 }[mode],
                 body["messages"][0]["content"],
@@ -168,6 +168,42 @@ class Modes(unittest.TestCase):
             self.desk.preview(IDEA, provider=alias)
         with self.assertRaises(providers.ProviderError):
             providers.target_for(alias)
+
+    def test_prompts_follow_mode_across_selection_wiring_and_review(self):
+        for base, select, wiring in (
+            ("standard", "核心板组合", "底板接线"),
+            ("pro", "从芯片", "参考平面"),
+            ("tune", "原方案", "原版"),
+        ):
+            policy = {**modes.preset(base), "prompt": "保留 J3。"}
+            token = modes.active.set(policy)
+            try:
+                for stage in (
+                    "part_queries",
+                    "hardware_architecture",
+                    "system_bom",
+                    "system_wiring",
+                    "native_graph",
+                    "circuit_review",
+                    "connection_check",
+                ):
+                    payload = providers.payload(
+                        "deepseek", {}, name=stage, prompt="输出 JSON"
+                    )
+                    prompt = payload["messages"][0]["content"]
+                    if stage == "connection_check":
+                        self.assertEqual(prompt, "输出 JSON")
+                    else:
+                        self.assertIn(
+                            wiring
+                            if stage
+                            in ("system_wiring", "native_graph", "circuit_review")
+                            else select,
+                            prompt,
+                        )
+                        self.assertIn(policy["prompt"], prompt)
+            finally:
+                modes.active.reset(token)
 
     def test_profile_rejected_without_matching_model_or_registered_destination(self):
         alias = self.desk.configure("standard", None, True, form=FORM)["selected"]
@@ -389,7 +425,8 @@ class Modes(unittest.TestCase):
                 with self.assertRaises(Notice):
                     self.desk.board_step("sample1", version, 1.6, mode)
             export.assert_not_called()
-        for bad in (True, 999, "1.6"):
+        self.assertEqual(mechanical.geometry(board, 1.25)["size_mm"][2], 1.25)
+        for bad in (True, 0, -1, float("nan"), "1.6"):
             with self.assertRaises(ValueError):
                 mechanical.geometry(board, bad)
         board["board"]["holes"] *= 2

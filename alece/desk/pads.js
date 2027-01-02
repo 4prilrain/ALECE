@@ -71,12 +71,10 @@ function padReview(r, plans) {
 // Use actual local pad centres, dimensions, rotation and drill diameter, in LCEDA mil.
 function padDrawing(part, selected) {
   const pads = part.pads;
-  const bounds = (axis) =>
-    Math.max(
-      ...pads.map(
-        (p) => Math.abs(p[axis]) + Math.max(p.shape[1], p.shape[2]) / 2,
-      ),
-    );
+  const bounds = (axis) => pads.reduce(
+    (edge, p) => Math.max(edge, Math.abs(p[axis]) + Math.max(p.shape[1], p.shape[2]) / 2),
+    0,
+  );
   const w = bounds("x") * 1.12,
     h = bounds("y") * 1.12;
   const nodes = pads
@@ -94,15 +92,22 @@ function padDrawing(part, selected) {
     <rect x="${-width / 2}" y="${-height / 2}" width="${width}" height="${height}" rx="${shape === "RECT" ? 0 : Math.min(width, height) / 2}"/>${p.hole ? `<circle r="${p.hole / 2}"/>` : ""}</g>`;
     })
     .join("");
-  // Only add the selection to the empty centre of larger quad packages.
-  const free = pads.every(
-    (p) =>
-      Math.abs(p.x) - Math.max(p.shape[1], p.shape[2]) / 2 > w * 0.29 ||
-      Math.abs(p.y) - Math.max(p.shape[1], p.shape[2]) / 2 > h * 0.17,
-  );
+  // Check the complete selection label against each rotated pad. The same
+  // selection remains available via the inspector and the individual titles.
+  const text = String(part.ref) + "." + String(selected.number);
+  const size = Math.min(w, h) * 0.13;
+  const width = Array.from(text).length * size * 0.62;
+  const free = width < 2 * w && pads.every((p) => {
+    const angle = p.rotation * Math.PI / 180;
+    const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
+    const dx = (p.shape[1] * c + p.shape[2] * s) / 2;
+    const dy = (p.shape[1] * s + p.shape[2] * c) / 2;
+    return Math.abs(p.x) - dx > width / 2 + size / 2 ||
+           Math.abs(p.y) - dy > size;
+  });
   const label =
-    free && pads.length >= 24
-      ? `<text x="0" y="0" text-anchor="middle" dominant-baseline="central" fill="#e2f0e5" font-size="${Math.min(w, h) * 0.13}" font-family="monospace">${esc(part.ref)}.${esc(selected.number)}</text>`
+    free
+      ? `<text x="0" y="0" text-anchor="middle" dominant-baseline="central" fill="#e2f0e5" font-size="${size}" textLength="${width}" lengthAdjust="spacingAndGlyphs" font-family="monospace">${esc(text)}</text>`
       : "";
   return `<svg viewBox="${-w} ${-h} ${2 * w} ${2 * h}" role="img" aria-label="${esc(part.ref)} 封装焊盘，橙色为当前引脚，灰色为留空">${nodes}${label}</svg>`;
 }
@@ -166,9 +171,9 @@ function mountPads(report, io) {
   readout.onclick = (e) => {
     const target = e.target.closest('[data-act="jumpPad"]');
     if (!target) return;
-    const [component, pin] = target.dataset.value.split(".");
+    const [component, ...numberParts] = target.dataset.value.split(".");
     ref.value = component;
-    choose(pin);
+    choose(numberParts.join("."));
     number.focus({ preventScroll: true });
   };
   choose();
@@ -248,8 +253,8 @@ function boardStudy(index) {
     "试排板面",
     `<form id="studyForm" class="part-form">
     <p>可调整宽高。仅保存选择和预排数据，不调用模型，不改动 EDA 工程。</p>
-    <div class="study-fields"><label>宽度（mm）<input name="width" type="number" min="1" max="150" required value="${initial.width}"></label>
-    <label>高度（mm）<input name="height" type="number" min="1" max="150" required value="${initial.height}"></label>
+    <div class="study-fields"><label>宽度（mm）<input name="width" type="number" min="0.001" step="0.001" required value="${initial.width}"></label>
+    <label>高度（mm）<input name="height" type="number" min="0.001" step="0.001" required value="${initial.height}"></label>
     <label>接线口位置<select name="header"><option value="top">上边</option><option value="bottom">下边</option></select></label>
     ${single ? "" : `<label>第一个按键 · ${esc(draft.io_trial.assignments[0])}<select name="first_key"><option value="left">在左边</option><option value="right">在右边</option></select></label>`}</div>
     <p role="alert" id="studyError"></p><button type="submit" class="outline" id="previewStudy">预览排布</button>
@@ -398,7 +403,7 @@ function boardCheck(value) {
     <div class="study-fields">${Object.entries(currentTitles)
       .map(
         ([k, title]) =>
-          `<label>${title}（mA）<input type="number" step="0.001" min="0" max="1000" name="budget_${k}" placeholder="未知" value="${prev?.budget_ua[k] != null ? prev.budget_ua[k] / 1000 : ""}"></label>`,
+          `<label>${title}（mA）<input type="number" step="0.001" min="0" name="budget_${k}" placeholder="未知" value="${prev?.budget_ua[k] != null ? prev.budget_ua[k] / 1000 : ""}"></label>`,
       )
       .join("")}</div></details>
     <p role="alert" id="checkError"></p><button type="submit" id="runBoardCheck" class="outline">重新核对</button>
@@ -667,6 +672,41 @@ function firstArticle(a, layout) {
     <p>物料表不是备货凭证。请核对实时供货、是否代贴、插件由谁焊接，以及实际板厂预览和审核。</p></details></section>`;
 }
 
+// Keep every entry in the report and export. Limit DOM work to the visible
+// page, sized from the viewport, even when a large board has many findings.
+function reportPages(container, rows, render) {
+  const pageSize = Math.max(1, Math.ceil(window.innerHeight / (parseFloat(getComputedStyle(container).fontSize) || 1)));
+  let start = 0;
+  const list = document.createElement('ul');
+  const controls = document.createElement('div');
+  controls.className = 'actions';
+  const label = document.createElement('span');
+  label.setAttribute('aria-live','polite');
+  const button = (title,change) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.textContent = title;
+    el.onclick = () => {
+      start += change * pageSize;
+      draw();
+      container.scrollIntoView({block:'nearest'});
+    };
+    return el;
+  };
+  const prev = button('上一页',-1), next = button('下一页',1);
+  controls.append(prev, label, next);
+  container.append(controls,list);
+  function draw() {
+    const end = Math.min(start + pageSize, rows.length);
+    list.innerHTML = rows.slice(start,end).map(row=>'<li>'+render(row)+'</li>').join('');
+    label.textContent = (start+1)+'–'+end+' / '+rows.length;
+    controls.hidden = rows.length <= pageSize;
+    prev.disabled = !start;
+    next.disabled = end >= rows.length;
+  }
+  draw();
+}
+
 // Use text, never a path from the browser. No model, uploads or design writes.
 function inspectPcb() {
   const project = draft?.id || base || null;
@@ -696,16 +736,22 @@ function inspectPcb() {
       const r = await call('inspect_pcb', {name: picked ? null : project, raw, custom, candidate});
       const labels = {blocked:'需处理', pending:'缺少依据', checked:'已核对的尺寸'};
       const list = Object.entries(labels).map(([k,label]) => !r.counts[k] ? '' :
-        `<details ${k==='blocked'?'open':''}><summary>${label} · ${r.counts[k]} 项</summary><ul>${r.details[k].map(x=>`<li><b>${esc(x.location)} · ${esc(x.rule)}</b>　${esc(x.message)}</li>`).join('')}</ul>${r.counts[k]>r.details[k].length?'<p>只列出前 150 项。</p>':''}</details>`).join('');
+        `<details data-report="${k}" ${k==='blocked'?'open':''}><summary>${label} · ${r.counts[k]} 项</summary></details>`).join('');
       report.innerHTML = `<h3>${esc(picked?.name || r.board)} · ${esc(r.source)}</h3>
+        ${r.test_only ? `<p role="alert" class="caution">${esc(r.notice)}</p>` : ""}
         <p>${r.layers ? r.layers + ' 层' : '层数待补'} · ${r.components} 件器件 · 匹配图纸 ${r.matched} 件 · ${Object.values(r.pads).reduce((a,b)=>a+b,0)} 个焊盘 · ${r.vias} 个普通过孔</p>
         <p>${r.process ? esc(r.process) : '未套用板厂工艺'}${Object.keys(r.assumptions).length ? '（含候选参数，非实测）' : ''}</p>
-        ${list}${r.matched ? `<details><summary>器件图纸依据</summary>${Object.entries(r.sources).slice(0,100).map(([ref,src])=>`<p>${esc(ref)} · ${esc(src)}</p>`).join('')}</details>` : ''}<p class="caution">仅为局部尺寸核对，不代表全板电气、装配或板厂审核通过，不能据此下单。</p>
+        ${list}${r.matched ? `<details data-report="sources"><summary>器件图纸依据 · ${r.matched} 件</summary></details>` : ''}<p class="caution">仅为局部尺寸核对，不代表全板电气、装配或板厂审核通过，不能据此下单。</p>
         <button id="savePcbReport" type="button">保存核对报告</button>`;
+      for (const section of report.querySelectorAll('[data-report]')) {
+        const key = section.dataset.report;
+        if (key === 'sources') reportPages(section, Object.entries(r.sources), ([ref,src])=>esc(ref)+' · '+esc(src));
+        else reportPages(section, r.details[key], x=>`<b>${esc(x.location)} · ${esc(x.rule)}</b>　${esc(x.message)}`);
+      }
       report.querySelector('#savePcbReport').onclick = () => {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}));
-        a.download = 'ALECE-PCB-' + r.input_sha256.slice(0,12) + '.json'; a.click();
+        a.download = (r.test_only ? 'ALECE-TEST-ONLY-' : 'ALECE-PCB-') + r.input_sha256.slice(0,12) + '.json'; a.click();
         setTimeout(()=>URL.revokeObjectURL(a.href),10000);
       };
     } catch(e) { report.textContent = e.message; }

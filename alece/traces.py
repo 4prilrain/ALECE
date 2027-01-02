@@ -1,7 +1,9 @@
 """Check local wire geometry independently of net names, IDs and LCEDA segment splitting."""
 
+from bisect import bisect_left, insort
 from collections import Counter, defaultdict
 from itertools import pairwise
+from math import isfinite
 
 
 def flag_box(net, x, y):
@@ -13,15 +15,15 @@ def flag_box(net, x, y):
 
 
 def edges(paths):
-    # These routes use integer drawing units. Canonical unit edges ignore direction
-    # and host splitting at T joins, but preserve even one missing unit.
-    result = set()
+    """Canonical intervals independent of the origin, direction and LCEDA splits."""
+    groups = defaultdict(list)
     for path in paths:
         if (
             len(path) < 4
             or len(path) % 2
             or not all(
-                type(n) in (float, int) and abs(n) < 5000 and n % 5 == 0 for n in path
+                (type(n) is int or (type(n) is float and isfinite(n))) and n % 5 == 0
+                for n in path
             )
         ):
             raise ValueError("局部走线必须对齐 5 单位绘图网格。")
@@ -29,39 +31,70 @@ def edges(paths):
         for (x, y), (u, v) in pairwise(points):
             if (x == u) == (y == v):
                 raise ValueError("仅支持非零正交线段。")
-            if x == u:
-                units = (((x, b), (x, b + 1)) for b in range(min(y, v), max(y, v)))
-            else:
-                units = (((a, y), (a + 1, y)) for a in range(min(x, u), max(x, u)))
-            for edge in units:
-                if edge in result:
-                    raise ValueError("局部走线重复。")
-                result.add(edge)
+            a, b = sorted(((x, y), (u, v)))
+            groups[(x == u, x if x == u else y)].append((a, b))
+    # Never expand an untrusted segment into a list proportional to its length.
+    result = []
+    for lines in groups.values():
+        lines.sort()
+        start, end = lines[0]
+        for a, b in lines[1:]:
+            if a < end:
+                raise ValueError("局部走线重复。")
+            if end != a:
+                result.append((start, end))
+                start = a
+            end = b
+        result.append((start, end))
     return frozenset(result)
 
 
 def terminals(segments):
-    graph = defaultdict(set)
-    for a, b in segments:
-        graph[a].add(b)
-        graph[b].add(a)
-    if not graph:
+    """Sweep canonical intervals without storing a node for every crossing."""
+    lines = list(segments)
+    if not lines:
         raise ValueError("局部连线为空。")
-    pending = [next(iter(graph))]
-    visited = set()
-    while pending:
-        p = pending.pop()
-        if p not in visited:
-            visited.add(p)
-            pending.extend(graph[p] - visited)
-    if len(visited) != len(graph):
+    ends = {point for line in lines for point in line}
+    parent = list(range(len(lines)))
+
+    def root(i):
+        while i != parent[i]:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    # Starts precede verticals and ends follow them at the same x. This
+    # includes edge-to-edge corners and branches ending on a through wire.
+    start, vertical, finish = range(3)
+    events = []
+    for i, (a, b) in enumerate(lines):
+        if a[0] == b[0]:
+            events.append((a[0], vertical, i))
+        else:
+            events.extend(((a[0], start, i), (b[0], finish, i)))
+    active = []
+    for x, kind, i in sorted(events):
+        a, b = lines[i]
+        entry = (a[1], i)
+        if kind == start:
+            insort(active, entry)
+        elif kind == finish:
+            active.pop(bisect_left(active, entry))
+        else:
+            pos = bisect_left(active, (a[1],))
+            while pos < len(active) and active[pos][0] <= b[1]:
+                y, j = active[pos]
+                ends.discard((x, y))
+                parent[root(j)] = root(i)
+                pos += 1
+    if any(root(i) != root(0) for i in range(1, len(lines))):
         raise ValueError("局部连线断开。")
-    return {p for p, near in graph.items() if len(near) == 1}
+    return ends
 
 
 def validate_routes(design, zones, inside):
     assigned = set()
-    occupied = set()
+    occupied = []
     pins = {
         p["ref"] + "." + k: v for p in design["parts"] for k, v in p["pins"].items()
     }
@@ -85,11 +118,12 @@ def validate_routes(design, zones, inside):
                 raise ValueError("电源符号越出模块：" + net)
         if len(set(ends)) != len(ends) or terminals(segs) != set(ends):
             raise ValueError("支路存在断点或多余端头：" + net)
-        if segs & occupied or any(
-            not inside([*p, *p], zone, 3) for edge in segs for p in edge
-        ):
+        # Each section is a rectangle, so containment of both ends suffices.
+        if any(not inside([*p, *p], zone, 3) for edge in segs for p in edge):
             raise ValueError("局部走线叠线或越出模块：" + net)
-        occupied.update(segs)
+        occupied.extend([*a, *b] for a, b in segs)
+    # This also rejects partial collinear overlap between distinct groups.
+    edges(occupied)
 
 
 def verify_routes(page, routes, flags, visible):

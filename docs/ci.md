@@ -26,6 +26,21 @@ mypy 检查上述文件及其导入，包括无注解函数体。逐步扩大范
 
 3.12 单测通过后仅上传 `coverage-python-3.12` 中的 `coverage.xml`，保留 7 天。报告缺失会失败；覆盖率用于观察趋势，不设置未经验证的百分比门槛。不要上传工作区、原始数据库、日志、样例或用户配置。
 
+## 独立检查输入和绘图边界
+
+以下检查使用新建的内存数据或临时目录，不加载历史工程。浏览器检查使用本机 Chrome 和 Playwright，验证工作台显示及导出。脚本模拟不会产生真实 EDA 回读。
+
+```powershell
+python -m unittest tests.test_unbounded_inputs tests.test_board_layers tests.test_board_edit tests.test_design_scale tests.test_live_drawing tests.test_test_project_boundaries
+python -m unittest tests.test_part_selection tests.test_eda_transport tests.test_study_pages
+node tools/check_scripts.cjs
+node tests/check_catalog_paging.cjs
+node tests/check_layers.cjs
+node tests/check_live_guard.cjs
+python -m tests.check_limits_ui
+python -m tests.check_live_ui
+```
+
 ## 依赖维护
 
 [Dependabot](../.github/dependabot.yml) 每周检查根目录 Python 清单及 GitHub Actions，每类最多同时打开 3 个版本更新 PR。工作流内直接安装的 pip/npm 版本仍需人工维护。检查上游变更和兼容性，保留 Action 完整提交 SHA、只读权限和禁用凭据持久化；不自动合并，不向 PR 提供密钥。样例更新须独立核对 SHA-256。

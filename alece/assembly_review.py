@@ -3,11 +3,48 @@
 import json
 import os
 import shutil
+import struct
 import subprocess
+from binascii import crc32
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import mechanical
+
+
+def check_render(data):
+    """Check Blender's PNG container, dimensions and chunk integrity without decoding pixels."""
+    signature = b"\x89PNG\r\n\x1a\n"
+    if not data.startswith(signature):
+        raise ValueError("Invalid Blender output")
+    pos = len(signature)
+    pixels = False
+    while pos + 12 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, pos)
+        end = pos + 8 + size
+        if (
+            end + 4 > len(data)
+            or crc32(memoryview(data)[pos + 4 : end])
+            != struct.unpack_from(">I", data, end)[0]
+        ):
+            raise ValueError("Corrupt PNG chunk")
+        if pos == len(signature):
+            if (
+                kind != b"IHDR"
+                or size != 13
+                or not all(struct.unpack_from(">II", data, pos + 8))
+            ):
+                raise ValueError("Missing PNG dimensions")
+        elif kind == b"IHDR":
+            raise ValueError("Duplicate PNG header")
+        elif kind == b"IDAT":
+            pixels |= size > 0
+        elif kind == b"IEND":
+            if size == 0 and pixels and end + 4 == len(data):
+                return
+            break
+        pos = end + 4
+    raise ValueError("Incomplete Blender PNG")
 
 
 def run(exe, args, work, timeout):
@@ -139,12 +176,12 @@ def review(root, panel, obs):
                 )
                 for name in ("exploded.png", "assembled.png"):
                     png = work / name
-                    if (
-                        not 1024 < png.stat().st_size < 8_000_000
-                        or not png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-                    ):
-                        raise ValueError("Invalid Blender output")
-                    shutil.copyfile(png, dest / name)
+                    with png.open("rb") as stream:
+                        data = stream.read(8_000_001)
+                    if len(data) > 8_000_000:
+                        raise ValueError("Blender preview exceeds transfer budget")
+                    check_render(data)
+                    (dest / name).write_bytes(data)
                 summary["render"] = "rendered"
             except (OSError, subprocess.SubprocessError, ValueError):
                 summary["render"] = "failed"

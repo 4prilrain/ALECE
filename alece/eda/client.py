@@ -6,13 +6,19 @@ import re
 import shutil
 import subprocess
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from itertools import pairwise
 from pathlib import Path
 
-from .. import local_tools
-from . import memory
+from .. import local_tools, project_use
+from . import live, memory
+
+# lceda-pro invoke --help specifies a maximum of 86,400,000 ms. A timeout
+# abandons the result without interrupting a writer. Let native jobs finish
+# or be cancelled through the live guard, without a shorter per-script cutoff.
+CLI_INVOKE_MAX_MS = 86_400_000
+
 
 COMPOSE_STEPS = {
     "library": "核对系统库器件",
@@ -38,11 +44,15 @@ COMPOSE_STEPS = {
 
 
 def compose_fault(message):
-    """Keep only our bounded stage and ordinal, never raw CLI output or paths."""
-    found = re.search(r"ALECE_COMPOSE\[([a-z_]{1,16}),([0-9]{1,3})\]", message)
-    if not found or found[1] not in COMPOSE_STEPS or int(found[2]) > 180:
+    """Keep only known stages and numeric ordinals, never raw CLI output or paths."""
+    found = re.search(r"ALECE_COMPOSE\[([a-z_]+),([0-9]+)\]", message)
+    if not found or found[1] not in COMPOSE_STEPS:
         return {}
-    return {"compose_step": found[1], "part_index": int(found[2])}
+    try:
+        index = int(found[2])
+    except ValueError:
+        return {}
+    return {"compose_step": found[1], "part_index": index}
 
 
 CORNER_STEPS = {
@@ -191,9 +201,7 @@ def interrupted_drawing(path):
             stage = COMPOSE_STEPS.get(error.get("compose_step"), "绘制原理图或导入 PCB")
             number = error.get("part_index")
             part = (
-                f"（清单第 {number} 项）"
-                if type(number) is int and 1 <= number <= 180
-                else ""
+                f"（清单第 {number} 项）" if type(number) is int and number > 0 else ""
             )
             from . import sheet_progress
 
@@ -296,14 +304,14 @@ def invocation_seconds(step, data):
     return {"graph_route": 360, "compose": 300, "study_route": 300}.get(step, 120)
 
 
-def session_identity(rows, sid, index):
+def session_identity(rows, sid, index, *, headless=True):
     """A missing, reused or ambiguous id never proves ownership or closure."""
     matches = [s for s in rows if s.get("sessionId") == sid]
     if len(matches) != 1 or not sid:
         return None
     row = matches[0]
     if (
-        row.get("headless") is True
+        row.get("headless") is headless
         and row.get("origin") == "cli"
         and isinstance(row.get("path"), str)
         and Path(row["path"]).is_absolute()
@@ -319,7 +327,7 @@ def lookup_closed(root, sid):
         json.loads(line)
         for line in (root / "events.jsonl").read_text("utf8").splitlines()
     ]
-    project = "ALECE-Catalog.eprj3"
+    project = project_use.catalog_index(root).name
     if (
         not sid
         or len(rows) < 3
@@ -376,6 +384,7 @@ class LCEDA:
         self.exe = executable()
         self.sid = None
         self.uncertain = False
+        self.live = None
 
     def call(self, *args, timeout=30, encoded=False):
         operation = " ".join(args[:2]) if args[0] == "session" else args[0]
@@ -412,11 +421,19 @@ class LCEDA:
             raise RuntimeError(f"{args[0]} 状态未知，停止；不自动重试。") from exc
         if not isinstance(msg, dict) or res.returncode or msg.get("ok") is not True:
             detail_text = str(msg)
-            err = detail_text[:900]
+            err = None
             if args[0] in ("invoke", "open") and (
                 not isinstance(msg, dict)
+                or type(msg.get("ok")) is not bool
+                or msg.get("ok") is True
                 or any(
-                    t in detail_text.lower() for t in ("timeout", "timed out", "超时")
+                    t in detail_text.lower()
+                    for t in (
+                        "timeout",
+                        "timed out",
+                        "超时",
+                        "native router status uncertain",
+                    )
                 )
             ):
                 self.uncertain = True
@@ -435,7 +452,7 @@ class LCEDA:
                         + "失败"
                     )
                 else:
-                    detail = compose_fault(err) or observe_fault(detail_text)
+                    detail = compose_fault(detail_text) or observe_fault(detail_text)
             event(
                 self.root,
                 "cli_error",
@@ -454,13 +471,34 @@ class LCEDA:
                 and Path(args[-1]).name == "observe.js"
             ):
                 raise RejectedObservation("嘉立创 EDA 未完成独立回读。")
-            raise RuntimeError(f"{args[0]}: {err}")
+            if err and not self.uncertain:
+                raise RuntimeError(err)
+            # The CLI may echo code, paths, session arguments and user data.
+            # Classify the complete receipt locally, never relay its raw body.
+            if self.uncertain:
+                raise RuntimeError(f"{args[0]} 状态未知，停止；不自动重试。")
+            reason = next(
+                (
+                    note
+                    for token, note in (
+                        ("Sheet annotations differ", "图纸分区或标题与预览不符"),
+                        ("Unconfirmed device identity", "未能核实器件身份"),
+                        ("Library", "器件库身份或参数有变化"),
+                        ("Copper stack", "叠层与计划不符"),
+                        ("Live control ended", "实时绘图已停止"),
+                    )
+                    if token in detail_text
+                ),
+                "嘉立创 EDA 未确认操作成功",
+            )
+            raise RuntimeError(f"{args[0]} 失败，{reason}。")
         value = msg.get("value")
         if not encoded:
             return value
         try:
             return decode_result(value)
         except (ValueError, RecursionError) as exc:
+            self.uncertain = True
             event(self.root, "cli_error", operation=operation, category="encoding")
             raise RuntimeError("EDA 回读不完整或字符受损，已停止核对。") from exc
 
@@ -525,7 +563,9 @@ class LCEDA:
         raise RuntimeError("暂时无法核对嘉立创 EDA 的会话列表，已停止后续操作。")
 
     def owned(self):
-        row = session_identity(self.sessions(), self.sid, self.index)
+        row = session_identity(
+            self.sessions(), self.sid, self.index, headless=self.live is None
+        )
         return row is not None and row.get("status") != "closed"
 
     def confirm_lookup_close(self):
@@ -555,12 +595,17 @@ class LCEDA:
             previous = closed
         raise RuntimeError("未确认本次查库会话已关闭，保留记录，不重复操作。")
 
-    def _close(self, stage):
+    def _close(self, stage, *, destroy=True):
         sid = self.sid
         evidence = {}
         try:
             result = self.call(
-                "session", "close", "--session", sid, "--destroy", timeout=90
+                "session",
+                "close",
+                "--session",
+                sid,
+                *(("--destroy",) if destroy else ()),
+                timeout=90,
             )
         except RuntimeError as exc:
             if (
@@ -580,30 +625,48 @@ class LCEDA:
                 raise RuntimeError("无法确认会话关闭。")
         event(self.root, "closed", stage=stage, session=sid, **evidence)
         self.sid = None
+        self.live = None
 
     @contextmanager
     def session(self, stage, *, close_progress=None):
         if self.sid or self.uncertain:
             raise RuntimeError("不得复用会话或重放未确认的操作。")
+        self.live = live.active.get() if stage in live.WRITE_STAGES else None
+        if self.live and self.live.phase == "stopping":
+            raise live.Handoff()
         before = {s["sessionId"] for s in self.sessions()}
         info = self.call(
-            "open", "--path", self.index.as_posix(), "--headless", "true", timeout=90
+            "open",
+            "--path",
+            self.index.as_posix(),
+            "--headless",
+            "false" if self.live else "true",
+            timeout=90,
         )
-        sid = info.get("sessionId")
+        sid = info.get("sessionId") if isinstance(info, dict) else None
         if (
-            not sid
+            not isinstance(sid, str)
+            or not sid
             or sid in before
-            or info.get("headless") is not True
-            or not info.get("path")
+            or info.get("headless") is not (self.live is None)
+            or not isinstance(info.get("path"), str)
+            or not info["path"]
             or Path(info["path"]).resolve() != self.index
         ):
+            self.uncertain = True
             raise RuntimeError("不是本次新开的独立会话，拒绝继续。")
         self.sid = sid
         event(self.root, "open", stage=stage, session=sid, project=self.index.name)
+        release = False
         try:
             if not self.owned():
                 raise RuntimeError("会话归属不符。")
+            if self.live:
+                self.live.opened = True
             yield sid
+            if self.live:
+                self.live.detach()
+                release = True
         finally:
             if self.uncertain:
                 event(self.root, "unknown", session=sid, action="manual_review")
@@ -614,7 +677,7 @@ class LCEDA:
                 finally:
                     if not self.owned():
                         raise RuntimeError("未确认归属，不关闭该会话。")
-                    self._close(stage)
+                    self._close(stage, destroy=not self.live or release)
 
     def invoke(self, step, data):
         if (
@@ -629,6 +692,7 @@ class LCEDA:
                 "route",
                 "draw",
                 "blank_stack",
+                "prepare_layers",
                 "compose",
                 "study_route",
                 "graph_route",
@@ -652,26 +716,76 @@ class LCEDA:
         )
         if step == "observe":
             js += "const aleceReadingProject = true;\n"
-        for name in ("common", step):
-            js += (source / f"{name}.js").read_text(encoding="utf-8-sig") + "\n"
+
+        def script(name):
+            return (source / f"{name}.js").read_text(encoding="utf-8-sig") + "\n"
+
+        if step in {"draw", "graph_route"}:
+            js += script("routing")
+        if self.live:
+            if step not in {
+                "frame",
+                "compose",
+                "draw",
+                "active",
+                "graph_route",
+                "study_route",
+                "transfer",
+                "place",
+                "route",
+            }:
+                raise RuntimeError("未授权的实时绘图步骤。")
+            js += (
+                script("live")
+                + "return withDrawing(eda, __CLI__.args, async (eda, guardDrawing) => {\n"
+            )
+            js += script("common") + "await guardDrawing.start(identity);\n"
+            js += script(step) + "});\n"
+        else:
+            js += script("common") + script(step)
         file = self.root / (step + ".js")
         with file.open("x", encoding="utf-8") as f:
             f.write(transport(js))
         event(self.root, "invoke", operation=step, session=self.sid)
-        limit = invocation_seconds(step, data)
-        value = self.call(
-            "invoke",
-            "--session",
-            self.sid,
-            "--timeout",
-            str(limit * 1000),
-            "--code-file",
-            file.as_posix(),
-            timeout=limit + 20,
-            encoded=True,
+        # Dedicated system boards retain their own measured import budget and
+        # timed routing passes. Generic boards wait for the native terminal state.
+        system = (step == "compose" and data.get("design", {}).get("system")) or (
+            step == "graph_route" and data.get("noPadDrills")
         )
+        timeout = (
+            CLI_INVOKE_MAX_MS // 1000
+            if self.live
+            or (
+                not system and step in {"compose", "graph_route", "study_route", "draw"}
+            )
+            else invocation_seconds(step, data)
+        )
+        channel = self.live.channel(step, data) if self.live else nullcontext()
+        with channel as options:
+            try:
+                value = self.call(
+                    "invoke",
+                    "--session",
+                    self.sid,
+                    "--timeout",
+                    str(timeout * 1000),
+                    *(("--args", json.dumps(options)) if options else ()),
+                    "--code-file",
+                    file.as_posix(),
+                    timeout=timeout + 20,
+                    encoded=True,
+                )
+            except RuntimeError:
+                if self.live and self.live.phase == "stopping" and not self.uncertain:
+                    raise live.Handoff() from None
+                raise
         if not isinstance(value, dict) or not value.get("identity"):
+            self.uncertain = True
             raise RuntimeError(f"{step} 没有工程回读结果。")
+        if step == "compose" and self.live and self.live.accepted:
+            value["accepted_positions_mil"] = dict(self.live.accepted)
+        if step in ("observe", "graph_route", "compose", "assembly"):
+            value.update(project_use.test_project_status(path=self.root))
         write(self.root / f"{step}.json", value)
         if step == "graph_route" and value.get("state") not in {
             "completed",

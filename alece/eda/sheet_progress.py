@@ -5,6 +5,7 @@ designator counts only. No observation here can authorize a write or a handoff.
 """
 
 import json
+import re
 from functools import lru_cache
 
 from .native_pcb import rows, sheet_documents
@@ -26,7 +27,7 @@ def _references(path, size, modified):
             for _, attr in rows(page, "ATTR")
             if attr.get("key") == "Designator" and attr["parentId"] in parts
         ]
-        if all(type(v) is str and 0 < len(v) < 64 for v in refs):
+        if all(type(v) is str and v.strip() for v in refs):
             return tuple(refs)
     except (OSError, KeyError, TypeError, ValueError, AttributeError, RecursionError):
         pass
@@ -35,15 +36,18 @@ def _references(path, size, modified):
 
 def counts(core, expected, parts=None):
     folder = core / "project/sch/Schematic1"
-    if type(expected) is not int or not 1 <= expected <= 16:
+    if type(expected) is not int or expected <= 0:
         return {}
     try:
         if folder.resolve() != folder or not folder.is_dir():
             return {}
         pages, names = 0, []
-        readable = type(parts) is int and 1 <= parts <= 180
-        for i in range(1, expected + 1):
-            sheet = folder / f"P{i}.esch2"
+        readable = type(parts) is int and parts > 0
+        # Only visit actual files, even if an interrupted job claimed many pages.
+        for sheet in folder.iterdir():
+            match = re.fullmatch(r"P([1-9][0-9]*)\.esch2", sheet.name)
+            if not match or int(match[1]) > expected:
+                continue
             if not sheet.is_file() or sheet.resolve() != sheet:
                 continue
             stat = sheet.stat()
@@ -52,7 +56,7 @@ def counts(core, expected, parts=None):
             pages += 1
             if readable:
                 found = _references(sheet, stat.st_size, stat.st_mtime_ns)
-                if found is None:
+                if found is None or len(names) + len(found) > parts:
                     readable = False
                 else:
                     names.extend(found)

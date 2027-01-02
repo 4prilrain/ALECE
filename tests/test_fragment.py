@@ -304,7 +304,6 @@ class Wiring(unittest.TestCase):
         r = choices(MON, ADC)
         for s in [
             settings(),
-            settings(*([slot()] * 5)),
             settings(slot(-1)),
             settings(slot(True)),
             settings(slot(2)),
@@ -319,6 +318,17 @@ class Wiring(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 fragment.plan(r, s)
+
+    def test_repeated_instances_require_distinct_addresses(self):
+        r = choices(MON, ADC)
+        selected = fragment.plan(r, settings(*(slot() for _ in range(5))))
+        chips = selected["graph"]["chips"]
+        self.assertEqual(len(chips), 5)
+        self.assertEqual(len({c["ref"] for c in chips}), 5)
+        self.assertEqual(len({c["address"] for c in chips}), 5)
+        self.assertEqual(selected["state"], "review")
+        repeated = fragment.plan(r, settings(*(slot(address=64) for _ in range(5))))
+        self.assertEqual(repeated["state"], "blocked")
 
 
 class Persistence(unittest.TestCase):

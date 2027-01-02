@@ -193,7 +193,7 @@ def check_procurement(hw, disabled, items=()):
         for clause in requirements.clauses(text):
             require(
                 not requirements.positive(
-                    r"(?:外购|淘宝|海外代购|另购|第三方采购).{0,24}(?:板|模块|模组)|(?:模块|模组|功能板)(?:需|从外部)?(?:外购|另购)|external purchase",
+                    r"(?:外购|淘宝|海外代购|另购|第三方采购)(?:(?!不含|不买|不要|改用|自制|板载|和|与|、).)*?(?:板|模块|模组)|(?:模块|模组|功能板)(?:需|从外部)?(?:外购|另购)|external purchase",
                     clause,
                 ),
                 "未批准外购模块，请改用立创同用途模块或板载电路",
@@ -274,7 +274,7 @@ def check_passives(devices):
 
 def check_ports(ports, connections, result):
     raw = {
-        row["ref"]: dict(pair.split("=", 1) for pair in row["nets"])
+        row["ref"]: dict(pair.rsplit("=", 1) for pair in row["nets"])
         for row in connections
     }
     signals = {s["net"] for s in result["signals"].values()}
@@ -283,7 +283,16 @@ def check_ports(ports, connections, result):
     for ref, device in result["devices"].items():
         if re.fullmatch(r"R[0-9]+", ref) and len(device["pins"]) == 2:
             ends = set(device["pins"].values())
-            if not ends & {None, "GND", "N3V3", "N5V", "VCC", "VBUS"}:
+            if not {v.upper() if v else None for v in ends} & {
+                None,
+                "GND",
+                "3V3",
+                "5V",
+                "N3V3",
+                "N5V",
+                "VCC",
+                "VBUS",
+            }:
                 series.append(ends)
     for ref, port in ports.items():
         pins = raw[ref]

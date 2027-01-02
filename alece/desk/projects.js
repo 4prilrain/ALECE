@@ -55,7 +55,8 @@ function designProblem(message) {
   delete draft.auto_draw;
   delete draft.auto_study;
 }
-function studyIntro(s) {
+function studyIntro(s, layers) {
+  if (layers > 2) return layers + ' 层 PCB 需按实际器件的引脚核对接线，再预览整板方案。';
   if (s.type === 'placement' && plainDesign()) return '零件已查好，接下来我会检查它们能否一起工作。';
   return s.type === 'bridge'
     ? s.count + ' 路无感三相驱动，每路独立供电、6 只功率管。' + (s.shared ? '共用调速指令，各自反馈转速。' : '每路单独调速。') + '可以直接生成原理图和 PCB 初版。'
@@ -1237,17 +1238,37 @@ function boardOverview(d) {
     </div></section>`;
 }
 
+function poseText(at) {
+  return "(" + at.slice(0,2).map(Number).join(", ") + " mm) " + Number(at[2]) + "°";
+}
+function editSummary(edit, moves) {
+  const item = row => esc(row.ref) + " · " + poseText(row.before) + " → " + poseText(row.after);
+  const rows = [];
+  if (edit) {
+    rows.push(...edit.positions.map(item));
+    if (edit.before_layers !== edit.after_layers) rows.push(`PCB · ${Number(edit.before_layers)} 层 → ${Number(edit.after_layers)} 层`);
+  }
+  if (moves) rows.push(...moves.map(row=>"接管调整 · "+item(row)));
+  return rows.length ? '<section class="edit-report"><h3>摆位与层数变更</h3><ul><li>'+rows.join('</li><li>')+'</li></ul></section>' : "";
+}
+function testProject(d) {
+  return !!(d?.test_only || d?.study?.test_only || d?.audit?.test_only);
+}
+function testNotice(d) {
+  return testProject(d) ? '<p class="caution" role="alert"><strong>测试工程</strong>。未经实物验证，不得用于生产，不作为后续工作的可靠来源。</p>' : '';
+}
 function studyCanvas(d) {
   const s = d.study;
-  const info = s.type === 'placement' ? '仅封装摆位' : s.traces+' 段走线 · '+s.vias+' 个过孔 · '+s.ratlines+' 条飞线';
+  const info = s.type === 'placement' ? '仅封装摆位' : (s.layers ? s.layers+' 层 · ' : '') + s.traces+' 段走线 · '+s.vias+' 个过孔 · '+s.ratlines+' 条飞线';
   const routeWarning = s.routing_complete === false ?
     '<p class="caution" role="alert">' + esc(routeWarningText(s)) + '</p>' : '';
-  const warning = routeWarning + routeReview(s) + outputReview(d.system_review) + (d.layout_check ? `<p role="status"><strong>${d.layout_check.passed ? "布局核对" : "布局未通过 · 暂勿打样"}</strong> · ${esc(d.layout_check.message)}</p>` : "") + pourReview(s) + manufacturingReview(d);
+  const recommendation = s.layer_choice ? '<p>'+ (s.layer_choice.source === 'model' ? '模型建议' : '按需求指定') + ' · ' + Number(s.layers) + ' 层，' + esc(s.layer_choice.reason) + '</p>' : '';
+  const warning = testNotice(d) + recommendation + editSummary(s.edit, s.manual_moves) + routeWarning + routeReview(s) + outputReview(d.system_review) + (d.layout_check ? `<p role="status"><strong>${d.layout_check.passed ? "布局核对" : "布局未通过 · 暂勿打样"}</strong> · ${esc(d.layout_check.message)}</p>` : "") + pourReview(s) + manufacturingReview(d);
   const issues = routeWarning || d.layout_check?.passed === false || s.drc || s.erc || s.sheet_errors || s.ratlines || s.drc_state !== 'passed';
   const overview = boardOverview(d);
   if (s.type === 'graph' && (plainDesign() || overview)) {
     const problems = routeWarning || s.ratlines || s.drc || s.sheet_errors || s.drc_state !== 'passed';
-    const outcome = d.layout_check?.passed === false ? '此版本仅供查看，请先修正布局。' : problems ? '还需检查部分连接，暂时不要下单。' : '已保存可编辑的电路板和原理图。' + (s.erc ? '部分连接还需要复核，打样前请先检查。' : '');
+    const outcome = testProject(d) ? '测试工程已保存，仅用于本次软件检查。' : d.layout_check?.passed === false ? '此版本仅供查看，请先修正布局。' : problems ? '还需检查部分连接，暂时不要下单。' : '已保存可编辑的电路板和原理图。' + (s.erc ? '部分连接还需要复核，打样前请先检查。' : '');
     const pages = btn('studyPage','电路板','outline',0)+d.pages.map((_,i)=>btn('studyPage','原理图 '+(i+1),'outline',i+1)).join('');
     return `<div class="report idea native-view" id="idea">
       <div class="folio">${ic('board')} 嘉立创 EDA / ${s.board_mm.join(' × ')} mm</div>
@@ -1338,11 +1359,28 @@ async function prepareStudy(useModel = false, controls = false) {
   } finally { lock(false); if (useModel || controls) {showCanvas();renderChat();} }
 }
 
+async function adjustStudy(text) {
+  if (busy || !draft?.study) return;
+  if (!allowed("draw")) return permissionSettings("draw");
+  const name = draft.id;
+  lock(true);
+  try {
+    const preview = await call("adjust_study",{name,expected_version:draft.version,work_mode:modeId,text});
+    if (name!==draft?.id) return;
+    showStudy(preview, name, false);
+  } catch (e) {
+    notice(e.message);
+  } finally { lock(false); }
+}
 function showStudy(p, source, controls) {
     const plain = p.type === 'graph' && plainDesign();
     const change = p.pcb_revision;
+    const background = p.live_unavailable ? '<p class="caution" role="status">'+esc(p.live_unavailable)+'</p>' : '';
+    const stack = p.layers > 2 ? '内层可参与布线。若编辑器仅启用信号层，将在空板补齐约 1.6 mm 对称 FR4 评审叠层（外铜 35 μm、内铜 18 μm）。请另行核对参考平面、回流、阻抗和板厂叠层。' : '';
+    const layers = p.layers ? `<p class="caution"><b>${p.suggested_layers ? "模型建议 " : "已指定 "}${p.layers} 层 PCB 初版</b> · ${esc(p.layer_reason || '')}${stack}</p>` : '';
     const detail = '<ul>'+serialList(p.notes)+'</ul>'+(p.connections?.length ? '<h4>接线记录</h4><ul>'+serialList(p.connections)+'</ul>':'');
-    const intro = p.type === 'placement' ? '<p>这一步只预览零件位置，不会接线。</p>' : '<p>将用 '+p.parts+' 个零件绘制一块 '+p.board_mm.join(' × ')+' 毫米的电路板，同时保存原理图。</p>' +
+    const intro = p.type === 'placement' ? '<p>这一步只预览零件位置，不会接线。</p>' : '<p>将用 '+p.parts+' 个零件绘制一块 '+p.board_mm.join(' × ')+' 毫米的电路板，同时保存 ' + p.pages + ' 页原理图。</p>' +
+      layers +
       (p.nominal_mm ? '<p class="board-spec">双层 FR-4 · 板厚 '+esc(String(p.nominal_mm))+' mm · 外层 1 oz</p>' +
         (p.pcb_request?.length ? '<p>按你的要求核对'+esc(p.pcb_request.join('、'))+'。尺寸上限和下限已计入板边加工公差。</p>' : '') : '') +
       (change ? '<div class="pcb-package"><b>按原版改尺寸</b><p>'+esc(change.text)+'</p><p>原版为 '+esc(change.before_mm.join(" × ")+" mm，板厚 "+change.before_nominal_mm+" mm")+'。保留物料、接线和动作。'+(change.keep_routing ? '只改介质厚度，保留原有器件位置、走线、过孔和地铜。' : change.reuse_components ? '保留原理图和板上器件身份，不重复导入。按新板框重新布局、布线和铺铜。' : '复用原理图，重新布局布线。')+'新尺寸以本次预览为准，原模型说明中的旧尺寸仅供追溯。</p><p>确认后用嘉立创 EDA 重开检查，在新目录核对并打包 PCB 资料。不会覆盖原版或下单。</p></div>' :
@@ -1352,12 +1390,20 @@ function showStudy(p, source, controls) {
       (p.control_panel && !p.control_panel.revised ? '<p>'+esc(p.control_panel.label)+'</p>' : '') +
       (p.corrected_notes?.length ? '<div class="caution"><b>已按实接核对</b><ul>'+serialList(p.corrected_notes)+'</ul></div>' : '') +
       (p.usage ? '<p>'+esc(p.usage)+'</p>' : '') +
+      (p.pending_pins?.length ? '<p class="caution">这些脚尚未接线，绘图时会保留浮空并交由 ERC 检查。模型说明里的 NC 不会自动标到图上。<br>'+esc(p.pending_pins.join("、"))+'</p>' : '') +
       (p.off_target ? '<p class="caution">计算结果尚未达到目标，不建议制作。</p>' : '');
-    dialog(plain && !controls ? '准备好画板了' : p.title, '<div class="part-form">'+intro+(plain && !controls ? '<details><summary>查看设计细节</summary>'+detail+'</details>' : detail)+'<p>新工程会保存在本机，不会覆盖已有文件。</p><button type="button" class="primary" id="buildStudy">'+(p.type==='placement'?'仅生成封装布局':controls?'生成输入电路初版':plain?'生成电路板':'按此方案生成 PCB')+'</button> '+btn('close','返回','outline')+'</div>', 'pad-confirm');
+    const revision = p.edit ? editSummary(p.edit) + '<p>坐标以板框左下角为原点，向右、向上为正，正角度为逆时针。保留原版、器件和网表，在新工程中重新绘制'+(p.type==='graph'?'并重新布线。旧走线不会复制。':'。')+'</p>' : '';
+    dialog(p.edit ? '确认微调' : plain && !controls ? '准备好画板了' : p.title, '<div class="part-form">'+testNotice(p)+revision+intro+background+(p.edit || (plain && !controls) ? '<details><summary>查看设计细节</summary>'+detail+'</details>' : detail)+'<p>新工程会保存在本机，不会覆盖已有文件。</p><button type="button" class="primary" id="buildStudy">'+(background ? '确认在后台生成 PCB' : p.edit?'确认生成微调副本':p.type==='placement'?'仅生成封装布局':controls?'生成输入电路初版':plain?'生成电路板':'按此方案生成 PCB')+'</button> '+btn('close','返回','outline')+'</div>', 'pad-confirm');
     $('#buildStudy').onclick = async () => {
       if (busy || !modal.open || source !== (change ? draft?.id : (draft?.save_key || draft?.id))) return;
+      if (p.edit && (workMode!=="tune" || words.value.trim()!==p.edit.request))
+        return notice("微调要求或工作模式已变化，请重新预览。");
       modal.close(); lock(true);
-      try { await watch(await call('start', {ticket:p.ticket, ...(change || (p.pcb_files_available && $('#includePcbFiles')?.checked) ? {pcb_files:true} : {})})); }
+      try {
+        const job = await call('start', {ticket:p.ticket, ...(background ? {live:false} : {}), ...(change || (p.pcb_files_available && $('#includePcbFiles')?.checked) ? {pcb_files:true} : {})});
+        if (p.edit) words.value = "";
+        await watch(job);
+      }
       catch (e) { notice(e.message); } finally { lock(false); }
     };
 }
@@ -1492,6 +1538,7 @@ function systemReview(d) {
     ${design.core_review ? `<p>${esc(design.core_review)}</p>` : ''}
     ${design.electrical_review?.output_revision ? '<p>'+esc(design.electrical_review.output_revision.actual)+'</p>' : ''}
     ${design.electrical_review?.implementation_gaps?.length ? '<div class="caution"><ul>'+serialList(design.electrical_review.implementation_gaps)+'</ul></div>' : ''}
+    ${design.renumbered?.length ? `<details open><summary>重复位号已调整，请核对</summary><ul>${serialList(design.renumbered.map(row=>row.mpn+' · '+row.original+' → '+row.assigned))}</ul></details>` : ''}
     ${modules.length ? `<details open><summary>独立装配模块与载板线序（按 1 脚起，接线及装配待核实）</summary><ul>${serialList(modules)}</ul></details>` : ''}
     ${count ? `<details><summary>查库 ${count} 种 · 候选器件与用途</summary><ul>${serialList(parts)}</ul></details>` : ''}
     ${lines.length ? `<details><summary>固件信号与装配要求</summary><ul>${serialList([...lines, ...access])}</ul></details>` : ''}
@@ -1521,10 +1568,9 @@ function systemCanvas(d) {
     ? `<section class="payload"><b>原始数据量 · ${Number(budget.mb_s)} MB/s</b><p>${Number(budget.channels)} 路 × ${Number(budget.samples_per_second).toLocaleString("en-US")} 次/秒 × ${Number(budget.bits)} 位 = ${Number(budget.mbit_s)} Mbit/s</p><small>按输入值连续、紧密打包估算，不含帧头、时间戳、对齐或重传。不能据此确认接口可用。</small></section>`
     : "";
   const [goal, ...updates] = d.text.split("；补充：");
-  const guided =
-    hasGuide(d) && !d.parts && !["pro", "teach"].includes(workMode);
+  const guided = hasGuide(d) && !d.parts && plainDesign();
   const technical = `${estimate}<ol class="system-flow">${blocks}</ol>`;
-  const progress = readyStudy(d) ? studyIntro(readyStudy(d)) : canBuildInterface(d)
+  const progress = readyStudy(d) ? studyIntro(readyStudy(d), d.delivery.copper_layers) : canBuildInterface(d)
     ? `可独立生成 ${d.delivery.signals.length} 路信号缓冲子板。只处理控制信号，不包含电源转换和负载驱动。`
     : d.pad_review
       ? "已核对副本中的焊盘和连接。器件还没有摆放、布线。"
@@ -1610,8 +1656,8 @@ function downloadBrief() {
 }
 function freecadHint() {
   if (!allowed("step"))
-    return workMode === "teach"
-      ? tr("教学模式不运行 FreeCAD。", "FreeCAD is unavailable in Teaching mode.")
+    return workMode === "tune"
+      ? tr("微调模式不运行 FreeCAD。", "FreeCAD is unavailable in Fine-tune mode.")
       : tr("FreeCAD 已关闭，可在「设置 → 工作模式」中启用。", "Enable FreeCAD in Settings → Work modes.");
   if (!env.freecad)
     return tr("未找到 FreeCAD，请在「设置 → 本机工具」中配置。", "Set the FreeCAD path in Settings → Local tools.");
@@ -1650,7 +1696,7 @@ function productCanvas(d) {
   const cap=Number(p.cap_mm ?? 16);
   const keys=p.keys.map(k=>`<rect x="${Number(k.x)-cap/2}" y="${Number(k.y)-cap/2}" width="${cap}" height="${cap}" rx="2" fill="#e2eee9"/><text x="${Number(k.x)}" y="${Number(k.y)+1}" text-anchor="middle" font-size="3" fill="#162f35">${esc(labels[k.action] || k.action)}</text>`).join('');
   const display = !p.screen ? '无' : spec.counter ? '计数' : spec.dial === 'tempo' ? '节拍速度' : spec.dial === 'volume' ? '音量' : '按键序号';
-  return `<div class="report idea native-view" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2>${externalView(d)}
+  return `<div class="report idea native-view" id="idea"><div class="folio">交互设计 · ${d.audit?'已保存':'待生成'}</div><h2>${esc(d.text)}</h2>${testNotice(d)}${externalView(d)}
   <svg viewBox="0 0 ${Number(p.width)} ${Number(p.height)}" width="100%" role="img" aria-label="面板布局示意"><rect width="100%" height="100%" fill="#244146" rx="4"/><g fill="#fcce8c"><text x="12" y="6" font-size="4">USB</text>${p.audio?'<text x="32" y="6" font-size="4">耳机</text>':''}${p.dial?`<circle cx="${Number(p.dial[0])}" cy="${Number(p.dial[1])}" r="7"/>`:''}${p.screen?`<text x="36" y="57" font-size="5">${spec.dial==='tempo'?Number(spec.tempo)+' BPM':'显示屏'}</text>`:''}</g>${keys}</svg>
   <p>面板示意 · ${Number(p.width)} × ${Number(p.height)} mm 板框 · 键距 ${Number(spec.pitch_mm)} mm · 键面 ${cap} × ${cap} mm</p>
   ${d.case_mm ? `<p>外壳长宽 ${d.case_mm.map(Number).join(' × ')} mm，不含插头和线缆。实际携带空间待确认。</p>` : ''}
@@ -1729,17 +1775,10 @@ function projectCanvas(d) {
       p.parts +
       " 件主板元件</p></div>"
     );
-  return `<section class="start-sheet"><div class="folio">${ic("pen")} ${tr("新建设计", "New design")}</div>
-    <h2>${styleFor(workMode).heading}</h2>
-    <p>${["standard", "pro"].includes(workMode) && !allowed("step") ? policyDetail(policy()) : styleFor(workMode).lead}</p>
-    <div class="synthesis">${!selected ? btn("settings", ic("settings") + tr("设置模型连接", "Connect model"), "primary") : ""}
-    ${btn("compose", ic("pen") + tr("写下我的想法", "Write my idea"), selected ? "primary" : "outline")}</div>
-    <div class="folio">${tr("按自己的方式描述，不必先选器件", "Use your own words. No parts list needed.")}</div>
-    <div class="routes">${tr([["用途", "你想实现什么效果？"], ["场景", "在哪里、由谁使用？"], ["限制", "有哪些一定要保留或避免的事？"]], [["Purpose", "What should it do?"], ["Context", "Who will use it and where?"], ["Constraints", "What must it include or avoid?"]])
-      .map(([kind,hint], i) => btn("compose", `<small>0${i+1}</small><span><b>${kind}</b><em>${hint}</em></span>${ic("pen")}`, "route")).join("")}</div>
-    <p class="sheet-note">${document.documentElement.lang === "en" ? (selected ? "Send to preview a design. Drawing requires confirmation." : "Describe what you want to make. Only Send contacts a model.") : !selected ? "可以先写下需求。选好模型后，只有点发送才会开始设计。" : allowed("auto") ? "只向所选模型发送需求。自动绘制需要本次授权，关键条件缺失时暂停。" : "先看使用方案，再判断哪些部分能画。点发送才会请求模型，绘图前会另外确认。"}</p></section>`;
+  return startSheet();
 }
 function projectNext(d) {
+  if (testProject(d)) return '<div class="actions">'+btn('folder','打开测试工程目录','primary')+'</div>';
   if (d?.kind === 'product') return '<div class="actions">' + (d.id ? btn('folder','打开工程目录','primary') : d.ticket && allowed('draw') ? `<button class="primary" data-act="start" id="start" ${env.eda?'':'disabled'}>确认生成工程</button>` : '') + btn('edit','编辑需求','outline') + '</div>';
   if (d?.study) {
     const verified = d.preflight?.status === "review" && packageEdition(d.preflight.package);
@@ -1763,7 +1802,8 @@ function projectNext(d) {
     if (d.hardware && canDesign(d) && allowed('parts') && allowed('draw')) return '<div class="actions">' + btn('designOutline','开始整机设计','primary') + btn('edit','修改需求','outline') + '</div>';
     const guided = hasGuide(d);
     const study = readyStudy(d);
-    const inputs = study?.type === 'placement' && d.delivery.input_option;
+    const needsWiring = d.delivery?.copper_layers > 2 || (d.delivery?.layer_options?.length && !d.delivery.layer_options.includes(2));
+    const inputs = !needsWiring && study?.type === 'placement' && d.delivery.input_option;
     if ((plainDesign() || inputs) && canDesign(d) && (!canBuildInterface(d) || d.designIssue || inputs) && (!study || study.type === 'placement')) {
       const issue = d.designIssue || (d.design_note && !d.auto_study ? d.design_note : '');
       const scope = inputs && [inputs.keys && `${inputs.keys} 个轻触按键`, inputs.knobs && `${inputs.knobs} 个增量旋钮`].filter(Boolean).join('、');
@@ -1774,9 +1814,9 @@ function projectNext(d) {
         '<div class="actions">'+primary+(d.save_key ? btn('saveBrief','保存草案','outline') : '')+'</div>' +
         '<p class="sub">想改用途、大小或供电方式？直接告诉我就好。</p>' +
         '<div class="actions">'+(guided ? btn('guide','补充使用偏好','link') : '')+btn('partDialog','查看零件','link')+'</div>'+
-        (study && !inputs && !issue ? '<details class="engineering"><summary>更多选项</summary>'+btn('designOutline','重新选择零件','link')+btn('prepareStudy','只看零件摆放，不接线','link')+'</details>' : '');
+        (study && !inputs && !issue && !needsWiring ? '<details class="engineering"><summary>更多选项</summary>'+btn('designOutline','重新选择零件','link')+btn('prepareStudy','只看零件摆放，不接线','link')+'</details>' : '');
     }
-    const trialAction = study ? (study.type === 'placement' && selected ? btn('modelStudy','让模型接线并生成 PCB','primary') : '') + btn('prepareStudy', study.type === 'bridge' ? '生成 PCB 初版' : '预排封装（无接线）', study.type === 'placement' && selected ? 'link' : 'primary') + (canBuildInterface(d) ? btn('prepareInterface','仅预览信号子板','link') : '') : canBuildInterface(d)
+    const trialAction = study ? (study.type === 'placement' && selected ? btn('modelStudy','让模型接线并生成 PCB','primary') : '') + (needsWiring ? '' : btn('prepareStudy', study.type === 'bridge' ? '生成 PCB 初版' : '预排封装（无接线）', study.type === 'placement' && selected ? 'link' : 'primary')) + (canBuildInterface(d) ? btn('prepareInterface','仅预览信号子板','link') : '') : canBuildInterface(d)
       ? btn("prepareInterface", "预览信号子板 PCB", "primary")
       : d.io_trial && !d.io_trial.problems.length
         ? ioAction(d.io_trial)
@@ -1862,7 +1902,7 @@ function projectNext(d) {
     '<section id="plan"><strong>' +
     esc(p.title) +
     "</strong>" +
-    (d.previous
+    (d.previous && workMode !== "tune"
       ? "<p>原版：" +
         d.previous.map(esc).join(d.kind === "circuit" ? "，" : " → ") +
         "</p>"
@@ -1917,7 +1957,7 @@ function moduleIntro(r) {
     btn("tab", "物料 " + p.parts + " 件", "link", "bom") +
     (r.kind === "interface"
       ? "</div><p>这里仅核对了子板，不能接电池或负载。</p>"
-      : r.kind === "circuit"
+      : r.kind === "circuit" || workMode === "tune"
         ? "</div><p>选择模型后，直接说明要改什么。原版不会被覆盖。</p>"
         : "</div><p>修改时，请写出完整的新配置。其他设计请点「新建工程」。</p>")
   );
@@ -2020,9 +2060,9 @@ function partDialog(prefill = "") {
     <label>需要选型的功能<select id="partBlock"><option value="0">整个方案 · 先看关键器件</option>${options}</select></label>
     <p>嘉立创 EDA 会在独立空白工程中查库，只检索型号与编号，不改动已有图纸。结果仅供核对，${draft.parts ? "将替换本轮列表和接线草案，已保存版本不变。" : "不会直接加入电路。"}</p>
     ${!env.eda ? '<p class="caution">需要先安装嘉立创 EDA 专业版 CLI 并登录。</p>' : ""}
-    ${selected && !prefill ? `<p>向 ${esc(names[selected])} 发送本轮需求和模块，另请求一次型号建议，可能计费。最多查 4 个不同型号，优先有手册记录且覆盖不同功能的候选。</p>${btn("lookupParts", "让模型推荐并查库", "primary", "model")}` : !selected ? "<p>可直接输入型号查库。如需推荐，请先在设置中选择模型。</p>" : ""}
+    ${selected && !prefill ? `<p>向 ${esc(names[selected])} 发送本轮需求和模块，另请求一次型号建议，可能计费。按清单分批查库，优先考虑有手册记录且覆盖不同功能的候选。</p>${btn("lookupParts", "让模型推荐并查库", "primary", "model")}` : !selected ? "<p>可直接输入型号查库。如需推荐，请先在设置中选择模型。</p>" : ""}
     <details ${prefill || !selected ? "open" : ""}><summary>我有指定的型号或编号</summary>
-    <label>手动查库 · 不调用模型<input id="partQuery" maxlength="210" autocomplete="off" value="${esc(prefill)}" placeholder="完整型号或立创编号，最多 4 个，空格隔开"></label>
+    <label>手动查库 · 不调用模型<input id="partQuery" autocomplete="off" value="${esc(prefill)}" placeholder="完整型号或立创编号，用空格隔开"></label>
     <p>可一起输入主控和外设，只有你选择后才试算接线。</p>
     ${btn("lookupParts", "按输入查库", "outline", "manual")}</details>
     <p id="partMessage" role="alert"></p></div>`,
@@ -2092,7 +2132,7 @@ async function lookupParts(mode) {
         ? draft.wiring
           ? `<p>${esc(draft.measurement.items.map((m) => m.name).join("、"))}的接线已试算。${params.path === "external" ? "读数需要你已有的控制板。" : "已配上板载主控，仍需供电和程序。"}请看测量部分的接法，还没画图。</p>`
           : `<p class="caution">有器件未能核对，整组暂停。没有改用其他型号或删掉功能。</p>`
-        : `<p>查了 ${total} 个候选，${matched} 个的符号脚号与焊盘号一一对应。请看「器件核对」中的差异和资料。${readyStudy(draft) ? studyIntro(readyStudy(draft)) : canBuildInterface(draft) ? "可以直接预览信号子板，查到的候选保留在整机草案里，不会自动接入子板。" : "保存草案可保留结果，改变设计条件后需重新核对。"}</p>`,
+        : `<p>查了 ${total} 个候选，${matched} 个的符号脚号与焊盘号一一对应。请看「器件核对」中的差异和资料。${readyStudy(draft) ? studyIntro(readyStudy(draft), draft.delivery.copper_layers) : canBuildInterface(draft) ? "可以直接预览信号子板，查到的候选保留在整机草案里，不会自动接入子板。" : "保存草案可保留结果，改变设计条件后需重新核对。"}</p>`,
     });
     if (!base) {
       renderFrame();
@@ -2123,6 +2163,7 @@ function partReport(d) {
     family: "仅找到相近型号，需指定完整型号。",
     mismatch: "复查时型号或编号不符。",
     unavailable: "库服务未返回可用结果。",
+    incomplete: "器件库分页中断或重复，仅显示已读候选，无法确认唯一匹配。请指定完整型号或立创编号。",
     no_geometry: "未取得完整符号和封装。",
     inconsistent:
       "本次回读无法建立一一对应关系。请核查多单元符号、重复焊盘及库字段；不能据此断定库有错。",
@@ -2139,6 +2180,8 @@ function partReport(d) {
         row.shared_pads?.length
           ? `同一脚号对应多个焊盘：${row.shared_pads.map((p) => `${p.number} 脚（${p.name}）× ${p.count}`).join("、")}。同号接地焊盘会在生成后逐个检查，其他重号需分开核对。`
           : states[row.status],
+        row.units?.length > 1 ? `此符号有 ${row.units.length} 个单元，通用绘图无法逐单元放置。已保留全部引脚供核对。` : null,
+        row.controller_match === "family" ? "属于指定系列，请按实际完整料号核对封装、引脚和接口。" : null,
         row.controller_match === "variant"
           ? "与指定主控名称相近，不能仅按前缀认定兼容。"
           : row.controller_match === "different"
@@ -2148,7 +2191,7 @@ function partReport(d) {
         ...(ref?.limits || []),
         ...(ref?.differences || []),
       ].filter(Boolean);
-      const variant = ["family", "ambiguous"].includes(row.status)
+      const variant = ["family", "ambiguous", "incomplete"].includes(row.status)
         ? row.options
             .map((o) =>
               btn(
@@ -2206,7 +2249,7 @@ function deliveryMessage(d) {
   if (d.design_note) return plainDesign() && canDesign(d) && !canBuildInterface(d) ? '我保留了你的要求和已查到的资料。' : d.design_note;
   if (plainDesign() && canDesign(d) && !canBuildInterface(d) && !d.parts) return '我会帮你选零件、检查连接，再给你看电路板（PCB）方案。点「开始设计」或回复“开始吧”就行。';
   if (d.auto_study === 'graph') return '已按器件库的真实引脚设计接线，将在新工程中绘制原理图和 PCB。';
-  if (readyStudy(d)) return studyIntro(readyStudy(d));
+  if (readyStudy(d)) return studyIntro(readyStudy(d), d.delivery.copper_layers);
   if (d.intake && !d.continued_intake && selected && env.eda)
     return '已保留你的原话。点「直接按原话设计 PCB」继续选型和接线，也可以先补充条件。';
   if (d.continued_intake)
@@ -2229,8 +2272,8 @@ function deliveryMessage(d) {
   )
     return (
       `我把需求拆成了 ${d.architecture.plan.blocks.length} 个功能，先核对：` +
-      d.architecture.pending.slice(0, 3).join("、") +
-      (d.architecture.pending.length > 3 ? "等。" : "。") +
+      d.architecture.pending.join("、") +
+      "。" +
       (env.eda ? "可以先查器件。" : "") +
       (questionSlots(d).length
         ? "补充仅用于完善方案，不必逐项回答。"
@@ -2312,7 +2355,7 @@ function advanceDraft(text) {
     reply = draft.hardware ? '正在核对整机器件和接线，不会写入工程。' : '开始选型、查库和设计接线，随后展示可生成的 PCB 方案。';
     next = designFromOutline;
   } else if (draft?.architecture?.pending.length) {
-    const missing = draft.architecture.pending.slice(0, 3).join("、");
+    const missing = draft.architecture.pending.join("、");
     reply = draft.parts
       ? `已保留 ${draft.parts.results.length} 个查库结果，不再重复查找。${missing}还缺少可绘制的连接关系。正在导出当前方案和器件核对记录，方便继续设计。`
       : `我会保留已确认的条件。${missing}还没有可绘制的连接关系。正在导出当前方案，里面标出了尚未画出的部分。`;
@@ -2374,10 +2417,11 @@ async function prepareInterface() {
     lock(false);
   }
 }
-async function resumeIdea() {
+async function resumeIdea(keepInput = false) {
   const study = draft?.study && draft.id;
+  const edit = words.value;
   if (busy || (!study && (!viewed?.can_resume || !base))) return;
-  if (words.value.trim()) return notice("请先发送或清空输入框的文字。");
+  if (words.value.trim() && !keepInput) return notice("请先发送或清空输入框的文字。");
   lock(true);
   try {
     const idea = await call("resume_idea", {
@@ -2385,6 +2429,7 @@ async function resumeIdea() {
       expected_version: study ? draft.version : viewed.version,
     });
     await openVersion(null);
+    if (keepInput) words.value = edit;
     draft = { ...idea, text: idea.description };
     turns = [
       {
@@ -2397,6 +2442,7 @@ async function resumeIdea() {
     renderFrame();
     showCanvas();
     renderChat();
+    return true;
   } finally {
     lock(false);
   }

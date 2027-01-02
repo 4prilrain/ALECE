@@ -1708,6 +1708,26 @@ button.route:focus-visible {
   font-size: 13px;
   margin-top: 17px;
 }
+.layer-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 18px;
+  color: var(--solder);
+  font-size: 14px;
+}
+.layer-picker button {
+  padding: 5px 12px;
+  background: #fffefa;
+}
+.layer-picker small {
+  color: var(--muted);
+}
+.mode-sheet.tune button {
+  white-space: normal;
+  text-align: left;
+}
 .report.idea {
   background: #fffef9;
   padding: clamp(17px, 2.5vw, 34px);
@@ -2512,6 +2532,22 @@ dialog.sheet-zoom {
   color: var(--solder);
   cursor: pointer;
 }
+.routing-notes {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.routing-notes.attention summary {
+  color: #8c400f;
+  font-weight: 600;
+}
+.routing-notes ul {
+  max-height: min(42vh, 28rem);
+  overflow: auto;
+  padding-inline: 22px 10px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+.routing-notes li + li { margin-top: 5px; }
 .discrepancy,
 .circuit-tests {
   padding: 15px 18px;
@@ -3415,3 +3451,95 @@ body:has(#welcome) :is(.workspace, #statusbar, .topbar > button, .topbar > .divi
 .pcb-package p {margin:6px 0}
 #editCopyResult, .received-copy { overflow-wrap:anywhere; min-width:0; }
 #editCopyResult p, .received-copy p { margin:.55rem 0; }
+
+/* The same conversation and confirmation state are used in both window sizes. */
+#chatOnly {
+  flex:none;
+  padding:5px 10px;
+  border:1px solid #ffffff4d;
+  color:inherit;
+  background:#ffffff0c;
+  font-size:13px;
+}
+#chatOnly:hover { background:#ffffff24; }
+#chatOnly[aria-pressed=true] { background:var(--paper); color:var(--solder); }
+.live-choice { display:flex; gap:4px; align-items:center; cursor:pointer; white-space:nowrap; }
+.live-choice input { margin:0; cursor:pointer; }
+.live-choice span { color:var(--ink); font-size:12px; }
+.live-choice:has(:disabled) { cursor:default; }
+body.chat-only { grid-template-rows:44px minmax(0,1fr); }
+body.chat-only :is(#stage,#library,#shade,#statusbar,#crumb,#directory,.divider,[data-act=assistant],[data-window=toggle]),
+body.chat-only .topbar [data-act=library] { display:none; }
+body.chat-only .topbar { padding:0 10px 0 13px; gap:5px; }
+body.chat-only .brand { width:90px; margin:0; }
+body.chat-only #agent {
+  display:flex; margin:0 auto; width:min(100%,760px); height:100%;
+  border:0; border-inline:1px solid var(--edge);
+}
+body.chat-only .agent-head { height:42px; }
+body.chat-only #log { padding:16px 18px; }
+body.chat-only .agent-head > span { display:none; }
+body.chat-only #compose { padding:10px 15px 15px; }
+body.chat-only #modeList { max-height:calc(100dvh - 200px); overflow:auto; }
+body:has(#liveDesk:not([hidden])) #agent { min-width:min(365px,100%); }
+#liveDesk {
+  flex:none; padding:10px 16px 14px; border-top:1px solid var(--edge);
+  background:#f5f8f2; max-height:64%; overflow:auto;
+}
+#liveState > div, #liveActions { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+#liveState > div::before {
+  content:""; width:8px; height:8px; border-radius:50%; background:var(--solder);
+}
+#liveState:is([data-phase=paused],[data-phase=review],[data-phase=pausing]) > div::before { background:var(--copper); }
+#liveState span { font:12px var(--mono); color:var(--muted); margin-left:auto; }
+#liveState p,.live-help { font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+#liveActions:not(:empty) { margin:8px 0 10px; }
+#liveActions button { font-size:13px; padding:6px 10px; min-height:32px; }
+#liveActions [data-live=stop]:not(.primary) { border:0; background:none; color:var(--muted); margin-left:auto; }
+#liveDesk .editor { display:block; padding:7px 10px; background:#fffefa; }
+#liveDesk .controls { width:100%; margin:0; }
+#liveDesk textarea { display:block; width:100%; resize:none; min-height:42px; padding:1px 4px; border:0; outline:none; background:none; }
+#livePrivacy { padding-left:5px; font-size:11px; color:var(--muted); }
+#liveReview { margin:12px 0 0; overflow-wrap:anywhere; }
+.pad-confirm .part-form { overflow-wrap:anywhere; }
+.edit-report { margin:10px 0; padding:12px; background:#ebf4ec; border-left:3px solid var(--solder); }
+.edit-report h3 { margin:0; font-size:14px; }
+.edit-report ul { padding-left:16px; margin:6px 0; }
+.edit-report li { font-size:13px; font-variant-numeric:tabular-nums; }
+#liveMessages .turn { overflow-wrap:anywhere; }
+#drawingStatus {
+  width:min(440px, calc(100% - 40px));
+  max-height:calc(100% - 36px);
+  overflow:auto;
+  margin:auto;
+  padding:clamp(16px, 2.5vw, 32px);
+  border:1px solid var(--edge);
+  border-radius:14px;
+  background:#fffefa;
+  box-shadow:0 6px 24px #173d2d0b;
+  color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.live-kicker { display:flex; align-items:center; gap:8px; font:600 14px var(--mono); color:var(--solder); }
+.live-kicker span { font:400 13px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif; }
+#drawingHeadline { margin:14px 0 5px; font-size:22px; }
+#drawingOperation { padding-left:12px; border-left:3px solid var(--solder); }
+#drawingStatus:is([data-phase=review],[data-phase=paused],[data-phase=pausing]) #drawingOperation { border-color:var(--copper); }
+#drawingAdvice, #drawingStatus details p { margin-top:10px; font-size:13px; color:var(--muted); }
+#drawingStatus details { border-top:1px solid var(--edge); margin:16px 0; padding-top:12px; font-size:13px; }
+#drawingStatus summary { cursor:pointer; }
+#viewLCEDA { display:inline-flex; align-items:center; gap:7px; font-size:13px; }
+@media (max-width:740px) {
+  #chatOnly { padding:5px; }
+  body:not(.chat-only) #chatOnly span { display:none; }
+  body:not(.chat-only):has(#liveDesk:not([hidden])) #agent { height:76%; }
+  body:has(#liveDesk:not([hidden])) .agent-head > span { display:none; }
+  #liveDesk { padding:10px 12px; }
+}
+@media (max-width:430px) {
+  body.chat-only .brand { width:76px; }
+  body.chat-only .topbar { gap:3px; }
+  body.chat-only #chatOnly .ic { display:none; }
+  .agent-head > span { display:none; }
+  .live-choice input { width:14px; height:14px; }
+}

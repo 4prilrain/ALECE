@@ -38,7 +38,7 @@ for(const p of parts){
         const names=attrs.filter(a=>a.getState_Key()==='Name' && a.getState_ValueVisible());
         check(names.length===1,'Name: '+p.ref);
         names[0].setState_X(p.sch[0]+p.name_dx);
-        await names[0].done();
+        await commitPrimitive(names[0],'sch_PrimitiveAttribute');
     }
     const pins=await SC.getAllPinsByPrimitiveId(id(updated));
     const seen=new Set();
@@ -55,7 +55,7 @@ for(const p of parts){
         check((bottom || a===0 || a===180) && x%5===0 && y%5===0 &&
               [0,2].every(i=>Math.abs(line[i]-p.sch[0])<=p.extent[0] && Math.abs(line[i+1]-p.sch[1])<=p.extent[1]),'Geometry: '+p.ref+'.'+n);
         seen.add(n);
-        if(p.pins[n]===null){pin.setState_NoConnected(true);await pin.done();}
+        if(p.pins[n]===null){pin.setState_NoConnected(true);await commitPrimitive(pin,'sch_PrimitivePin');}
         else if(joins.has(p.ref+'.'+n)){
             const key=p.ref+'.'+n, other=joins.get(key), net=p.pins[n];
             if(!pending.has(other)) pending.set(key,{x,y,a,net});

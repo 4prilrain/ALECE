@@ -20,17 +20,26 @@ SIGNALS = {
 }
 
 
+# Independent orderable parts, indexed by physical pin count. Supplier
+# identifiers must never be extrapolated from the number of switches.
+_PANEL_HEADERS = {
+    4: ("C124378", "B-2100S04P-A110", "插件,P=2.54mm"),
+    5: ("C124379", "B-2100S05P-A110", "插件,P=2.54mm"),
+    6: ("C124380", "B-2100S06P-A110", "插件,P=2.54mm"),
+}
+
+
 def contract(keys):
     """J1: 3V3, ground, one filtered signal per physical slot, left first."""
     n = len(keys)
     if (
-        n not in (2, 3, 4)
+        n + 2 not in _PANEL_HEADERS
         or len(set(keys)) != n
         or not all(key in SIGNALS for key in keys)
     ):
         raise ValueError("无有效的独立面板规格。")
     expected = {"J1.1": "VCC_3V3", "J1.2": "GND"}
-    parts = {"J1": (f"C{124376 + n}", f"B-2100S0{n + 2}P-A110", "插件,P=2.54mm")}
+    parts = {"J1": _PANEL_HEADERS[n + 2]}
     for i, key in enumerate(keys, 1):
         pull, series = f"R{2 * i - 1}", f"R{2 * i}"
         parts[f"SW{i}"] = ("C318818", "1TS002A-2400-5000", "插件,3.5x6mm")
@@ -128,16 +137,18 @@ def inspect_chain(stages, identity, observed):
     r10 = ("C25804", "0603WAF1002T5E", "0603")
     r1 = ("C21190", "0603WAF1001T5E", "0603")
     pairs = {"低通": (r1, cap), "高通": (cap, r10), "分压": (r10, r10)}
-    width = {1: 46, 2: 60, 3: 74}[len(stages)]
+    if not stages or any(name not in pairs for name in stages):
+        raise ValueError("缺少可独立核对的无源级。")
+    width = 46 + 14 * (len(stages) - 1)
     parts = {"J1": ("C124378", "B-2100S04P-A110", "插件,P=2.54mm")}
     nets = {"J1.1": "SIG_IN", "J1.2": "GND", "J1.3": "GND", "J1.4": "SIG_OUT"}
     positions = {"J1": (width / 2, 26, 0)}
-    nodes = ["SIG_IN", *["NODE_1", "NODE_2"][: len(stages) - 1], "SIG_OUT"]
+    nodes = ["SIG_IN", *(f"NODE_{k}" for k in range(1, len(stages))), "SIG_OUT"]
     for i, name in enumerate(stages):
         for j, device in enumerate(pairs[name]):
             ref = ("C" if device == cap else "R") + str(2 * i + j + 1)
             parts[ref] = device
-            positions[ref] = ((19, 27, 33, 41, 47, 55)[2 * i + j], 14, 0)
+            positions[ref] = ((19, 27)[j] + 14 * i, 14, 0)
             nets[ref + ".1"] = nodes[i + j]
             nets[ref + ".2"] = "GND" if j else nodes[i + 1]
     return _inspect(
@@ -153,16 +164,17 @@ def inspect_chain(stages, identity, observed):
 
 def inspect_fanout(count, identity, observed):
     """Pinout and geometry are specified independently of the module expansion."""
-    if type(count) is not int or count not in (2, 3):
+    if type(count) is not int or count < 2:
         raise ValueError("不支持的扩展口数量。")
     expected, parts, positions = {}, {}, {}
     for j in range(1, count + 2):
         parts[f"J{j}"] = ("C124378", "B-2100S04P-A110", "插件,P=2.54mm")
         for pin, net in enumerate(("VCC_3V3", "GND", "I2C_SCL", "I2C_SDA"), 1):
             expected[f"J{j}.{pin}"] = net
-    width = {2: 48, 3: 68}[count]
+    width = 20 * count + 8
     positions["J1"] = (width / 2, 26, 0)
-    for i, x in enumerate((14, 34, 54)[:count], 1):
+    for i in range(1, count + 1):
+        x = 14 + (i - 1) * 20
         positions[f"J{i + 1}"] = (x, 9, 0)
         positions[f"C{i}"] = (x, 15, 0)
         parts[f"C{i}"] = ("C14663", "CC0603KRX7R9BB104", "0603")

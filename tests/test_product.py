@@ -20,6 +20,7 @@ from alece import (
     product,
     workbench,
 )
+from alece.sheet import text_box
 from tests.model_fixtures import response
 
 TEXT = "制作一个桌面音效面板，敲击大按键演奏不同音色，只用有线耳机收听。"
@@ -245,17 +246,29 @@ def simulate_native(dest, card, update, *, read_controller):
     (core / "layout.png").write_bytes(board_study.PNG)
     with ZipFile(core / "schematic.png", "w") as z:
         for num in ids:
-            (project / (num + ".esch2")).write_bytes(b"page")
+            # Keep the supplemental test's synthetic page and its grouping
+            # independent of the subsequent reopen and the current algorithm.
+            page = int(num)
+            objects = []
+            for x, y, w, h, label in design["pages"][page]["frames"]:
+                objects.append(["section", "", [x, y - h, x + w, y]])
+                objects.append(["text", label, text_box(x + 12, y - 19, 11, label)])
+            for part in design["parts"]:
+                if part["page"] == page:
+                    x, y = part["sch"]
+                    objects.append(["part", part["ref"], [x, y, x + 1, y + 1]])
+            product.save(project / (num + ".esch2"), {"page": num, "objects": objects})
             z.writestr(num + ".png", board_study.PNG)
     board_study.record(dest)
 
 
 def sheet(path, identity):
-    obs = product.read(path.parents[1] / "observe.json")
-    items = list(obs["schematic"]["components"])
-    page = int(identity["page"])
+    data = product.read(path)
+    if identity["page"] != data["page"]:
+        raise ValueError("测试图页不一致")
     return SimpleNamespace(
-        parts=items[:1] if not page else items[4 * page - 3 : 4 * page + 1],
+        parts=[ref for kind, ref, _ in data["objects"] if kind == "part"],
+        objects=lambda: data["objects"],
         inspect=lambda: {"errors": []},
     )
 
@@ -368,7 +381,9 @@ class Product(TestCase):
         self.assertEqual(job["state"], "review", job)
         root = self.desk.resolve(name)
         card = self.desk.result(name)
-        self.assertEqual(len(card["pages"]), 6)
+        design = board_study.compose(product.read(root / "decision.json")["spec"])
+        self.assertEqual(len(card["pages"]), len(design["pages"]))
+        self.assertEqual(sum(len(p["frames"]) for p in design["pages"]), 20)
         self.assertTrue(card["layout"].startswith("data:image/png;base64,"))
         self.assertEqual(self.desk.result(name, "other")["state"], "failed")
         self.assertFalse(card["audit"]["order_ready"])
@@ -647,7 +662,12 @@ class Product(TestCase):
         graph = graph_for(panel, catalog(panel))
         self.assertEqual(graph["nets"], 25)
         design = board_study.compose(graph)
-        self.assertEqual(len(design["pages"]), 7)
+        self.assertGreater(len(design["pages"]), 1)
+        self.assertEqual(sum(len(p["frames"]) for p in design["pages"]), 24)
+        for i, page in enumerate(design["pages"]):
+            self.assertEqual(
+                len(page["frames"]), sum(p["page"] == i for p in design["parts"])
+            )
         self.assertEqual(len(design["parts"]), 24)
         self.assertEqual(len(design["mounts"]), 6)
 

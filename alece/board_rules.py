@@ -4,11 +4,34 @@ This module does not know project kinds, reference prefixes or I/O topologies.
 An interval must be *contained* in the drawing limits. No green order state.
 """
 
+import json
 from collections import Counter
 from math import dist, hypot, isfinite
+from sys import float_info
 
 from . import jlc_specs
 from .workflow import fingerprint
+
+# Also used by the PCB file reader. Reusing a definition can generate much
+# more data than the input file contains. Charge the extra copies by bytes.
+BOARD_BYTES = 12_000_000
+
+
+def expanded_bytes(value):
+    """Compact UTF-8 size of a generated record, independent of pin count."""
+    return len(
+        json.dumps(
+            value, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode()
+    )
+
+
+def check_expansion(size, label):
+    check(
+        size <= BOARD_BYTES,
+        f"{label}重复展开超过 PCB 读取预算（{BOARD_BYTES:,} 字节），请分批核对。",
+    )
+
 
 SWITCH = ("C318818", "1TS002A-2400-5000")
 HEADER = ("C124379", "B-2100S05P-A110")
@@ -62,7 +85,7 @@ def obj(x, allowed, required=()):
 def text(value):
     check(
         isinstance(value, str)
-        and 0 < len(value.strip()) <= 512
+        and value.strip()
         and value == value.strip()
         and value.isprintable(),
         "名称、位号、编号或依据无效。",
@@ -73,8 +96,11 @@ def text(value):
 def num(value, *, signed=False):
     check(
         type(value) in (int, float)
-        and abs(value) <= 1_000_000
-        and isfinite(value)
+        and abs(value) <= float_info.max
+        # Any two valid signed XY positions must have a representable
+        # diagonal, even at opposite corners. The first comparison also
+        # prevents OverflowError when converting arbitrary-precision ints.
+        and isfinite(hypot(2.0 * value, 2.0 * value))
         and (signed or value > 0),
         "尺寸必须是有效的毫米数值。",
     )
@@ -89,8 +115,8 @@ def pair(value, *, signed=False, ordered=False):
     return value
 
 
-def sequence(x, limit=100000):
-    check(type(x) is list and len(x) <= limit, "条目过多或列表格式错误。")
+def sequence(x):
+    check(type(x) is list, "列表格式错误。")
     return x
 
 
@@ -107,7 +133,7 @@ def validate_drawing(rule):
         check(type(rule["count"]) is int and rule["count"] > 0, "图纸焊盘总数无效。")
     if "pitch" in rule:
         pair(rule["pitch"], ordered=True)
-    for item in sequence(rule.get("pairs", []), 2000):
+    for item in sequence(rule.get("pairs", [])):
         obj(item, {"a", "b", "distance"}, {"a", "b", "distance"})
         check(text(item["a"]) != text(item["b"]), "脚距必须指定不同引脚。")
         pair(item["distance"], ordered=True)
@@ -155,7 +181,7 @@ def rules(config):
         for k in ("source", "material"):
             text(process[k])
         check(
-            type(process["layers"]) is int and 1 <= process["layers"] <= 512,
+            type(process["layers"]) is int and process["layers"] > 0,
             "工艺层数无效。",
         )
         for k in (limits | {"outer_oz", "thickness"}) & process.keys():
@@ -164,7 +190,7 @@ def rules(config):
             lo, hi = pair(process[k], signed=True, ordered=True)
             check(lo <= 0 <= hi, "偏差应为带符号的下偏差和上偏差。")
     drawings = DRAWINGS.copy()
-    for d in sequence(config.get("drawings", []), 4096):
+    for d in sequence(config.get("drawings", [])):
         check(type(d) is dict and "code" in d and "mpn" in d, "需要订货号与完整型号。")
         key = text(d["code"]), text(d["mpn"])
         check(key not in drawings, "重复或试图覆盖内置图纸。")
@@ -213,7 +239,7 @@ def legacy_hole(identity, diameter, pitch):
 
 
 class Findings:
-    """Keep the report bounded while counting every evaluated condition."""
+    """Return every evaluated condition, including late failures."""
 
     def __init__(self):
         self.counts = Counter()
@@ -221,10 +247,9 @@ class Findings:
 
     def add(self, state, location, rule, message):
         self.counts[state] += 1
-        if len(self.details[state]) < 150:
-            self.details[state].append(
-                {"location": location, "rule": rule, "message": message}
-            )
+        self.details[state].append(
+            {"location": location, "rule": rule, "message": message}
+        )
 
     def compare(self, location, rule, value, limit):
         if value is None or limit is None:
@@ -405,16 +430,24 @@ def drawing_check(part, drawing, process, f):
         f.compare(loc, "脚距", dist(*pts) if all(pts) else None, pair_rule["distance"])
     if "pitch" in drawing:
         points = [p.get("xy") for p in pads]
-        if not 2 <= len(points) <= 256 or not all(points):
+        if len(points) < 2 or not all(points):
             f.add("pending", ref, "节距", "缺少中心坐标或需逐对指定脚距。")
         else:
             # Adjacent pitch along the longest axis; reject staggered/multi-row packages.
-            a, b = max(((x, y) for x in points for y in points), key=lambda t: dist(*t))
+            # Two linear scans find opposite ends of a row. Still test every
+            # centre against that line before reporting adjacent distances.
+            a = max(points, key=lambda p: dist(points[0], p))
+            b = max(points, key=lambda p: dist(a, p))
+            # Number the intervals from the end nearest the first pad.
+            if dist(points[0], b) < dist(points[0], a):
+                a, b = b, a
             length = dist(a, b)
+            # Project onto the unit normal so even very long rows do
+            # not multiply the measured distances by the row length.
+            if length:
+                nx, ny = (b[1] - a[1]) / length, (a[0] - b[0]) / length
             if length == 0 or any(
-                abs((x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0]))
-                > 0.01 * length
-                for x, y in points
+                abs((x - a[0]) * nx + (y - a[1]) * ny) > 0.01 for x, y in points
             ):
                 f.add("blocked", ref, "节距", "焊盘并非单列。")
             else:
@@ -448,9 +481,7 @@ def validate_board(board):
         "仅支持 alece.pcb/1，单位必须为 mm。",
     )
     if "layers" in board:
-        check(
-            type(board["layers"]) is int and 1 <= board["layers"] <= 512, "板层数无效。"
-        )
+        check(type(board["layers"]) is int and board["layers"] > 0, "板层数无效。")
     for k in ("name", "material"):
         if k in board:
             text(board[k])
@@ -459,7 +490,7 @@ def validate_board(board):
             num(board[k])
     refs = set()
     total = 0
-    for c in sequence(board["components"], 20000):
+    for c in sequence(board["components"]):
         obj(c, {"ref", "code", "mpn", "package", "pads"}, {"ref", "pads"})
         ref = text(c["ref"]).casefold()
         check(ref not in refs, "位号重复。")
@@ -469,7 +500,6 @@ def validate_board(board):
                 text(c[key])
         for p in sequence(c["pads"]):
             total += 1
-            check(total <= 100000, "焊盘过多。")
             obj(
                 p,
                 {"id", "kind", "xy", "size", "hole", "slot", "centered"},
@@ -502,7 +532,7 @@ def validate_board(board):
         pair(via)
     for mount in sequence(board.get("mounts", [])):
         num(mount)
-    for gap in sequence(board.get("gaps", []), 256):
+    for gap in sequence(board.get("gaps", [])):
         text(gap)
     check(
         total or board.get("tracks") or board.get("vias") or board.get("mounts"),
@@ -510,17 +540,72 @@ def validate_board(board):
     )
 
 
+def minimum_hole_gap(pads):
+    """Find the smallest edge gap, including overlapping drills.
+
+    Split by the longer axis and prune pairs using centre bounds and the
+    largest drill in each subtree. Different drill diameters matter, so the
+    nearest pair of *centres* alone is not enough.
+    """
+
+    def build(holes):
+        lo = tuple(min(p["xy"][i] for p in holes) for i in (0, 1))
+        hi = tuple(max(p["xy"][i] for p in holes) for i in (0, 1))
+        diameter = max(p["hole"] for p in holes)
+        if len(holes) == 1:
+            return lo, hi, diameter, ()
+        axis = int(hi[1] - lo[1] > hi[0] - lo[0])
+        holes.sort(key=lambda p: p["xy"][axis])
+        mid = len(holes) // 2
+        return lo, hi, diameter, (build(holes[:mid]), build(holes[mid:]))
+
+    def visit(a, b, best):
+        low, high, size, children = a
+        other_low, other_high, other_size, others = b
+        if a is b:
+            if not children:
+                return best
+            left, right = children
+            best = visit(left, left, best)
+            best = visit(right, right, best)
+            return visit(left, right, best)
+        delta = [max(0, low[i] - other_high[i], other_low[i] - high[i]) for i in (0, 1)]
+        bound = hypot(*delta) - (size + other_size) / 2
+        if bound >= best:
+            return best
+        if not children and not others:
+            return bound
+        if children and (not others or dist(low, high) >= dist(other_low, other_high)):
+            for child in children:
+                best = visit(child, b, best)
+        else:
+            for child in others:
+                best = visit(a, child, best)
+        return best
+
+    pads = list(pads)
+    check(len(pads) >= 2, "核对孔间距至少需要两个孔。")
+    tree = build(pads)
+    return visit(tree, tree, float("inf"))
+
+
 def evaluate(board, config=None):
     validate_board(board)
     configured, drawings = rules({} if config is None else config)
     f = Findings()
-    check(
+    # Count only repeated use of applicable drawings. The first copy is
+    # already present in the supplied rule file and does not amplify it.
+    uses = Counter()
+    for part in board["components"]:
+        key = part.get("code"), part.get("mpn")
+        rule = drawings.get(key)
+        if rule and ("package" not in rule or part.get("package") == rule["package"]):
+            uses[key] += 1
+    check_expansion(
         sum(
-            len(drawings.get((p.get("code"), p.get("mpn")), {}).get("pairs", []))
-            for p in board["components"]
-        )
-        <= 150000,
-        "指定脚距检查过多，请分批核对。",
+            (n - 1) * expanded_bytes(drawings[key]) for key, n in uses.items() if n > 1
+        ),
+        "封装图纸",
     )
     process = profile(board, configured, f)
     types = Counter()
@@ -544,15 +629,10 @@ def evaluate(board, config=None):
             "pending", "PCB", "插件孔边距", "缺少经过核实的镜像坐标，不估算跨器件间距。"
         )
     elif len(pth) > 1:
-        # Bound quadratic work, never sample only the easiest subset.
-        if len(pth) > 1000 or not all(p.get("xy") for p in pth):
-            f.add("pending", "PCB", "插件孔边距", "缺坐标或孔数超出精确两两核对上限。")
+        if not all(p.get("xy") for p in pth):
+            f.add("pending", "PCB", "插件孔边距", "缺少孔中心坐标，无法核对孔间距。")
         else:
-            gap = min(
-                dist(a["xy"], b["xy"]) - (a["hole"] + b["hole"]) / 2
-                for i, a in enumerate(pth)
-                for b in pth[:i]
-            )
+            gap = minimum_hole_gap(pth)
             if gap <= 0:
                 f.add("blocked", "PCB", "插件孔边距", "插件孔相交或相切。")
             else:

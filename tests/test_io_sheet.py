@@ -116,7 +116,7 @@ class InterfaceSheet(TestCase):
             ["a", ""],
             ["x", "<script>"],
             ["x", 1],
-            ["x", "a" * 13],
+            ["x", "a" * 13 + "\x00"],
             ["x", "a\nb"],
         ]:
             with self.assertRaises(Notice, msg=str(bad)):

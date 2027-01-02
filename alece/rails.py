@@ -17,7 +17,7 @@ def wire_station(design):
 
     def connect(net, anchors, paths, flag=None):
         for key in anchors:
-            ref, number = key.split(".")
+            ref, number = key.split(".", 1)
             check(parts[ref]["pins"][number] == net, "局部连线与引脚规划冲突：" + key)
         routes.append({"net": net, "anchors": anchors, "paths": paths, "flag": flag})
 

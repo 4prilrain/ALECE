@@ -6,7 +6,7 @@ from unittest.mock import patch
 from alece import board_study as board
 from alece import design_agent as agent
 from alece import parts
-from tests.test_native_design import catalog, proposal
+from tests.test_native_design import catalog, proposal, with_layers
 
 
 class BeginnerDesign(unittest.TestCase):
@@ -23,7 +23,10 @@ class BeginnerDesign(unittest.TestCase):
             patch("alece.providers.credential", return_value=""),
             patch(
                 "alece.providers.request",
-                side_effect=[(broken, None), (proposal(), None)],
+                side_effect=[
+                    (with_layers(broken), None),
+                    (with_layers(proposal()), None),
+                ],
             ) as req,
         ):
             result = agent.design("普通电路", catalog(), "deepseek")
@@ -105,15 +108,14 @@ class BeginnerDesign(unittest.TestCase):
             {"C1"},
         )
 
-    def test_complete_selection_is_distinct_from_manual_lookup(self):
+    def test_all_candidates_are_available_for_manual_lookup(self):
         rows = [{"mpn": f"U{n}XXX", "block": 1, "reason": "查库"} for n in range(9)]
-        self.assertEqual(len(parts.shortlist({"items": rows}, 1, 0)[0]), 4)
+        self.assertEqual(parts.shortlist({"items": rows}, 1, 0)[0], rows)
         self.assertEqual(len(parts.shortlist({"items": rows}, 1, 0, limit=8)[0]), 8)
-        with self.assertRaises(ValueError):
-            parts.validate(rows[:5], 1, manual=True)
+        self.assertEqual(parts.validate(rows, 1, manual=True), rows)
         spec = board.descriptor("布局", [catalog()[0]] * 8)
         design = board.compose(spec)
-        self.assertEqual(len(design["pages"]), 2)
+        self.assertEqual(sum(len(page["frames"]) for page in design["pages"]), 8)
         self.assertEqual(len({tuple(p["pcb_mm"]) for p in design["parts"]}), 8)
 
     def test_explain_only_verified_external_interface(self):
@@ -180,7 +182,7 @@ class BeginnerDesign(unittest.TestCase):
         self.assertTrue(support.check_support(spec))
         self.assertEqual(support.deck(spec["items"]), [48, 46])
         self.assertIsNone(support.support_graph(text + "要直接连接电脑", lib))
-        off = {"parts": [], "nets": [], "notes": []}
+        off = with_layers({"parts": [], "nets": [], "notes": []})
         with (
             patch("alece.design_agent.inventory", return_value=lib),
             patch("alece.providers.credential", return_value=""),

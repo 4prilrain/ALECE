@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from unicodedata import normalize
 
+from . import controllers
+
 
 @dataclass(frozen=True)
 class Claim:
@@ -53,7 +55,7 @@ AVOID = {
 }
 EFFECTS = {
     "播放声音": (
-        r"(?:听到|播放|播出|放出).{0,9}(?:声音|音频|音乐|录音|音效|语音)",
+        r"(?:听到|播放|播出|放出)[^，,；;。]*?(?:声音|音频|音乐|录音|音效|语音)",
         r"播放|发声|放音|外放|扬声器|喇叭|听到|出声",
     ),
     "振动提醒": (
@@ -66,9 +68,18 @@ EFFECTS = {
     ),
 }
 DIGITS = "零一二三四五六七八九"
-NUM = r"(?<![第.\d零一二两三四五六七八九十百])([1-9]\d{0,3}|[一二两三四五六七八九]?十[一二三四五六七八九]?|[一二两三四五六七八九])\s*"
+# Match whole quantities only. The unit grammar keeps an ordinal, a decimal
+# suffix or the tail of a longer numeral from becoming a separate obligation.
+_DIGIT = "[一二两三四五六七八九]"
+_TENS = rf"(?:{_DIGIT}?十{_DIGIT}?|{_DIGIT})"
+_HUNDREDS = rf"(?:{_DIGIT}百(?:零?{_TENS})?|{_TENS})"
+_GROUP = rf"(?:{_DIGIT}千(?:零?{_HUNDREDS})?|{_HUNDREDS})"
+_TEN_THOUSANDS = rf"(?:{_GROUP}万(?:零?{_GROUP})?|{_GROUP})"
+QUANTITY = rf"(?:[1-9]\d*|{_GROUP}亿(?:零?{_TEN_THOUSANDS})?|{_TEN_THOUSANDS})"
+NUMBER_START = r"(?<![第.\d零一二两三四五六七八九十百千万亿])"
+NUM = rf"{NUMBER_START}({QUANTITY})\s*"
 COUNTS = {
-    "按钮": r"(?:个|颗|枚|只|路)?(?:(?:共用|公用|共享)的?)?(?:独立的?|实体|机械|物理|常开|图案|独立式|大号?|超大|小号?){0,3}(?:按钮|按键|轻触开关|键(?!盘|启动|开关|操作|切换|控制|复位|播放))",
+    "按钮": r"(?:个|颗|枚|只|路)?(?:(?:共用|公用|共享)的?)?(?:独立的?|实体|机械|物理|常开|图案|独立式|大号?|超大|小号?)*(?:按钮|按键|轻触开关|键(?!盘|启动|开关|操作|切换|控制|复位|播放))",
     "旋钮": r"(?:个|颗|只)?(?:(?:共用|公用|共享)的?)?(?:独立的?)?(?:旋钮|旋转编码器)",
     "指示灯": r"(?:个|颗|盏|只|路)?(?:(?:共用|公用|共享)的?)?(?:独立的?)?(?:[红绿蓝黄白橙紫]色?)?(?:LED(?:灯)?|指示灯|小灯(?!盒)|灯珠|灯(?!盒|带|条|板|组|罩|串|管|座|泡|具))",
     "输出": r"路(?:独立的?)?(?:信号)?输出",
@@ -76,7 +87,7 @@ COUNTS = {
 }
 GRAPH_COUNTS = {"按钮", "输出", "输入"}
 NEGATIVE = re.compile(
-    r"(?:不(?:应|再|用|想|能|得|需|需要|允许|必|要|可|会|靠|依赖|使用|支持|设置|设|接|含)?|禁止|拒绝|无需|未|没(?:有|带|装|接)|无须|无|不必|免用|去掉|取消|移除|断开|关闭|避免|(?<!分)别)(?:再|有|使用|需要|依赖|配合|通过|经过|借助|借用|占用|占|用|依靠|经由|接入|带|接|装|加|靠|打开|安装|任何|额外|内置|外接|连接|操作|拿出|发出|产生|驱动|播放|可闻|可听见|听到|听见|明显|主动|直接|进行|提供|触发|必须|手动|一个|的|\s){0,6}$"
+    r"(?:不(?:应|再|用|想|能|得|需|需要|允许|必|要|可|会|靠|依赖|使用|支持|设置|设|接|含)?|禁止|拒绝|无需|未|没(?:有|带|装|接)|无须|无|不必|免用|去掉|取消|移除|断开|关闭|避免|(?<!分)别)(?:再|有|使用|需要|依赖|配合|通过|经过|借助|借用|占用|占|用|依靠|经由|接入|带|接|装|加|靠|打开|安装|任何|额外|内置|外接|连接|操作|拿出|发出|产生|驱动|播放|可闻|可听见|听到|听见|明显|主动|直接|进行|提供|触发|必须|手动|一个|的|\s)*+$"
 )
 CHANGE = re.compile(r"改成|改为|改用|换成|换为|更改为|更正为|调整为")
 RANGE = re.compile(
@@ -87,12 +98,18 @@ RANGE = re.compile(
 def number(raw):
     if raw.isdigit():
         return int(raw)
-    left, sep, right = raw.replace("两", "二").partition("十")
-    if not sep:
-        return DIGITS.index(left)
-    return (DIGITS.index(left) if left else 1) * 10 + (
-        DIGITS.index(right) if right else 0
-    )
+    total = section = digit = 0
+    units = {"十": 10, "百": 100, "千": 1000}
+    for ch in raw.replace("两", "二"):
+        if ch in DIGITS:
+            digit = DIGITS.index(ch)
+        elif ch in units:
+            section += (digit or 1) * units[ch]
+            digit = 0
+        else:
+            total += (section + digit) * {"万": 10_000, "亿": 100_000_000}[ch]
+            section = digit = 0
+    return total + section + digit
 
 
 CLAUSE_BREAK = r"[。；;！？!?：:\n]|但是|而是|但(?=要|用|需)"
@@ -275,14 +292,14 @@ def user_clauses(text, split=clauses):
     for addition in additions:
         for item in addition.split("；"):
             # The planner's topic before an answer is not a user obligation.
-            yield from split(re.sub(r"^[^：，。]{1,20}：", "", item))
+            yield from split(re.sub(r"^[^：；;]+：", "", item))
 
 
 def _object_text(part, action):
     # A consequence is not the object (pressing a switch to *show* a picture).
     return re.split(
         r"时|后|就|然后|能|会|播放|让|点亮|呼出|触发|听到|显示",
-        part[action.end() : action.end() + 10],
+        part[action.end() :],
     )[0]
 
 
@@ -454,7 +471,7 @@ def _directional_ports(parts, label):
     opposite = "输入" if label == "输出" else "输出"
     lead = "向|给|为" if label == "输出" else "从|由"
     # Never jump across another number, a conjunction, a negative or a verb.
-    noun = r"(?:(?!输入|输出|不|无须|不能|无需|没有|取消|关闭|共用|合并|分成|再|转|和|及|与|或|的|后|只|向|给|[一二两三四五六七八九十百])[A-Za-z\u4e00-\u9fff]){1,12}"
+    noun = r"(?:(?!输入|输出|不|无须|不能|无需|没有|取消|关闭|共用|合并|分成|再|转|和|及|与|或|的|后|只|向|给|[零一二两三四五六七八九十百千万亿])[A-Za-z\u4e00-\u9fff])+"
     for part in parts:
         phrase = normalize("NFKC", part)
         if (
@@ -598,7 +615,7 @@ OPERATORS = {
 THRESHOLD = re.compile(
     "("
     + "|".join(sorted(OPERATORS, key=len, reverse=True))
-    + r")\s*([+\-−]?\d{1,6}(?:\.\d{1,4})?)\s*(摄氏度|°\s*C|度(?!角)|勒克斯|lux|lx)(?![a-z])",
+    + r")\s*([+\-−]?(?:\d+(?:\.\d+)?|\.\d+))\s*(摄氏度|°\s*C|度(?!角)|勒克斯|lux|lx)(?![a-z])",
     re.IGNORECASE,
 )
 DAYLIGHT = {
@@ -606,8 +623,8 @@ DAYLIGHT = {
     "天亮": r"白天|天亮|破晓|天色变亮|天蒙蒙亮",
 }
 LIGHTS = {
-    "关灯": r"熄灭(?:指令|信号)?(?=$|及亮度|和亮度)|关(?:掉|闭)?[^，；。]{0,6}灯|(?:灯|LED)(?:光)?(?:关闭|熄灭|灭掉)|熄(?:灭|掉)?[^，；。]{0,5}灯",
-    "开灯": r"点亮(?:指令|信号)?$|(?:打开|开启|点亮|开(?!关))[^，；。]{0,6}(?:灯|LED)|亮灯|(?:灯|LED)(?:光)?(?:亮起|点亮|开启|亮)",
+    "关灯": r"熄灭(?:指令|信号)?(?=$|及亮度|和亮度)|关(?:掉|闭)?(?:(?!打开|开启|关闭|关掉|点亮|熄灭|不|禁止)[^，,；;。])*?灯|(?:灯|LED)(?:光)?(?:关闭|熄灭|灭掉)|熄(?:灭|掉)?(?:(?!打开|开启|关闭|关掉|点亮|熄灭|不|禁止)[^，,；;。])*?灯",
+    "开灯": r"点亮(?:指令|信号)?$|(?:打开|开启|点亮|开(?!关))(?:(?!打开|开启|关闭|关掉|点亮|熄灭|不|禁止)[^，,；;。])*?(?:灯|LED)|亮灯|(?:灯|LED)(?:光)?(?:亮起|点亮|开启|亮)",
 }
 
 
@@ -719,31 +736,172 @@ def conditions(text, plan, lowering):
 
 # Capture a model only where the user binds it to the controller. A matching
 # product name in a question or acceptance checklist is not a design decision.
-_PART_ID = r"(?<![A-Za-z0-9_-])[A-Za-z]{2,}[0-9][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*(?![A-Za-z0-9_-])"
+_PART_ID = r"(?<![A-Za-z0-9_-])[A-Za-z]+(?:[-_][A-Za-z]+)*[-_]?[0-9][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*(?![A-Za-z0-9_-])"
+_CORE_LIST = re.compile(rf"{_PART_ID}(?:\s*(?:和|、|与|以及|及|\+)\s*{_PART_ID})*")
 _CORE_BEFORE = re.compile(
-    r"(?:主控(?:芯片|模块)?|微控制器|MCU)\s*(?:选用|采用|使用|指定为|换成|改用|改为|用|为|是|选|[:：])?\s*$",
+    r"(?:主控(?:芯片|模块)?|微控制器|MCU)\s*(?:(?:必须|务必|只(?:能)?|一定要)\s*)?"
+    r"(?:选用|采用|使用|指定为?|换成|改用|改为|用|为|是|选|[:：])?\s*$",
     re.IGNORECASE,
 )
 _CORE_AFTER = re.compile(
-    r"\s*(?:的\s*)?(?:最小系统|(?:作为|用作|做|当)?主控|微控制器|MCU\b)", re.IGNORECASE
+    r"\s*(?:系列\s*)?(?:的\s*)?(?:最小系统|(?:作为|用作|做|当)?主控|微控制器|MCU\b)",
+    re.IGNORECASE,
 )
+
+
+_RELEASE_PART = re.compile(
+    r"(?:也可(?:以)?(?:使用|用)|(?:也|均)?(?:可以|允许|可)"
+    r"(?:(?:(?:使用|用).+?)?替(?:代|换)|换成|改用|换料|更换)|(?:型号|料号)不限(?:定)?$)"
+)
+_NO_SWAP = re.compile(
+    r"(?:禁止|不得|不允许|不可(?:以)?|不能|不准|不要)\s*(?:随意|擅自)?(?:替换|替代|换料|更换|换型)"
+)
+_OPTIONAL = re.compile(
+    r"比如|例如|譬如|举例|可选|参考|备选|优先|任选|不指定|不限定|不强制|不必|示例|"
+    r"(?<!不)(?:允许|可以|可)(?:使用|用|选|替代|替换|换成|改用)|或(?:者|是)?\s*(?:选用|采用|用|选)?\s*$"
+)
+_CONTRAST = re.compile(r"(?<!不)但(?:是)?|而是|不过|然而")
+
+
+def _optional_choice(before, after):
+    # Keep preferences on one side of “但” from weakening an explicit choice
+    # on the other. An affirmative alternative can also follow the part number.
+    prefix = _CONTRAST.split(before)[-1]
+    tail = after.lstrip()
+    return bool(
+        _OPTIONAL.search(prefix)
+        or _RELEASE_PART.match(tail)
+        or re.match(r"或|只是示例|仅供参考|作为参考|作为备选|为例", tail)
+    )
 
 
 def controller_specs(text):
     wanted = {}
+    previous = set()
     for part in user_clauses(
         re.sub(r"(主控|微控制器|MCU)\s*[:：]", r"\1 ", text, flags=re.IGNORECASE)
     ):
-        for m in re.finditer(_PART_ID, part):
-            before, after = part[: m.start()], part[m.end() :]
-            if negated(before) or not (
-                _CORE_AFTER.match(after) or _CORE_BEFORE.search(before)
+        if _NO_SWAP.fullmatch(part):
+            for model in previous:
+                wanted[model] += "，" + part
+            continue
+        if _RELEASE_PART.match(part):
+            for model in previous:
+                wanted.pop(model, None)
+            previous.clear()
+            continue
+        inherited = bool(previous) and re.fullmatch(
+            rf"(?:改成|改用|改为|换成|换为)\s*{_CORE_LIST.pattern}(?:\s*系列)?", part
+        )
+        previous = set()
+        for names in _CORE_LIST.finditer(part):
+            before, after = part[: names.start()], part[names.end() :]
+            binding = _CORE_BEFORE.search(before)
+            following = _CORE_AFTER.match(after)
+            if (
+                _optional_choice(
+                    before, after[following.end() :] if following else after
+                )
+                or negated(before)
+                or (binding and negated(before[: binding.start()]))
+                or not (following or binding or inherited)
             ):
                 continue
             if CHANGE.search(before):
                 wanted.clear()
-            wanted[m[0].upper()] = part
+                previous.clear()
+            models = list(re.finditer(_PART_ID, names[0]))
+            # “主控用 A1 和 B2 传感器” assigns only A1 to the MCU role.
+            if (
+                binding
+                and len(models) > 1
+                and re.match(
+                    r"\s*(?:传感器|显示屏|屏幕|电源|稳压|连接器|排针|插座|电阻|电容|驱动|电机|外设|转换器|存储器)",
+                    after,
+                )
+            ):
+                models.pop()
+            for m in models:
+                wanted[m[0].upper()] = part
+                previous.add(m[0].upper())
     return wanted
+
+
+def controller_matches(model, actual, quote):
+    """Only a known or explicitly requested family can match a suffix variant."""
+    actual = actual.upper()
+    if actual == model:
+        return True
+    if _NO_SWAP.search(quote) or re.search(
+        r"裸(?:片|芯片)|精确型号|完整料号|指定料号", quote
+    ):
+        return False
+    if re.search(re.escape(model) + r"\s*系列", quote, re.IGNORECASE):
+        return bool(re.match(re.escape(model) + r"[-_A-Z]", actual))
+    return actual.startswith(model + "-") and (
+        model in controllers.FAMILIES
+        or bool(re.fullmatch(r"ESP32(?:-[CSH]\d+)?", model))
+    )
+
+
+# Bind only part numbers in the actual candidate set. A value, designator or
+# example elsewhere in the request does not independently prescribe a part.
+_CATALOG_TOKEN = re.compile(
+    r"[A-Z0-9][A-Z0-9_./+()#-]*(?:,[0-9]{3})?", re.ASCII | re.IGNORECASE
+)
+_TAKE_PART = re.compile(
+    rf"(?:指定|选用|采用|使用|只用|必须用|改用|改为|换成|用|选|配|放|加|型号|料号|订货号)"
+    rf"\s*(?:为|是|[:：])?\s*(?:{QUANTITY}\s*[种颗枚只个条组片排]\s*)?"
+    r"(?:(?:[零一二两三四五六七八九十\d]+[针脚])?(?:直插|贴片|直排针|排针|排母|连接器|插座|电阻|电容|传感器|芯片|模块|模组))?\s*$"
+)
+_OPTIONAL_PART = re.compile(r"替代品|自备|板外")
+
+
+def requested_models(text, candidates):
+    """Preserve exact, affirmative selections across automatic replacements."""
+    known = {m.upper() for m in candidates if m}
+    wanted = set()
+    controllers_in_text = controller_specs(text)
+    previous = set()
+    for part in user_clauses(
+        text, lambda s: re.split(r"[，。；;！？!?\n]|,(?![0-9]{3}(?![A-Za-z0-9]))", s)
+    ):
+        part = part.strip()
+        if not part:
+            continue
+        # A following revision or an explicit alternative releases the
+        # immediately preceding choice, without erasing unrelated selections.
+        if _RELEASE_PART.match(part) or CHANGE.match(part):
+            wanted.difference_update(previous)
+        previous = set()
+        if _RELEASE_PART.match(part):
+            continue
+        for token in _CATALOG_TOKEN.finditer(part):
+            model = token[0].upper()
+            if model not in known or model in controllers_in_text:
+                continue
+            before, after = part[: token.start()], part[token.end() :]
+            if (
+                _optional_choice(before, after)
+                or _OPTIONAL_PART.search(_CONTRAST.split(before)[-1])
+                or _OPTIONAL_PART.match(after.lstrip())
+                or (
+                    re.fullmatch(_PART_ID, model)
+                    and (_CORE_BEFORE.search(before) or _CORE_AFTER.match(after))
+                )
+            ):
+                continue
+            binding = _TAKE_PART.search(before)
+            if (
+                negated(before)
+                or (binding and negated(before[: binding.start()]))
+                or re.match(r"\s*(?:不要|不用|除外|换成|改为|改用)", after)
+            ):
+                wanted.discard(model)
+            elif binding and not re.match(r"\s*(?:系列|同类|之类|等效|兼容)", after):
+                wanted.add(model)
+                previous.add(model)
+    return sorted(wanted)
 
 
 def controller_claims(text, plan, lowering):
@@ -760,7 +918,8 @@ def controller_claims(text, plan, lowering):
             ):
                 continue
             if any(
-                match[0].upper() == model and not negated(name[: match.start()])
+                controller_matches(model, match[0], quote)
+                and not negated(name[: match.start()])
                 for match in re.finditer(_PART_ID, name)
             ):
                 evidence = name

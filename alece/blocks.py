@@ -15,6 +15,15 @@ PARTS = {
     "header4": ("C124380", "B-2100S06P-A110", "插件,P=2.54mm"),
 }
 
+# Header role names count signal positions. J1 also carries supply and return.
+# A connector is available only when its exact part is in the catalogue.
+SIGNAL_HEADERS = {
+    int(role.removeprefix("header")): role
+    for role in PARTS
+    if role.startswith("header")
+}
+PIN_HEADERS = {count + 2: role for count, role in SIGNAL_HEADERS.items()}
+
 
 @dataclass(frozen=True)
 class Port:
@@ -121,7 +130,9 @@ def assemble(blocks, size):
 def header(ref, label, sch, pcb, signals, ports):
     pins = {"1": "VCC_3V3", "2": "GND"}
     pins.update({str(i): net for i, net in enumerate(signals, 3)})
-    connector = part(ref, f"header{len(signals)}", label, sch, pcb, pins)
+    if len(signals) not in SIGNAL_HEADERS:
+        raise ValueError(f"{ref} 缺少匹配 {len(pins)} 脚的已核对排针。")
+    connector = part(ref, SIGNAL_HEADERS[len(signals)], label, sch, pcb, pins)
     return Block("header/1", (connector,), ports)
 
 

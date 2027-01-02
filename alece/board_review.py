@@ -5,7 +5,7 @@ Unknown counterpart and unconfirmed mechanical choices stay unknown.
 """
 
 from . import board_intent, io_trial
-from .blocks import PARTS
+from .blocks import PARTS, SIGNAL_HEADERS
 from .circuit import fields, require
 from .workflow import fingerprint
 
@@ -50,15 +50,19 @@ def _paths(io, items):
         )
         nets[ref] = pins
     k, n = io["keys"], io["lights"]
+    require(
+        type(k) is int
+        and type(n) is int
+        and k >= 1
+        and n >= 1
+        and k + n in SIGNAL_HEADERS,
+        "按键和指示灯的信号数与已核对的排针不匹配。",
+    )
     signals = [(f"KEY{i}", "out_low") for i in range(1, k + 1)] + [
         (f"LED{i}", "in_high") for i in range(1, n + 1)
     ]
     require(
-        k >= 1
-        and n >= 1
-        and k + n <= 4
-        and len(pads) == 1 + 2 * (k + n)
-        and io["port"] == io_trial.port(3300, signals),
+        len(pads) == 1 + 2 * (k + n) and io["port"] == io_trial.port(3300, signals),
         "接口信号或电压与可核对的接法不一致。",
     )
     require(
@@ -108,11 +112,8 @@ def _paths(io, items):
 def electrical(io, items, peer, budgets):
     fields(budgets, *BUDGETS)
     require(
-        all(
-            v is None or (type(v) is int and 0 <= v <= 1000000)
-            for v in budgets.values()
-        ),
-        "可用电流请填 0–1000 mA，未知请留空。",
+        all(v is None or (type(v) is int and 0 <= v) for v in budgets.values()),
+        "可用电流请填非负数（mA），未知请留空。",
     )
     require(
         io["peer"] is None or peer is None,
@@ -169,7 +170,7 @@ def mechanical(plan, choices):
         "请核对安装和操作条件。",
     )
     size = plan["choices"]
-    w, h = size["width"] * 1000, size["height"] * 1000
+    w, h = board_intent.dimensions(size)
     boxes = plan["boxes"]
     by_ref = {b["ref"]: b for b in boxes}
     actions = sorted(plan["actions"], key=lambda a: by_ref[a["ref"]]["x"])

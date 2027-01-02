@@ -50,7 +50,7 @@ def compatible(text):
         flags=re.IGNORECASE,
     )
     return not re.search(
-        r"电位器|模拟旋钮|机械轴|机械键|键轴|[青茶红黑银]轴|热插拔|触摸|电容键|矩阵|板外|(?:外接|外置).{0,5}(?:键|按钮|开关|旋钮|编码器)|不要|不使用|禁止|不用|无需|GPIO|电池|USB|充电|(?<![\d.])(?!3\.3\s*V)\d+(?:\.\d+)?\s*V|(?:旋钮|编码器).{0,5}(?:按下|按压|按动|带按键)",
+        r"电位器|模拟旋钮|机械轴|机械键|键轴|[青茶红黑银]轴|热插拔|触摸|电容键|矩阵|板外|(?:外接|外置)(?:(?!不|板载|和|与)[^，,。；;])*?(?:键|按钮|开关|旋钮|编码器)|不要|不使用|禁止|不用|无需|GPIO|电池|USB|充电|(?<![\d.])(?!3\.3\s*V)\d+(?:\.\d+)?\s*V|(?:旋钮|编码器)(?:(?!和|与|以及|另有|按钮)[^，,。；;])*?(?:按下|按压|按动|带按键)",
         text,
         re.IGNORECASE,
     )
@@ -66,6 +66,11 @@ def hints(text):
     return result
 
 
+def _fits_inputs(keys, knobs):
+    # Each button consumes a contact. A quadrature encoder uses A and B.
+    return 0 < keys + 2 * knobs <= len(INPUTS)
+
+
 def offer(text, rows):
     # Suggest a scoped preview only for an already selected, identified module.
     if not rows or not any(
@@ -75,17 +80,14 @@ def offer(text, rows):
     if controllers.disabled(layout_rules.WROOM[0]) or not compatible(text):
         return None
     if any(
-        not (
-            layout_rules.WROOM[0] == name
-            or layout_rules.WROOM[0].startswith(name + "-")
-        )
-        for name in requirements.controller_specs(text)
+        not requirements.controller_matches(name, layout_rules.WROOM[0], quote)
+        for name, quote in requirements.controller_specs(text).items()
     ):
         return None
     requested = counts(text)
     keys, knobs = requested.get("按钮", 0), requested.get("旋钮", 0)
     if (
-        not 1 <= keys + knobs <= 5
+        not _fits_inputs(keys, knobs)
         or (not knobs and re.search("旋钮|编码器", text))
         or (not keys and re.search("按键|按钮|键位", text))
     ):
@@ -179,8 +181,8 @@ def selection_specs(option):
         type(option) is dict
         and set(option) == {"keys", "knobs"}
         and all(type(v) is int and v >= 0 for v in option.values())
-        and 1 <= sum(option.values()) <= 5,
-        "输入数量不符",
+        and _fits_inputs(option["keys"], option["knobs"]),
+        f"请核对输入数量。当前模组有 {len(INPUTS)} 个已适配的独立输入脚，每个按键用 1 个，旋钮用 2 个。",
     )
     specs = [
         (layout_rules.WROOM[1], layout_rules.WROOM[0]),

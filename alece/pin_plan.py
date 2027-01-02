@@ -22,7 +22,7 @@ def decoupling(model, pins, connections, instances, lib):
     found = Counter()
     for row in connections:
         part = lib[instances[row["ref"]]]
-        far = {pair.split("=", 1)[1] for pair in row["nets"]}
+        far = {pair.rsplit("=", 1)[1] for pair in row["nets"]}
         if len(row["nets"]) != 2 or len(far) != 2 or ground not in far:
             continue
         value = nominal.value_in_si(part.get("nominal"), "F")
@@ -174,7 +174,7 @@ def allocate(raw, instances, lib, root, contract):
     rows = {}
     for r in raw["connections"]:
         ref = r["ref"]
-        rows[ref] = dict(x.split("=", 1) for x in r["nets"])
+        rows[ref] = dict(x.rsplit("=", 1) for x in r["nets"])
         for n, net in rows[ref].items():
             if net != "NC":
                 nets[net].append((ref, n))
@@ -228,8 +228,8 @@ def allocate(raw, instances, lib, root, contract):
         pending = playback_inputs(rows, nets, instances, lib, root)
         available = [n for n in contract["digital"] if n in free]
         if len(available) >= len(pending):
-            for n, net in zip(available, pending):
-                take(n, net, "I2S播放总线，需复核时序与方向")
+            for n, (net, series) in zip(available, pending):
+                take(n, net, "I2S播放总线" + series + "，需复核时序与方向")
     for net, pins in sorted(nets.items()):
         k = role(net)
         refs = {r for r, _ in pins}
@@ -305,6 +305,8 @@ def playback_inputs(rows, nets, instances, lib, root):
         ends = nets[net]
         if any(r == root for r, _ in ends):
             continue
+        valid = {"I2S_" + v for v in aliases} | {key}
+        series = ""
         if len(ends) == 2:
             resistors = [
                 r for r, _ in ends if re.fullmatch(r"R\d+", r) and len(rows[r]) == 2
@@ -312,9 +314,16 @@ def playback_inputs(rows, nets, instances, lib, root):
             if len(resistors) != 1:
                 continue
             r = resistors[0]
-            ohms = nominal.value_in_si(lib[instances[r]].get("nominal"), "Ω")
-            if not ohms or ohms > 100 or system_review.power_label(net):
+            rating = lib[instances[r]].get("nominal")
+            # This read-only allocator infers signal roles from both sides of
+            # a series element. Resistance alone cannot establish its function.
+            if (
+                not nominal.value_in_si(rating, "Ω")
+                or system_review.power_label(net)
+                or net.upper().removesuffix("_MCU") not in valid
+            ):
                 continue
+            series = f"，经 {r}（{rating}），需确认阻值和负载"
             other = set(rows[r].values()) - {net, "NC"}
             if len(other) != 1:
                 continue
@@ -323,11 +332,10 @@ def playback_inputs(rows, nets, instances, lib, root):
                 continue
         elif len(ends) != 1:
             continue
-        valid = {"I2S_" + v for v in aliases} | {key}
         if any(v.upper().removesuffix("_MCU") in valid for v in rows[root].values()):
             continue
         if net.upper().removesuffix("_MCU") in valid:
-            pending.append(net)
+            pending.append((net, series))
     return pending
 
 
