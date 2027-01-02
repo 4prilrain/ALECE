@@ -97,6 +97,12 @@ def calls_left():
     return available() if available else None
 
 
+def optional_agent(mode, *, reserve):
+    """Only spend a discretionary request if every mandatory successor still fits."""
+    left = calls_left()
+    return mode in ("pro", "super") and (left is None or left > reserve)
+
+
 @contextmanager
 def measure():
     """Opt-in, request-local stage costs. Missing usage is unknown, never zero."""
@@ -213,6 +219,10 @@ PLAN_STAGES = {
     "part_queries",
     "native_graph",
     "connection_check",
+    "part_selection",
+    "part_review",
+    "pin_allocation",
+    "wiring_requirements",
 }
 
 
@@ -227,6 +237,18 @@ def local_budget(stage, text, schema):
     return min(4096, 2048 + extra)
 
 
+def without_links(value):
+    if isinstance(value, str):
+        return re.sub(
+            r"(?i)(?:https?|file)://[^\s，；。！？、）]+", "[链接已省略]", value
+        )
+    if isinstance(value, dict):
+        return {without_links(k): without_links(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [without_links(v) for v in value]
+    return value
+
+
 def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_intent"):
     target = target_for(provider)
     policy = modes.active.get()
@@ -234,7 +256,10 @@ def payload(provider, history, *, prompt=PROMPT, schema=FORMAT, name="panel_inte
         prompt += (
             "\n工作模式补充偏好（遵守原有事实、校验和输出格式）：\n" + policy["prompt"]
         )
-    text = json.dumps(history, ensure_ascii=False)
+    # Keep links on the local evidence cards and in signed receipts only.
+    # Strip them from the transport copy, without mutating the caller's records.
+    prompt = without_links(prompt)
+    text = json.dumps(without_links(history), ensure_ascii=False)
     circuit = name in PLAN_STAGES
     # A pin-by-pin review or a set of coupled repairs can be as large as
     # the wiring response. Reserve room without adding any provider calls.

@@ -2958,9 +2958,20 @@ dialog.settings-dialog {
 .output-group input:focus-visible { outline: 2px solid var(--solder); outline-offset: 3px; }
 .output-note { line-height: 1.6; }
 #pane-controllers .pref-head { margin-bottom: 8px; }
+.selection-panel { margin: 14px 0; border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px; }
+.selection-panel summary { color: var(--solder); font-weight: 600; cursor: pointer; }
+.selection-panel small { display: block; margin: 6px 0; overflow-wrap: anywhere; line-height: 1.5; }
+.selection-panel button { margin-top: 6px; }
+.selection-panel article { margin-top: 12px; border-top: 1px solid var(--edge); padding-top: 12px; overflow-wrap: anywhere; }
+.selection-panel .part-gap { color: #9c3e1a; }
+.part-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.part-heading b { font: 600 14px var(--mono); color: var(--ink); }
+.part-heading button { margin: 0; }
+.selection-panel a { margin-right: 6px; }
 #mcuAdd, .mcu-row { display: flex; align-items: center; gap: 12px; }
 #mcuAdd #mcuName, #mcuAdd #partCategory, #mcuAdd #partCode { margin: 0; min-width: 0; }
-#mcuAdd #partCode { flex: 0 1 9em; }
+#mcuAdd #partCode { flex: 0 0 9em; }
+#mcuAdd #mcuName { flex: 1; }
 .mcu-row .permission span { min-width: 0; overflow-wrap: anywhere; }
 #mcuAdd #partCategory { flex: 0 0 30%; color: var(--solder); font-weight: 600; }
 @media (max-width: 740px) {

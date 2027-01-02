@@ -1,0 +1,1300 @@
+[
+  {
+    "case": "audio",
+    "arm": "default",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 13159,
+    "output_tokens": 2083,
+    "elapsed_ms": 12859,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [
+      "U1.6"
+    ],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.23",
+      "U1.24",
+      "U1.25",
+      "U1.38",
+      "U1.39",
+      "U1.6"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "I2S_DOUT": [
+        "U4.6"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "I2S_DOUT": [
+          "U4.6"
+        ]
+      },
+      "issues": [
+        "U1.6 声明了用途，实际未接线",
+        "U4.DSDIN 缺少独立的主控串行音频信号路径",
+        "U4.CDATA 缺少独立的主控串行音频信号路径"
+      ]
+    },
+    "pending": 3,
+    "groups": []
+  },
+  {
+    "case": "audio",
+    "arm": "default",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 13159,
+    "output_tokens": 2241,
+    "elapsed_ms": 6922,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [
+      "U1.4",
+      "U1.5",
+      "U1.6",
+      "U1.7",
+      "U1.8",
+      "U1.9",
+      "U1.10"
+    ],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.27",
+      "U1.15",
+      "U1.4",
+      "U1.5",
+      "U1.6",
+      "U1.7",
+      "U1.8",
+      "U1.9",
+      "U1.10"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "I2S_MCLK": [
+        "U4.1"
+      ],
+      "I2S_SCLK": [
+        "U4.5"
+      ],
+      "I2S_DOUT": [
+        "U4.6"
+      ],
+      "I2S_LRCK": [
+        "U4.7"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "I2S_MCLK": [
+          "U4.1"
+        ],
+        "I2S_SCLK": [
+          "U4.5"
+        ],
+        "I2S_DOUT": [
+          "U4.6"
+        ],
+        "I2S_LRCK": [
+          "U4.7"
+        ]
+      },
+      "issues": [
+        "U1.4 声明了用途，实际未接线",
+        "U1.5 声明了用途，实际未接线",
+        "U1.6 声明了用途，实际未接线",
+        "U1.7 声明了用途，实际未接线",
+        "U1.8 声明了用途，实际未接线",
+        "U1.9 声明了用途，实际未接线",
+        "U1.10 声明了用途，实际未接线",
+        "U4.DSDIN 缺少独立的主控串行音频信号路径",
+        "U4.LRCK 缺少独立的主控串行音频信号路径",
+        "U4.SCLK 缺少独立的主控串行音频信号路径",
+        "U4.CCLK 缺少独立的主控串行音频信号路径",
+        "U4.CDATA 缺少独立的主控串行音频信号路径",
+        "U4.MCLK 缺少独立的主控串行音频信号路径",
+        "J2无来自主控固件信号的非供电路径",
+        "SW3无来自主控固件信号的非供电路径",
+        "U4无来自主控固件信号的非供电路径"
+      ]
+    },
+    "pending": 4,
+    "groups": []
+  },
+  {
+    "case": "audio",
+    "arm": "inline",
+    "trial": 1,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 13425,
+    "output_tokens": 2699,
+    "elapsed_ms": 7110,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.4",
+      "U1.5",
+      "U1.6",
+      "U1.7",
+      "U1.8",
+      "U1.9",
+      "U1.10"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 3,
+    "groups": []
+  },
+  {
+    "case": "audio",
+    "arm": "inline",
+    "trial": 2,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 13425,
+    "output_tokens": 2487,
+    "elapsed_ms": 7016,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.4",
+      "U1.5",
+      "U1.6",
+      "U1.7",
+      "U1.8",
+      "U1.9",
+      "U1.10"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 3,
+    "groups": []
+  },
+  {
+    "case": "audio",
+    "arm": "packed",
+    "trial": 1,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 13257,
+    "output_tokens": 2026,
+    "elapsed_ms": 6562,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.4",
+      "U1.5",
+      "U1.6",
+      "U1.7",
+      "U1.13",
+      "U1.14",
+      "U1.15",
+      "U1.23",
+      "U1.24",
+      "U1.27",
+      "U1.38"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 3,
+    "groups": []
+  },
+  {
+    "case": "audio",
+    "arm": "packed",
+    "trial": 2,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 13257,
+    "output_tokens": 2006,
+    "elapsed_ms": 6344,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.17",
+      "U1.18",
+      "U1.19",
+      "U1.20",
+      "U1.21",
+      "U1.22",
+      "U1.38"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 3,
+    "groups": []
+  },
+  {
+    "case": "audio",
+    "arm": "split",
+    "trial": 1,
+    "clean": true,
+    "calls_count": 2,
+    "input_tokens": 16123,
+    "output_tokens": 2287,
+    "elapsed_ms": 7578,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.4",
+      "U1.23",
+      "U1.22",
+      "U1.10",
+      "U1.17",
+      "U1.18",
+      "U1.19"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 3,
+    "groups": []
+  },
+  {
+    "case": "audio",
+    "arm": "split",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 2757,
+    "output_tokens": 115,
+    "elapsed_ms": 828,
+    "error": "no_valid_bindings"
+  },
+  {
+    "case": "holdout",
+    "arm": "default",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10738,
+    "output_tokens": 1600,
+    "elapsed_ms": 5579,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [
+      "U3.4",
+      "U3.5"
+    ],
+    "declared": [
+      "U3.13",
+      "U3.14",
+      "U3.38",
+      "U3.39",
+      "U3.4",
+      "U3.5"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_L": [
+        "R8.1"
+      ],
+      "LED_R": [
+        "R10.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_L": [
+          "R8.1"
+        ],
+        "LED_R": [
+          "R10.1"
+        ]
+      },
+      "issues": [
+        "U3.4 声明了用途，实际未接线",
+        "U3.5 声明了用途，实际未接线"
+      ]
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "holdout",
+    "arm": "default",
+    "trial": 2,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 10738,
+    "output_tokens": 2044,
+    "elapsed_ms": 6078,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U3.4",
+      "U3.5",
+      "U3.38",
+      "U3.39",
+      "U3.13",
+      "U3.14"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "holdout",
+    "arm": "inline",
+    "trial": 1,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 11004,
+    "output_tokens": 1711,
+    "elapsed_ms": 4578,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U3.4",
+      "U3.5",
+      "U3.13",
+      "U3.14",
+      "U3.38",
+      "U3.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "holdout",
+    "arm": "inline",
+    "trial": 2,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 11004,
+    "output_tokens": 1709,
+    "elapsed_ms": 5422,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U3.4",
+      "U3.5",
+      "U3.6",
+      "U3.7",
+      "U3.13",
+      "U3.14"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "holdout",
+    "arm": "packed",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10841,
+    "output_tokens": 1600,
+    "elapsed_ms": 5438,
+    "additions": 0,
+    "binding_errors": [],
+    "error": "ValueError:原理图索引旁的引线放不下这些网名，请为每条网使用简洁唯一的名称并在全部端点同步修改，不能截断或合并不同网络：LED_LEFT_CTRL、LED_RIGHT_CTRL"
+  },
+  {
+    "case": "holdout",
+    "arm": "packed",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10841,
+    "output_tokens": 1618,
+    "elapsed_ms": 5469,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U3.13",
+      "U3.14",
+      "U3.38",
+      "U3.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_L_CTRL": [
+        "R8.1"
+      ],
+      "LED_R_CTRL": [
+        "R10.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_L_CTRL": [
+          "R8.1"
+        ],
+        "LED_R_CTRL": [
+          "R10.1"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "holdout",
+    "arm": "split",
+    "trial": 1,
+    "clean": true,
+    "calls_count": 2,
+    "input_tokens": 12958,
+    "output_tokens": 1735,
+    "elapsed_ms": 6030,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U3.4",
+      "U3.5",
+      "U3.6",
+      "U3.7",
+      "U3.13",
+      "U3.14"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "holdout",
+    "arm": "split",
+    "trial": 2,
+    "clean": true,
+    "calls_count": 2,
+    "input_tokens": 12961,
+    "output_tokens": 1767,
+    "elapsed_ms": 6015,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U3.13",
+      "U3.14",
+      "U3.4",
+      "U3.5",
+      "U3.6",
+      "U3.7"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-1",
+    "arm": "default",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10395,
+    "output_tokens": 2099,
+    "elapsed_ms": 5859,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [
+      "U1.4",
+      "U1.5"
+    ],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.27",
+      "U1.15",
+      "U1.4",
+      "U1.5"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_R": [
+        "D1.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_R": [
+          "D1.1"
+        ]
+      },
+      "issues": [
+        "U1.4 声明了用途，实际未接线",
+        "U1.5 声明了用途，实际未接线",
+        "SW3无来自主控固件信号的非供电路径"
+      ]
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-1",
+    "arm": "default",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10395,
+    "output_tokens": 1644,
+    "elapsed_ms": 4921,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_RED_A": [
+        "D1.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_RED_A": [
+          "D1.1"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-1",
+    "arm": "inline",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10661,
+    "output_tokens": 1341,
+    "elapsed_ms": 4156,
+    "additions": 0,
+    "binding_errors": [
+      [
+        "U1.4",
+        "LED_RED_CTRL",
+        "NC",
+        true
+      ]
+    ],
+    "unconnected_signals": [
+      "U1.4"
+    ],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.39",
+      "U1.4"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_RED_CTRL": [
+        "R8.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_RED_CTRL": [
+          "R8.1"
+        ]
+      },
+      "issues": [
+        "U1.4 声明了用途，实际未接线"
+      ]
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-1",
+    "arm": "inline",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10661,
+    "output_tokens": 1543,
+    "elapsed_ms": 5375,
+    "additions": 0,
+    "binding_errors": [
+      [
+        "U1.4",
+        "LED_RED_CTRL",
+        "NC",
+        true
+      ]
+    ],
+    "unconnected_signals": [
+      "U1.4"
+    ],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.39",
+      "U1.4"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_RED_CTRL": [
+        "R8.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_RED_CTRL": [
+          "R8.1"
+        ]
+      },
+      "issues": [
+        "U1.4 声明了用途，实际未接线"
+      ]
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-1",
+    "arm": "packed",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10498,
+    "output_tokens": 1251,
+    "elapsed_ms": 4454,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_RED_A": [
+        "D1.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_RED_A": [
+          "D1.1"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-1",
+    "arm": "packed",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10498,
+    "output_tokens": 1349,
+    "elapsed_ms": 4891,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_RED_A": [
+        "D1.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_RED_A": [
+          "D1.1"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-1",
+    "arm": "split",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 2,
+    "input_tokens": 12426,
+    "output_tokens": 1433,
+    "elapsed_ms": 5391,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.4",
+      "U1.5"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_RED_K": [
+        "D1.2"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_RED_K": [
+          "D1.2"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-1",
+    "arm": "split",
+    "trial": 2,
+    "clean": true,
+    "calls_count": 2,
+    "input_tokens": 12427,
+    "output_tokens": 1359,
+    "elapsed_ms": 5500,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.6",
+      "U1.7"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-2",
+    "arm": "default",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10374,
+    "output_tokens": 1710,
+    "elapsed_ms": 5578,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [
+      "U1.4"
+    ],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.39",
+      "U1.4"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_CTRL": [
+        "R8.2"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_CTRL": [
+          "R8.2"
+        ]
+      },
+      "issues": [
+        "U1.4 声明了用途，实际未接线"
+      ]
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-2",
+    "arm": "default",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10374,
+    "output_tokens": 1306,
+    "elapsed_ms": 4406,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [
+      "U1.4"
+    ],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.39",
+      "U1.4"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_R": [
+        "D1.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_R": [
+          "D1.1"
+        ]
+      },
+      "issues": [
+        "U1.4 声明了用途，实际未接线"
+      ]
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-2",
+    "arm": "inline",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10640,
+    "output_tokens": 1408,
+    "elapsed_ms": 4328,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_K": [
+        "D1.2"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_K": [
+          "D1.2"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-2",
+    "arm": "inline",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10640,
+    "output_tokens": 1479,
+    "elapsed_ms": 5157,
+    "additions": 0,
+    "binding_errors": [
+      "bad or missing allocation"
+    ],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.39",
+      "U1.27"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_RED_A": [
+        "D1.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_RED_A": [
+          "D1.1"
+        ]
+      },
+      "issues": [
+        "SW3无来自主控固件信号的非供电路径"
+      ]
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-2",
+    "arm": "packed",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10477,
+    "output_tokens": 1305,
+    "elapsed_ms": 4766,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_RED_A": [
+        "D1.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_RED_A": [
+          "D1.1"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-2",
+    "arm": "packed",
+    "trial": 2,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 10477,
+    "output_tokens": 1333,
+    "elapsed_ms": 4875,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-2",
+    "arm": "split",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 2,
+    "input_tokens": 12390,
+    "output_tokens": 1533,
+    "elapsed_ms": 6547,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.4",
+      "U1.27",
+      "U1.15"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_R": [
+        "D1.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_R": [
+          "D1.1"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-2",
+    "arm": "split",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 1889,
+    "output_tokens": 61,
+    "elapsed_ms": 781,
+    "error": "no_valid_bindings"
+  },
+  {
+    "case": "lamp-explicit",
+    "arm": "default",
+    "trial": 1,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 10497,
+    "output_tokens": 1220,
+    "elapsed_ms": 3969,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-explicit",
+    "arm": "default",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10497,
+    "output_tokens": 1351,
+    "elapsed_ms": 4719,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_K": [
+        "LED1.2"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_K": [
+          "LED1.2"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-explicit",
+    "arm": "inline",
+    "trial": 1,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10763,
+    "output_tokens": 1401,
+    "elapsed_ms": 4813,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_A": [
+        "LED1.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_A": [
+          "LED1.1"
+        ]
+      }
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-explicit",
+    "arm": "inline",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 10763,
+    "output_tokens": 1352,
+    "elapsed_ms": 4422,
+    "additions": 0,
+    "binding_errors": [
+      [
+        "U1.4",
+        "LED_CTRL",
+        "NC",
+        true
+      ]
+    ],
+    "unconnected_signals": [
+      "U1.4"
+    ],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.39",
+      "U1.4"
+    ],
+    "missing_declarations": [],
+    "single_nets": {
+      "LED_K": [
+        "LED1.2"
+      ],
+      "LED_CTRL": [
+        "R9.1"
+      ]
+    },
+    "screen": {
+      "single_nets": {
+        "LED_K": [
+          "LED1.2"
+        ],
+        "LED_CTRL": [
+          "R9.1"
+        ]
+      },
+      "issues": [
+        "U1.4 声明了用途，实际未接线"
+      ]
+    },
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-explicit",
+    "arm": "packed",
+    "trial": 1,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 10600,
+    "output_tokens": 1372,
+    "elapsed_ms": 4953,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-explicit",
+    "arm": "packed",
+    "trial": 2,
+    "clean": true,
+    "calls_count": 1,
+    "input_tokens": 10600,
+    "output_tokens": 1289,
+    "elapsed_ms": 4719,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.38",
+      "U1.39"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-explicit",
+    "arm": "split",
+    "trial": 1,
+    "clean": true,
+    "calls_count": 2,
+    "input_tokens": 12613,
+    "output_tokens": 1420,
+    "elapsed_ms": 5359,
+    "additions": 0,
+    "binding_errors": [],
+    "unconnected_signals": [],
+    "declared": [
+      "U1.13",
+      "U1.14",
+      "U1.4",
+      "U1.5"
+    ],
+    "missing_declarations": [],
+    "single_nets": {},
+    "screen": {},
+    "pending": 2,
+    "groups": []
+  },
+  {
+    "case": "lamp-explicit",
+    "arm": "split",
+    "trial": 2,
+    "clean": false,
+    "calls_count": 1,
+    "input_tokens": 1978,
+    "output_tokens": 71,
+    "elapsed_ms": 672,
+    "error": "no_valid_bindings"
+  }
+]

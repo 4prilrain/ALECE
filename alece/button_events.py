@@ -47,6 +47,39 @@ def classify(states, inputs, description):
     direct = bool(_DIRECT.search(text) and _HELD.search(text))
     if len(keys) < 2:
         require(not requested, "需要同时操作的多个独立按键，不能只提供一个")
+        if (
+            re.search(
+                r"(?:松(?:开|手)?|放开|释放|断开).{0,10}(?:熄|灭|关灯|关闭(?:指示)?灯)|"
+                r"release\w*.{0,20}(?:off|dark)|(?:off|dark).{0,24}release|only while (?:pressed|held)",
+                text,
+                re.IGNORECASE,
+            )
+            and re.search(
+                r"(?:按住|按下|闭合).{0,14}(?:亮|点灯|开灯)|only while (?:pressed|held)|(?:press|hold).{0,18}(?:lights? up|turns? on)",
+                text,
+                re.IGNORECASE,
+            )
+            and not re.search(
+                r"切换|翻转|延时|定时|秒|长按|闪烁|不.{0,4}(?:亮|熄|灭|关灯)|toggle|blink|delay|timer|never|not (?:turn|light)",
+                text,
+                re.IGNORECASE,
+            )
+        ):
+            edges = [
+                {(e["key"], e["edge"]): e["target"] for e in s["events"]}
+                for s in states
+            ]
+            key = keys[0]
+            require(
+                not states[0]["lit"] and not any(s["after_ms"] for s in states),
+                "按住亮灯、松开熄灭需要灭灯初态和按键边沿控制",
+            )
+            for i, row in enumerate(edges):
+                require(
+                    states[row.get((key, "press"), i)]["lit"]
+                    and not states[row.get((key, "release"), i)]["lit"],
+                    f"状态 {i} 的 {key} 必须按下亮灯、松开熄灭",
+                )
         return "priority"
     require(
         not _TOO_PRECISE.search(text), "动作表无法证明按下时间窗，不能用同轮采样代替"

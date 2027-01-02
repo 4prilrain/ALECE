@@ -1,6 +1,8 @@
 """Open hardware decisions. Planning never selects a backend or authorizes CAD."""
 
 import re
+from copy import deepcopy
+from threading import Lock
 
 from . import (
     board_modules,
@@ -445,7 +447,39 @@ def explain_conflict(context, exc):
         )
 
 
-def choose(text, plan, provider, previous=None):
+class ChoiceCache:
+    """One workbench only. Never cache inspections, review or execution authority."""
+
+    def __init__(self):
+        self._lock = Lock()
+        self._items = {}
+
+    def key(self, context, provider, scope):
+        from .workflow import fingerprint
+
+        target = providers.target_for(provider)  # No credentials in a Target.
+        return fingerprint(
+            context, provider, vars(target), scope, modes.active.get(), PROMPT, CHOICE
+        )
+
+    def recall(self, key, context):
+        with self._lock:
+            raw = deepcopy(self._items.get(key))
+        if raw is not None:
+            try:
+                return check_choice(context, raw)
+            except (ValueError, KeyError, TypeError):
+                return None
+
+    def remember(self, key, raw):
+        with self._lock:
+            self._items.pop(key, None)
+            self._items[key] = deepcopy(raw)
+            if len(self._items) > 32:
+                self._items.pop(next(iter(self._items)))
+
+
+def choose(text, plan, provider, previous=None, *, cache=None, scope=None, reuse=None):
     context = {
         "description": text,
         "functions": plan["blocks"],
@@ -492,13 +526,22 @@ def choose(text, plan, provider, previous=None):
         context["previous"] = selected
     context["power_review"] = power_intent.selection(text, selected)
     context["input_review"] = input_review(text)
-    if scope := interaction_program.indication_scope(text):
-        context["indication_scope"] = scope
+    if indication := interaction_program.indication_scope(text):
+        context["indication_scope"] = indication
+    if cache is not None:
+        key = cache.key(context, provider, scope)
+        if existing := cache.recall(key, context):
+            if reuse is not None:
+                reuse.append("需求和功能草案一致，已重新校验并复用本次会话的硬件选择。")
+            return existing
     for attempt, raw in providers.proposals(
         provider, context, prompt=PROMPT, schema=CHOICE, name="hardware_architecture"
     ):
         try:
-            return check_choice(context, raw)
+            chosen = check_choice(context, raw)
+            if cache is not None and not attempt:
+                cache.remember(key, raw)
+            return chosen
         except ValueError as exc:
             if attempt:
                 raise

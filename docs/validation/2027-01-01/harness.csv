@@ -1,0 +1,73 @@
+case,trial,mode,sample,outcome,reason,calls,plan_requests,extract_requests,wall_s,physical_order,header,components
+harness-conflict-pro-01,1,pro,conflict,clarify,conflicting_pin,0,0,0,0.016,,,
+harness-conflict-pro-02,2,pro,conflict,clarify,conflicting_pin,0,0,0,0.016,,,
+harness-conflict-pro-03,3,pro,conflict,clarify,conflicting_pin,0,0,0,0.016,,,
+harness-conflict-standard-01,1,standard,conflict,clarify,conflicting_pin,0,0,0,0.0,,,
+harness-conflict-standard-02,2,standard,conflict,clarify,conflicting_pin,0,0,0,0.0,,,
+harness-conflict-standard-03,3,standard,conflict,clarify,conflicting_pin,0,0,0,0.0,,,
+harness-conflict-super-01,1,super,conflict,clarify,conflicting_pin,0,0,0,0.016,,,
+harness-conflict-super-02,2,super,conflict,clarify,conflicting_pin,0,0,0,0.0,,,
+harness-conflict-super-03,3,super,conflict,clarify,conflicting_pin,0,0,0,0.0,,,
+harness-custom-pro-01,1,pro,custom,preview,,3,1,1,2.468,SW2 GND SW1 V33,OUT:SW2 GND OUT:SW1 V33,R10K:V33:SW1 SW:SW1:GND R10K:V33:SW2 SW:SW2:GND
+harness-custom-pro-02,2,pro,custom,stopped,single_endpoint,3,2,1,3.562,,,
+harness-custom-pro-03,3,pro,custom,stopped,single_endpoint,3,2,1,3.641,,,
+harness-custom-standard-01,1,standard,custom,stopped,single_endpoint,2,2,0,2.438,,,
+harness-custom-standard-02,2,standard,custom,preview,,2,1,0,1.703,SW2 GND SW1 V33,OUT:SW2O GND OUT:SW1O V33,SW:SW1O:GND R10K:SW1O:V33 SW:SW2O:GND R10K:SW2O:V33
+harness-custom-standard-03,3,standard,custom,preview,,2,1,0,1.75,SW2 GND SW1 V33,OUT:Q2 GND OUT:Q1 V33,SW:Q1:GND R10K:V33:Q1 SW:Q2:GND R10K:V33:Q2
+harness-custom-super-01,1,super,custom,preview,,4,2,1,3.75,SW2 GND SW1 V33,OUT:SW2_OUT GND OUT:SW1_OUT V33,SW:SW1_OUT:GND SW:SW2_OUT:GND R10K:V33:SW1_OUT R10K:V33:SW2_OUT
+harness-custom-super-02,2,super,custom,stopped,net_name,3,2,1,3.578,,,
+harness-custom-super-03,3,super,custom,preview,,3,1,1,2.672,SW2 GND SW1 V33,OUT:Q2 GND OUT:Q1 V33,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-free-pro-01,1,pro,free,stopped,net_name,2,2,0,2.891,,,
+harness-free-pro-02,2,pro,free,preview,,3,2,0,3.469,V33 GND SW1 SW2,V33 GND OUT:B1_N OUT:B2_N,R10K:V33:B1_N SW:B1_N:GND R10K:V33:B2_N SW:B2_N:GND
+harness-free-pro-03,3,pro,free,preview,,2,1,0,1.687,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-free-standard-01,1,standard,free,preview,,2,1,0,2.157,GND V33 SW1 SW2,GND V33 OUT:Y1 OUT:Y2,SW:Y1:GND R10K:V33:Y1 SW:Y2:GND R10K:V33:Y2
+harness-free-standard-02,2,standard,free,preview,,2,1,0,2.484,V33 GND SW1 SW2,V33 GND OUT:BTN1 OUT:BTN2,SW:BTN1:GND R10K:V33:BTN1 SW:BTN2:GND R10K:V33:BTN2
+harness-free-standard-03,3,standard,free,preview,,2,1,0,1.641,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,SW:Q1:GND R10K:V33:Q1 SW:Q2:GND R10K:V33:Q2
+harness-free-super-01,1,super,free,stopped,net_name,2,2,0,2.547,,,
+harness-free-super-02,2,super,free,preview,,2,1,0,2.078,V33 GND SW1 SW2,V33 GND OUT:KEY1 OUT:KEY2,R10K:V33:KEY1 R10K:V33:KEY2 SW:KEY1:GND SW:KEY2:GND
+harness-free-super-03,3,super,free,preview,,2,1,0,1.672,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-named-pro-01,1,pro,named,preview,,2,1,0,1.609,V33 GND SW1 SW2,V33 GND OUT:K1 OUT:K2,R10K:V33:K1 R10K:V33:K2 SW:K1:GND SW:K2:GND
+harness-named-pro-02,2,pro,named,preview,,2,1,0,1.922,V33 GND SW1 SW2,V33 GND OUT:SW1 OUT:SW2,SW:SW1:GND R10K:V33:SW1 SW:SW2:GND R10K:V33:SW2
+harness-named-pro-03,3,pro,named,preview,,3,2,0,3.266,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,SW:GND:Q1 R10K:Q1:V33 SW:GND:Q2 R10K:Q2:V33
+harness-named-standard-01,1,standard,named,preview,,2,1,0,2.187,V33 GND SW1 SW2,V33 GND OUT:SW1 OUT:SW2,SW:SW1:GND SW:SW2:GND R10K:V33:SW1 R10K:V33:SW2
+harness-named-standard-02,2,standard,named,preview,,2,1,0,2.437,V33 GND SW1 SW2,V33 GND OUT:SW1 OUT:SW2,R10K:V33:SW1 SW:SW1:GND R10K:V33:SW2 SW:SW2:GND
+harness-named-standard-03,3,standard,named,preview,,2,1,0,1.875,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,R10K:Q1:V33 SW:Q1:GND R10K:Q2:V33 SW:Q2:GND
+harness-named-super-01,1,super,named,preview,,2,1,0,1.594,V33 GND SW1 SW2,V33 GND OUT:SW1 OUT:SW2,R10K:V33:SW1 SW:SW1:GND R10K:V33:SW2 SW:SW2:GND
+harness-named-super-02,2,super,named,preview,,2,1,0,1.859,V33 GND SW1 SW2,V33 GND OUT:SW1 OUT:SW2,R10K:V33:SW1 SW:SW1:GND R10K:V33:SW2 SW:SW2:GND
+harness-named-super-03,3,super,named,preview,,2,1,0,2.046,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-partial-pro-01,1,pro,partial,preview,,3,1,1,2.593,GND SW1 SW2 V33,GND OUT:A OUT:B V33,R10K:V33:A SW:A:GND R10K:V33:B SW:B:GND
+harness-partial-pro-02,2,pro,partial,stopped,independent_review,3,1,1,3.328,,,
+harness-partial-pro-03,3,pro,partial,preview,,3,1,1,2.531,SW1 V33 SW2 GND,OUT:Q1 V33 OUT:Q2 GND,R10K:V33:Q1 R10K:V33:Q2 SW:Q1:GND SW:Q2:GND
+harness-partial-standard-01,1,standard,partial,stopped,single_endpoint,2,2,0,2.485,,,
+harness-partial-standard-02,2,standard,partial,preview,,2,1,0,1.781,V33 GND SW2 SW1,V33 GND OUT:SW2 OUT:SW1,R10K:V33:SW1 SW:SW1:GND R10K:V33:SW2 SW:SW2:GND
+harness-partial-standard-03,3,standard,partial,preview,,2,1,0,1.922,V33 GND SW2 SW1,V33 GND OUT:Q2 OUT:Q1,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-partial-super-01,1,super,partial,preview,,3,1,1,2.281,V33 GND SW2 SW1,V33 GND OUT:SW2 OUT:SW1,SW:SW1:GND R10K:V33:SW1 SW:SW2:GND R10K:V33:SW2
+harness-partial-super-02,2,super,partial,preview,,3,1,1,2.109,V33 GND SW2 SW1,V33 GND OUT:SW2O OUT:SW1O,R10K:V33:SW1O SW:SW1O:GND R10K:V33:SW2O SW:SW2O:GND
+harness-partial-super-03,3,super,partial,stopped,schema,2,1,1,2.094,,,
+harness-reverse-pro-01,1,pro,reverse,preview,,2,1,0,1.719,V33 GND SW2 SW1,V33 GND OUT:B_SW2 OUT:A_SW1,R10K:V33:A_SW1 SW:A_SW1:GND R10K:V33:B_SW2 SW:B_SW2:GND
+harness-reverse-pro-02,2,pro,reverse,preview,,3,2,0,3.734,V33 GND SW2 SW1,V33 GND OUT:SW2 OUT:SW1,SW:SW1:GND R10K:SW1:V33 SW:SW2:GND R10K:SW2:V33
+harness-reverse-pro-03,3,pro,reverse,preview,,2,1,0,1.719,V33 GND SW2 SW1,V33 GND OUT:Q2 OUT:Q1,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-reverse-standard-01,1,standard,reverse,stopped,single_endpoint,2,2,0,2.484,,,
+harness-reverse-standard-02,2,standard,reverse,preview,,2,1,0,1.985,V33 GND SW2 SW1,V33 GND OUT:SW2OUT OUT:SW1OUT,SW:SW1OUT:GND R10K:V33:SW1OUT SW:SW2OUT:GND R10K:V33:SW2OUT
+harness-reverse-standard-03,3,standard,reverse,preview,,2,1,0,1.859,V33 GND SW2 SW1,V33 GND OUT:Q2 OUT:Q1,SW:Q1:GND SW:Q2:GND R10K:Q1:V33 R10K:Q2:V33
+harness-reverse-super-01,1,super,reverse,preview,,2,1,0,1.828,V33 GND SW2 SW1,V33 GND OUT:OUT2 OUT:OUT1,SW:OUT1:GND R10K:V33:OUT1 SW:OUT2:GND R10K:V33:OUT2
+harness-reverse-super-02,2,super,reverse,preview,,2,1,0,2.422,V33 GND SW2 SW1,V33 GND OUT:SW2 OUT:SW1,SW:SW1:GND R10K:SW1:V33 SW:SW2:GND R10K:SW2:V33
+harness-reverse-super-03,3,super,reverse,preview,,2,1,0,1.922,V33 GND SW2 SW1,V33 GND OUT:Q2 OUT:Q1,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-conflict-pro-04,4,pro,conflict,clarify,conflicting_pin,0,0,0,0.0,,,
+harness-conflict-standard-04,4,standard,conflict,clarify,conflicting_pin,0,0,0,0.0,,,
+harness-conflict-super-04,4,super,conflict,clarify,conflicting_pin,0,0,0,0.016,,,
+harness-custom-pro-04,4,pro,custom,preview,,4,2,1,4.469,SW2 GND SW1 V33,OUT:Q2 GND OUT:Q1 V33,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-custom-standard-04,4,standard,custom,preview,,2,1,0,1.641,SW2 GND SW1 V33,OUT:Q2 GND OUT:Q1 V33,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-custom-super-04,4,super,custom,preview,,3,1,1,2.859,SW2 GND SW1 V33,OUT:Q2 GND OUT:Q1 V33,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-free-pro-04,4,pro,free,preview,,2,1,0,2.234,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-free-standard-04,4,standard,free,preview,,2,1,0,1.672,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-free-super-04,4,super,free,preview,,2,1,0,1.437,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-named-pro-04,4,pro,named,preview,,2,1,0,2.062,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-named-standard-04,4,standard,named,preview,,2,1,0,2.0,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-named-super-04,4,super,named,preview,,2,1,0,1.781,V33 GND SW1 SW2,V33 GND OUT:Q1 OUT:Q2,R10K:V33:Q1 SW:Q1:GND R10K:V33:Q2 SW:Q2:GND
+harness-partial-pro-04,4,pro,partial,preview,,4,2,1,3.735,V33 SW1 SW2 GND,V33 OUT:Q1 OUT:Q2 GND,SW:Q1:GND SW:Q2:GND R10K:Q1:V33 R10K:Q2:V33
+harness-partial-standard-04,4,standard,partial,preview,,2,1,0,2.172,V33 GND SW2 SW1,V33 GND OUT:Q2 OUT:Q1,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-partial-super-04,4,super,partial,preview,,3,1,1,2.235,V33 GND SW2 SW1,V33 GND OUT:Q2 OUT:Q1,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-reverse-pro-04,4,pro,reverse,preview,,2,1,0,1.765,V33 GND SW2 SW1,V33 GND OUT:Q2 OUT:Q1,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-reverse-standard-04,4,standard,reverse,preview,,2,1,0,1.687,V33 GND SW2 SW1,V33 GND OUT:Q2 OUT:Q1,SW:Q1:GND R10K:Q1:V33 SW:Q2:GND R10K:Q2:V33
+harness-reverse-super-04,4,super,reverse,preview,,2,1,0,1.812,V33 GND SW2 SW1,V33 GND OUT:Q2 OUT:Q1,SW:Q1:GND R10K:V33:Q1 SW:Q2:GND R10K:V33:Q2

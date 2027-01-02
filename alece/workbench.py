@@ -11,7 +11,7 @@ import time
 import webbrowser
 from base64 import b64encode
 from contextlib import contextmanager, nullcontext
-from contextvars import Context, copy_context
+from contextvars import Context, ContextVar, copy_context
 from copy import deepcopy
 from datetime import datetime
 from functools import wraps
@@ -49,6 +49,7 @@ from . import (
     modes,
     modules,
     optional_outputs,
+    part_selection,
     parts,
     pcb_changes,
     pcb_import,
@@ -207,6 +208,10 @@ def installed(options):
         local_tools.paths.reset(token)
 
 
+# Snapshot the same non-secret preferences for selection, caching and permissions.
+_active_preferences = ContextVar("active_preferences")
+
+
 def design_action(fn):
     """Snapshot one policy and tool installation across all nested design steps."""
     params = signature(fn)
@@ -231,7 +236,9 @@ def design_action(fn):
         with (
             installed(prefs["options"]),
             controllers.use(prefs["options"]["controllers"]),
-            component_preferences.use(prefs["options"]["components"]),
+            component_preferences.use(
+                prefs["options"]["components"], prefs.get("part_selections", ())
+            ),
             knowledge.sources(prefs["options"]["general"]["third_party"]),
         ):
             token = modes.active.set(
@@ -243,9 +250,13 @@ def design_action(fn):
                     ],
                 }
             )
+            snapshot = _active_preferences.set(
+                (mode, prefs["options"], prefs.get("part_selections", ()))
+            )
             try:
                 return fn(*bound.args, **bound.kwargs)
             finally:
+                _active_preferences.reset(snapshot)
                 modes.active.reset(token)
 
     return run
@@ -258,6 +269,14 @@ def describe(prefs):
     }
     prefs["part_aliases"] = controllers.ALIASES
     prefs["component_catalog"] = component_preferences.catalog()
+    prefs["selected_parts"] = {
+        r["model"]: {
+            **part_selection.evidence(r["category"], r["model"]),
+            "checked": r["checked"],
+            "category": r["category"],
+        }
+        for r in prefs.pop("part_selections", [])
+    }
     prefs["controller_limit"] = controllers.LIMIT
     prefs["primary_sources"] = primary_sources.documents()
     prefs["output_defaults"] = {
@@ -354,6 +373,8 @@ class Desk:
         self.concepts = {}
         # Per-draft, bounded, ephemeral. Never part of the signed project.
         self.selection_history = {}
+        self.part_offers = {}
+        self.hardware_choices = hardware_design.ChoiceCache()
         self.choice_hints = {}
         self.system_records = {}
 
@@ -464,11 +485,31 @@ class Desk:
         remove=None,
         discard=None,
         options=None,
+        selection_tickets=None,
     ):
+        tickets = [] if selection_tickets is None else selection_tickets
+        if (
+            type(tickets) is not list
+            or len(tickets) > 32
+            or any(type(t) is not str for t in tickets)
+            or len(set(tickets)) != len(tickets)
+        ):
+            raise Notice("选型凭据无效。")
         try:
-            prefs = self.settings.update(
-                mode, provider, remember, form, remove, options
-            )
+            with self.lock:
+                if any(t not in self.part_offers for t in tickets):
+                    raise Notice("选型结果已过期，请重新选型。")
+                prefs = self.settings.update(
+                    mode,
+                    provider,
+                    remember,
+                    form,
+                    remove,
+                    options,
+                    adoptions=[self.part_offers[t] for t in tickets],
+                )
+                for t in tickets:
+                    del self.part_offers[t]
         except ConfigError as err:
             raise Notice(str(err)) from None
         except OSError:
@@ -793,7 +834,7 @@ class Desk:
             raise Notice(
                 "这是执行指令，不是新需求。请使用当前方案的预览或确认按钮。未请求模型。"
             )
-        evidence, corrections, calls = [], [], []
+        evidence, corrections, calls, reuse = [], [], [], []
         selection = auto_proposal = design_note = None
         try:
             with (
@@ -849,8 +890,15 @@ class Desk:
                     and not alignment(card)["blocked"]
                 ):
                     try:
+                        mode, options, _ = _active_preferences.get()
                         hardware = product.decide(
-                            card["description"], plan, provider, previous_hardware
+                            card["description"],
+                            plan,
+                            provider,
+                            previous_hardware,
+                            cache=None if recheck or revise else self.hardware_choices,
+                            scope=fingerprint(mode, options),
+                            reuse=reuse,
                         )
                         card = {**card, "hardware": hardware}
                         if product.adapter(hardware):
@@ -1024,6 +1072,7 @@ class Desk:
         if work_mode in ("pro", "super"):
             out["run"] = {
                 "corrections": corrections,
+                **({"hardware_reuse": reuse[0]} if reuse else {}),
                 "calls": [
                     {
                         k: c[k]
@@ -1322,6 +1371,73 @@ class Desk:
         }
 
     @design_action
+    def select_parts(
+        self, category, text, provider=None, expand=False, work_mode=None, refresh=False
+    ):
+        """Standalone selection. Offers can only add preferences, never authorize drawing."""
+        if not modes.permitted("parts"):
+            raise Notice("当前工作模式未允许查库。")
+        if (
+            category not in part_selection.CATEGORIES
+            or type(expand) is not bool
+            or type(refresh) is not bool
+        ):
+            raise Notice("请检查选型分类和查询方式。")
+        try:
+            text = part_selection.words(text, 240)
+            policy = modes.active.get()
+            mode, options, records = _active_preferences.get()
+            key = part_selection.query_key(category, text, policy)
+            version = part_selection.version(mode, options)
+            if (
+                not expand
+                and not refresh
+                and (item := part_selection.reuse(records, category, key, text))
+            ):
+                return {"reused": True, "items": [item], "calls": []}
+            if not provider:
+                raise Notice("请先选择用于选型与复核的模型。")
+            if not has_eda():
+                raise Notice("未找到嘉立创 EDA 专业版 CLI。")
+
+            def lookup(batch):
+                with writer(self.projects):
+                    return parts.lookup(
+                        self.projects.parent / "part-lookups", batch, system=True
+                    )
+
+            with (
+                self._connection(provider),
+                providers.time_budget(provider, 100),
+                self._track(
+                    None, work_mode, local=providers.target_for(provider).local
+                ),
+                providers.measure() as calls,
+            ):
+                items = part_selection.select(provider, category, text, expand, lookup)
+            with self.lock:
+                for item in items:
+                    if item["gaps"]:
+                        continue
+                    ticket = secrets.token_hex(16)
+                    self.part_offers[ticket] = (
+                        version,
+                        part_selection.receipt(category, key, item),
+                    )
+                    item["selection_ticket"] = ticket
+                while len(self.part_offers) > 64:
+                    self.part_offers.pop(next(iter(self.part_offers)))
+            return {"reused": False, "items": items, "calls": calls}
+        except providers.ProviderError as exc:
+            raise Notice(
+                PROVIDER_NOTICES.get(exc.reason, "选型或复核未完成，未修改优选库。")
+            ) from None
+        except (ValueError, ConfigError) as exc:
+            raise Notice(str(exc)) from None
+        except (OSError, RuntimeError, KeyError, TypeError, AttributeError):
+            raise Notice("器件回读未完成，未修改优选库。") from None
+
+    @design_action
     def plan_design(self, source, provider):
         """One user grant: select, check, correct and return a manual preview only."""
         if (
@@ -1373,7 +1489,8 @@ class Desk:
 
         design = {"status": "incomplete", "order_ready": False, "diagnostics": []}
         try:
-            system_design.synthesize(card, provider, lookup, design)
+            with providers.measure() as system_calls:
+                system_design.synthesize(card, provider, lookup, design)
         except providers.ProviderError as exc:
             design["diagnostics"].append("provider:" + exc.reason)
         except RequestLimit:
@@ -1398,6 +1515,7 @@ class Desk:
         )
         return {
             "system_design": design,
+            "design_calls": system_calls,
             "message": message,
             "save_key": self._remember(
                 {**outline, "hardware": card["hardware"]}, system=design
@@ -3619,6 +3737,7 @@ ROUTES = {
         "outline_from_words",
         "save_brief",
         "find_parts",
+        "select_parts",
         "plan_design",
         "check_io",
         "plan_wiring",

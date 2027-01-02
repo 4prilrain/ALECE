@@ -1,0 +1,6 @@
+case,pin,before,compiled,final
+board-lamp-explicit-pro-02,D1.1,LED_RED_A,N3V3,N3V3
+boards-holdout-pro-03,U3.16,IO46_BOOT,NC,NC
+boards-lamp-explicit-pro-03,D1.1,LED_A,N3V3,N3V3
+review-holdout-02,D1.1,LED_1_A,LED_1,LED_1
+review-holdout-02,D2.1,LED_2_A,LED_2,LED_2

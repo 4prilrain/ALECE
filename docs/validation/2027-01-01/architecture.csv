@@ -1,0 +1,10 @@
+case,mode,different_preferences,same_words,same_blocks,calls,reused,wall_s,mpn
+architecture-changed-01,pro,False,False,True,1,False,1.672,ESP32-S3-WROOM-1-N16R8
+architecture-changed-02,pro,False,False,True,1,False,1.86,ESP32-S3-WROOM-1-N16R8
+architecture-first-01,pro,False,True,True,1,False,1.312,ESP32-S3-WROOM-1-N16R8
+architecture-first-02,pro,False,True,True,1,False,2.093,ESP32-S3-WROOM-1-N16R8
+architecture-preferences-02,pro,True,True,True,1,False,1.516,ESP32-S3-WROOM-1-N16R8
+architecture-same-01,pro,False,True,True,0,True,0.016,ESP32-S3-WROOM-1-N16R8
+architecture-same-02,pro,False,True,True,0,True,0.0,ESP32-S3-WROOM-1-N16R8
+architecture-super-01,super,False,True,True,1,False,2.093,ESP32-S3-WROOM-1-N16R8
+architecture-super-02,super,False,True,True,1,False,2.312,ESP32-S3-WROOM-1-N16R8

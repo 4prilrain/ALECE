@@ -1,0 +1,13 @@
+case,sample,mode,wall_s,preview_calls,design_calls,pin_requests,batches,devices,nets,review,pin_edits,pulls,status,order_ready,recompile
+board-audio-super-01,audio,super,57.047,3,4,1,2,38,28,reviewed,0,0,incomplete,False,ok
+board-holdout-pro-01,holdout,pro,5.203,2,0,0,0,0,,,0,0,outline_blocked,,
+board-holdout-pro-02,holdout,pro,47.0,2,4,1,2,25,18,reviewed,0,0,incomplete,False,ok
+board-holdout-super-02,holdout,super,47.015,2,4,1,2,25,18,applied,0,1,incomplete,False,ok
+board-lamp-1-pro-01,lamp-1,pro,47.875,3,3,0,2,21,15,applied,0,1,incomplete,False,ok
+board-lamp-explicit-pro-02,lamp-explicit,pro,43.234,2,3,0,2,21,15,applied,1,1,incomplete,False,ok
+boards-audio-super-03,audio,super,51.281,2,4,1,2,39,28,applied,0,1,incomplete,False,ok
+boards-holdout-pro-03,holdout,pro,45.797,2,4,1,2,26,18,applied,1,0,incomplete,False,ok
+boards-lamp-explicit-pro-03,lamp-explicit,pro,42.844,2,3,0,2,22,15,applied,1,0,incomplete,False,ok
+boards-holdout-super-04,holdout,super,50.797,2,5,1,2,0,,rejected,0,0,review_rejected,False,
+boards-holdout-super-05,holdout,super,41.421,2,4,1,2,29,19,applied,0,1,incomplete,False,ok
+boards-holdout-pro-06,holdout,pro,43.593,2,4,1,2,27,18,applied,0,1,incomplete,False,ok

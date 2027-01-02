@@ -1529,6 +1529,43 @@ def correction_feedback(data, entry):
     return feedback
 
 
+def review_facts(data):
+    """Reconcile the inspected loads and event semantics with competing draft claims."""
+    facts = {}
+    for pin, row in data.get("sample_connections", {}).items():
+        levels = data["required_sample_levels"].get(pin, {})
+        if (
+            row.get("net") == "NC"
+            and row.get("external_loads") == 0
+            and row.get("internal") == levels.get("internal") == "弱下拉"
+            and levels.get("download_level") == 0
+            and levels.get("normal_level") == "0 或 1 均可"
+            and row.get("download_switches")
+        ):
+            facts.setdefault("unloaded_straps", {})[pin] = {
+                "label": levels["label"],
+                "normal": [0, 1],
+                "download": 0,
+                "default": 0,
+                "external_loads": 0,
+                "main_download_keys": row["download_switches"],
+            }
+    if contacts := data.get("open_contacts"):
+        # "active" describes a newly assigned controller GPIO, never an LED pad.
+        facts["passive_contact_fields"] = {pin: {"active": -1} for pin in contacts}
+    states = data.get("program")
+    if states and data.get("state_entries") and not data["local"].get("program_error"):
+        keys = sorted({event["key"] for state in states for event in state["events"]})
+        lights = sorted({lamp for state in states for lamp in state["lit"]})
+        if pairs := button_events.lamp_pairs(states, keys, lights):
+            facts["same_sample"] = {
+                "pairs": pairs,
+                "states": len(states),
+                "execution": button_events.description("combined"),
+            }
+    return facts
+
+
 def request(record, provider, data, entry):
     """Keep costs on failure as well as success, without storing raw HTTP data."""
     props = dict(REVIEW["properties"])
@@ -2578,6 +2615,24 @@ def request(record, provider, data, entry):
                 f"上次有 {len(gaps)} 行没有唯一的单脚依据。逐行重查 "
                 "previous_review.unmatched_pull_evidence。row 和 grouped_fix_rows "
                 "是上一次补件行号和合写的意见行号，从 1 开始。重新判断，完整提交。"
+            )
+    if facts := review_facts(data):
+        message = {**message, "cross_checks": facts}
+        if "unloaded_straps" in facts:
+            prompt += (
+                "\n逐行重算 cross_checks.unloaded_straps。比较 normal 允许集合、download 与无外接负载的 default。"
+                "单独核查主下载键的偏置和瞬时接地。另一脚若默认值已满足两种模式且用户未要求另设操作，"
+                "该脚列 verify，说明如何实测。若确需增加未授权的按键则列 block 并说明依据。不得把没有实施的补件列为 fix。"
+            )
+        if "passive_contact_fields" in facts:
+            prompt += (
+                "\n对 cross_checks.passive_contact_fields 中的外围焊盘提交改线时，changes.active 必须为 -1。"
+                "点亮电平属于主控输出。按实查 A/K 和限流电阻接在哪一侧独立判断通路是否成立。"
+            )
+        if "same_sample" in facts:
+            prompt += (
+                "\ncross_checks.same_sample 为动作表逐状态、逐键、正反顺序试算。核对同轮全部边沿依次生效后的灯位。"
+                "动作表和灯的物理通路分别检查。若事件表保持原样，program 返回 []，无动作变更不得列为 fix。"
             )
     entry.update(
         status="interrupted",
@@ -3815,17 +3870,15 @@ def apply(
             ),
             "找不到已核实的指示灯电源",
         )
-        end = [n for n, v in series["pins"].items() if v == path["net"]]
-        require(
-            len(end) == 1 and old[path["series"] + "." + end[0]] == path["net"],
-            "不能同时改动限流电阻的控制端",
+        series_end = indicator_repair.series_contact(
+            path, terminal, series, chip, old, changed
         )
         contacts[ref] = {
             "pin": terminal,
             "from": old[terminal],
             "to": changed[terminal],
             "series": path["series"],
-            "series_pin": end[0],
+            **series_end,
             "net": path["net"],
             "source": source[1],
             "output": pin,
@@ -4815,6 +4868,58 @@ def resolved_audio_note(links, note):
     ]
 
 
+def corrected_placeholder(record, result, note):
+    """Retire only an isolated placeholder claim with an exact, now wired signal list."""
+    last = record["model_reviews"][-1]
+    if last.get("status") != "applied" or not last.get("compiled"):
+        return []
+    match = re.fullmatch(
+        r"(?:(?P<root>[A-Z]{1,3}\d+)的(?P<roles>[A-Z0-9_/]+)信号在connections中"
+        r"(?:暂未|尚未|未)落到具体物理脚，需按pin_contract\.digital分配后补齐[；;])?"
+        r"(?:当前|原)?(?:signals中的?|主控信号)?\s*"
+        r"(?P<pins>[A-Z]{1,3}\d+\.\d+(?:(?:[、,，~～至-])(?:[A-Z]{1,3}\d+\.)?\d+)*)"
+        r"\s*(?:仅为|暂为|是|为)?(?:待分配|临时)?占位(?:符)?(?:，不能作为最终物理脚)?[。.]*",
+        note,
+        re.IGNORECASE,
+    )
+    if not match:
+        return []
+    declared = {row["pin"] for row in record["wiring_inputs"][-1]["signals"]}
+    old = pins(record["wiring_inputs"][-1])
+    actual = {}
+    for group in re.split("[、,，]", match["pins"].upper()):
+        span = re.fullmatch(r"([A-Z]{1,3}\d+)\.(\d+)(?:[~～至-](?:\1\.)?(\d+))?", group)
+        if not span:
+            return []
+        ref, first, end = span.groups()
+        if match["root"] and ref != match["root"].upper():
+            return []
+        if not 0 < int(first) <= int(end or first) <= 512:
+            return []
+        for n in range(int(first), int(end or first) + 1):
+            pin = f"{ref}.{n}"
+            net = last["compiled"].get(pin)
+            if (
+                pin in actual
+                or pin not in declared
+                or old.get(pin) != "NC"
+                or not net
+                or net == "NC"
+                or pin in result["unused"]
+                or result["devices"].get(ref, {}).get("pins", {}).get(str(n)) != net
+                or result["signals"].get(pin, {}).get("net") != net
+            ):
+                return []
+            actual[pin] = net
+    if match["roles"] and not all(
+        any(net == role or net.startswith(role + "_") for net in actual.values())
+        for role in match["roles"].upper().split("/")
+    ):
+        return []
+    wiring = "、".join(f"{pin}={net}" for pin, net in actual.items())
+    return [f"复核后已按物理脚接线 {wiring}。固件与实板功能待验证。"]
+
+
 def corrected_open_list(record, result, note):
     """Replace an explicit stale NC list only when every named pad is accounted for."""
     last = record["model_reviews"][-1]
@@ -5068,6 +5173,7 @@ def reconcile(record, result, parts, notes, audit):
             actual.extend(service_review.download_note(wired, note))
         actual.extend(resolved_audio_note(audio_links, note))
         actual.extend(corrected_open_list(record, result, note))
+        actual.extend(corrected_placeholder(record, result, note))
         if last["status"] == "applied" and last.get("declared_io"):
             actual.extend(
                 declared_io.corrected(

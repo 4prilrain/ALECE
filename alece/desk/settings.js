@@ -214,6 +214,7 @@ function settings(forDesign = false, page = "models", initialMode = modeId) {
   setup = {
     ...structuredClone(prefs.options),
     mode: initialMode,
+    adoptions: new Map(),
     detected: { ...prefs.detected },
   };
   const tabs = Object.entries(tabNames());
@@ -452,6 +453,10 @@ function modePane() {
         : ""
     }
     <p class="mode-intro">${policyDetail(current)}</p>
+    ${["pro", "super"].includes(base) ? `<p class="mode-intro">${tr(
+      "复杂按键线束可单独提取脚序。多键、音频或多总线整机可在查库后分配主控引脚。两项都使用当前模型，额度不足时优先接线和独立复核。",
+      "A specialist can extract complex switch pinouts or allocate controller pins for multiple controls, audio or buses after lookup. Both use the current model. Wiring and independent review take priority.",
+    )}</p>` : ""}
     <div class="pref-subhead"><b>${tr("模式提示词", "Mode instructions")}</b>${prefButton("reset", tr("重置此模式", "Reset mode"))}</div>
     <div class="instructions" lang="zh-CN">${esc(info.planner)}${info.compiler ? `<details><summary>${tr("接线提示词", "Wiring instructions")}</summary>${esc(info.compiler)}</details>` : ""}</div>
     <label class="prompt-label">${tr("补充提示词", "Additional instructions")} <small>${tr("随设计请求发送，不改变工程校验规则。", "Sent with design requests. Engineering checks still apply.")}</small>
@@ -729,6 +734,76 @@ function selectTool(kind, method) {
     );
   });
 }
+function selectionPanel(category, groups, render, limit) {
+  const query = $("#partNeed"), result = $("#partFindings");
+  const clear = () => { result.replaceChildren(); result.onclick = null; };
+  const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  const link = (href, label) => href
+    ? `<a class="part-source" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>` : "";
+  const search = (expand, refresh = false) => prefRequest(async () => {
+    clear();
+    const original = env.settings.options;
+    if (setup.mode !== modeId || changed(setup.modes[modeId], policy()) ||
+        setup.general.design_preference !== original.general.design_preference ||
+        changed(setup.tools, original.tools) || changed(setup.controllers, original.controllers) ||
+        changed(setup.components, original.components) || profileForm()) {
+      return prefFeedback(tr("先应用已修改的设置，再按当前偏好选型。", "Apply pending settings before selecting parts."), true);
+    }
+    if (!query.value.trim()) return prefFeedback(tr("请填写用途和条件。", "Enter the use case and constraints."), true);
+    prefFeedback(tr("正在核对需求、器件库和选型依据…", "Checking your criteria, catalog and sources…"));
+    const { items, reused, calls } = await call("select_parts", {
+      category: category.value, text: query.value.trim(), expand, refresh,
+      provider: chosenModel(), work_mode: modeId,
+    });
+    if (!items.length) return prefFeedback(tr(`模型请求 ${calls.length} 次，没有符合条件的候选项。`, `${calls.length} model calls. No candidates for these criteria.`));
+    const rows = groups[category.value];
+    result.innerHTML = items.map((item, i) => {
+      const info = item.evidence;
+      const seen = rows.find(r => r.model === item.model);
+      const facts = [item.observed?.code || info?.code, item.observed?.maker || info?.maker,
+        item.observed?.package || info?.package, item.pins && `${item.pins} ${tr("脚", "pins")} · ${item.pads} ${tr("焊盘", "pads")}`].filter(Boolean);
+      return `<article><div class="part-heading"><b>${esc(item.model)}</b>
+        ${item.selection_ticket ? `<button type="button" class="outline" data-adopt="${i}">${seen ? tr("记住本次选型", "Remember selection") : tr("加入优选", "Add to preferred parts")}</button>` : ""}
+        ${reused ? `<button type="button" class="outline" data-refresh>${tr("重新选型并查库", "Select and look up again")}</button>` : ""}</div>
+        ${reused ? `<small>${tr("已复用，上次查库", "Reused, last checked")} ${esc(item.checked)}</small>` : ""}
+        <small>${esc(facts.join(" · "))}</small>
+        ${item.gaps.length ? `<small class="part-gap">${tr("暂缓入库", "On hold")} · ${esc(item.gaps.join(" / "))}</small>` : ""}
+        ${info?.role ? `<small>${esc(info.role)}</small>` : ""}
+        ${item.reason ? `<small><b>${tr("选型依据", "Selection")}</b> · ${esc(item.reason)}</small>` : ""}
+        ${item.review ? `<small><b>${tr("独立复核", "Review")}</b> · ${esc(item.review)}</small>` : ""}
+        ${info?.limits ? `<details><summary>${tr("原厂资料与限制", "Manufacturer limits")}</summary><small>${esc(info.limits)}</small></details>` : ""}
+        ${info?.sampled ? `<small>${esc(info.sampled)} ${tr("现货快照", "stock snapshot")} ${info.stock} · ${tr("对比", "Compare")} ${esc(info.alternative)}</small>` : ""}
+        ${info ? `<small>${link(info.shop, tr("商城", "LCSC"))} ${link(info.source, info.datasheet)} ${link(info.example, info.case)}</small>` : ""}
+        </article>`;
+    }).join("");
+    result.onclick = (event) => {
+      if (event.target.closest("[data-refresh]")) return search(false, true);
+      const button = event.target.closest("[data-adopt]");
+      if (!button) return;
+      const item = items[Number(button.dataset.adopt)];
+      const model = item.model;
+      const row = rows.find(r => r.model === model);
+      if (!row && rows.length >= limit) return prefFeedback(tr("本类已满。", "Category full."), true);
+      if (!row) rows.push({ model, enabled: true, ...(!item.evidence.builtin && { code: item.evidence.code }) });
+      else if (!item.evidence.builtin) row.code = item.evidence.code;
+      setup.adoptions.set(model, item);
+      render();
+      clear();
+      prefFeedback(tr(`已选择 ${model}，应用设置后可复用。`, `${model} selected. Apply settings to reuse it.`));
+    };
+    prefFeedback(reused
+      ? tr("本次未请求模型或查库。设计时仍会重新核对。", "No model or catalog calls. Designs still recheck the part.")
+      : tr(`模型请求 ${calls.length} 次。请核对资料后选择，应用设置才会保存。`, `${calls.length} model calls. Check the evidence and apply to save.`));
+  });
+  if (!policy().permissions.parts) {
+    $("#partSelect").disabled = $("#partExpand").disabled = query.disabled = true;
+    query.placeholder = tr("当前模式未开启查库权限。", "This mode does not allow catalog lookups.");
+  }
+  query.oninput = clear;
+  $("#partSelect").onclick = () => search(false);
+  $("#partExpand").onclick = () => search(true);
+  return clear;
+}
 function partPreferencesPane() {
   const pane = $("#pane-controllers");
   const { controller_defaults, controller_limit: limit, component_catalog } = env.settings;
@@ -750,6 +825,14 @@ function partPreferencesPane() {
       <input type="text" id="partCode" maxlength="13" autocomplete="off" spellcheck="false" aria-label="${tr("立创编号", "LCSC code")}" placeholder="${tr("C 号（可选）", "C no. (optional)")}">
       <button type="submit" class="outline">${ic("plus")}${tr("添加", "Add")}</button>
     </form>
+    <details class="selection-panel">
+      <summary>${tr("硬件选型代理", "Part selection agent")}</summary>
+      <small>${tr("按上方分类独立选型。优先复用已确认的相同需求，扩库只找新型号。新选型会把条件和相关型号发给所选模型，最多调用两次，并用临时空工程只读查库。不会绘图。", "Use the category above. Reuse saved criteria or expand with new parts. A new search sends the criteria and relevant models to your chosen provider for up to two calls and checks a blank LCEDA project. No drawing.")}</small>
+      <input type="text" id="partNeed" maxlength="240" autocomplete="off" aria-label="${tr("器件需求", "Part requirements")}" placeholder="${tr("用途、接口、电压、封装等条件", "Use case, interface, voltage and package")}">
+      <div><button type="button" class="primary" id="partSelect">${tr("按需求选型", "Select part")}</button>
+        <button type="button" class="outline" id="partExpand">${tr("扩展本类", "Expand category")}</button></div>
+      <div id="partFindings" aria-live="polite"></div>
+    </details>
     <div class="pref-subhead"><b id="partGroupName"></b><small id="mcuCount" aria-live="polite"></small></div>
     <div id="mcuList"></div>
     <small>${tr("内置型号按唯一 C 号查库，停用主控系列将同时停用其变体。自定义项须核实，未绑定时仅接受唯一精确匹配。库存另查。", "Built-ins use a single LCSC code. Disabling an MCU family blocks its variants. Custom entries require verification and a unique match. Check stock separately.")}</small>`;
@@ -764,11 +847,16 @@ function partPreferencesPane() {
     count();
     list.innerHTML = rows.map(({ model, enabled, code }, i) => {
       const description = catalog[model];
-      const hint = description
+      const saved = env.settings.selected_parts?.[model];
+      const accepted = setup.adoptions.get(model)?.evidence ||
+        (enabled && saved?.category === category.value && (saved.builtin || saved.code === code) && saved);
+      const hint = accepted
+        ? [accepted.code, accepted.maker, accepted.package, accepted.role, accepted.checked || tr("待应用", "Pending")].join(" · ")
+        : description
         ? [description[2], description[4], description[5], tr(...description)].filter(Boolean).join(" · ")
         : [code, code ? tr("自定义 · 待查库", "Custom · unverified") : tr("自定义 · 未绑定 C 号", "Custom · unbound")].filter(Boolean).join(" · ");
-      const href = description?.[3] ? `https://item.szlcsc.com/${description[3]}.html` : `https://www.lcsc.com/product-detail/${description?.[2]}.html`;
-      const source = description?.[2]
+      const href = accepted?.shop || (description?.[3] ? `https://item.szlcsc.com/${description[3]}.html` : `https://www.lcsc.com/product-detail/${description?.[2]}.html`);
+      const source = accepted || description?.[2]
         ? `<a class="part-source" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${esc(model)} · ${tr("立创商城", "LCSC")}">${tr("商城", "LCSC")} ↗</a>`
         : "";
       return `<div class="mcu-row"><label class="permission">
@@ -777,14 +865,21 @@ function partPreferencesPane() {
         ${source}<button type="button" class="link" data-remove-mcu="${i}" aria-label="${tr("移除", "Remove")} ${esc(model)}">${tr("移除", "Remove")}</button></div>`;
     }).join("") || `<p class="mode-intro">${tr("本类暂无优选，按需求自由选型。", "No preferences in this category.")}</p>`;
   };
+  const clear = selectionPanel(category, groups, render, limit);
   list.onchange = ({ target }) => {
+    clear();
     rows[target.dataset.mcu].enabled = target.checked;
-    count();
+    if (!target.checked) setup.adoptions.delete(rows[target.dataset.mcu].model);
+    const index = target.dataset.mcu;
+    render();
+    $(`[data-mcu="${index}"]`)?.focus();
   };
   list.onclick = (e) => {
     const b = e.target.closest("[data-remove-mcu]");
     if (!b) return;
     const i = Number(b.dataset.removeMcu);
+    clear();
+    setup.adoptions.delete(rows[i].model);
     rows.splice(i, 1);
     render();
     ($(`[data-remove-mcu="${Math.min(i, rows.length - 1)}"]`) || input).focus();
@@ -809,6 +904,7 @@ function partPreferencesPane() {
     }
     if (rows.length >= limit) return fail(tr(`最多添加 ${limit} 项。`, `Limit: ${limit} entries.`));
     const model = Object.keys(defaults).find((m) => m.toUpperCase() === key) || key;
+    clear();
     rows.push({ model, enabled: true, ...(code && !catalog[model] ? {code} : {}) });
     codeField.value = "";
     input.value = "";
@@ -819,12 +915,16 @@ function partPreferencesPane() {
   reset.onclick = () => {
     const other = Object.entries(groups).filter(([id]) => id !== category.value).flatMap(([, entries]) => entries.map((r) => r.model.toUpperCase()));
     const names = Object.keys(defaults).filter((name) => !other.includes(name.toUpperCase()));
+    clear();
+    rows.forEach(r => setup.adoptions.delete(r.model));
     rows.splice(0, rows.length, ...names.map((model) => ({ model, enabled: true })));
     input.value = codeField.value = "";
     render();
     prefFeedback(tr("已恢复本类默认清单。应用设置后生效，取消可放弃更改。", "Defaults restored. Apply to save or cancel to discard."));
   };
   category.onchange = () => {
+    clear();
+    $("#partNeed").value = "";
     const group = categories[category.value];
     rows = groups[category.value];
     defaults = group.models;
@@ -1024,6 +1124,7 @@ async function applyPrefs(quick = null, remove = null) {
       form,
       remove,
       options: quick ? null : options,
+      selection_tickets: quick ? [] : [...setup.adoptions.values()].map(item => item.selection_ticket),
       discard: changed ? draft?.ticket || null : null,
     });
     const providerChanged = prefs.selected !== selected || !!form;

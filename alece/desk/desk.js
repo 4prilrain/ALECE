@@ -67,7 +67,7 @@ async function call(op, params = {}) {
 }
 async function requestOnce(op, params) {
   let data;
-  const catalog = (op === "prepare_study" && params.controls) || op === "prepare_system" || op === "plan_design" || op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
+  const catalog = (op === "prepare_study" && params.controls) || op === "prepare_system" || op === "plan_design" || op === "select_parts" || op === "find_parts" || op === "check_io" || (op === 'preview' && params.auto_draw);
   const profile = op === "preview" && env.settings.profiles.find((p) => p.id === params.provider);
   const previewSeconds = profile && isLoopback(profile.base_url) ? 235 : 90;
   // A server thread can run out of memory before sending headers. A pending

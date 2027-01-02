@@ -9,6 +9,7 @@ from alece import (
     carrier_layout,
     codec_output,
     electrical,
+    indicator_repair,
     interaction_program,
     optional_outputs,
     part_models,
@@ -333,7 +334,7 @@ class ControlProgram(unittest.TestCase):
                     self.states, **{field: ["K" if field == "inputs" else "L", "extra"]}
                 )
 
-    def test_active_level_comes_from_led_cathode_path(self):
+    def indicator_pair(self):
         reg = {
             "ref": "U2",
             "mpn": "TLV1117LV33DCYR",
@@ -353,6 +354,10 @@ class ControlProgram(unittest.TestCase):
             "footprint": "2b6174e0f2f64c5da0cc3871989f25ee",
             "labels": {"1": "A", "2": "K"},
         }
+        return reg, lamp
+
+    def test_active_level_comes_from_led_cathode_path(self):
+        reg, lamp = self.indicator_pair()
         for active in (0, 1):
             pins = {"1": "X", "2": "GND"} if active else {"1": "3V3", "2": "X"}
             parts = [radio(), reg, dict(lamp, pins=pins), resistor("R9", "X", "CTRL")]
@@ -370,6 +375,88 @@ class ControlProgram(unittest.TestCase):
             self.assertFalse(electrical.indicator_current(100, (20, 50))[1])
             parts[2]["pins"] = {"2": pins["1"], "1": pins["2"]}
             self.assertFalse(electrical.indicator_paths(parts))
+
+    def test_isolated_led_can_rejoin_an_unchanged_gpio_with_rail_side_resistor(self):
+        reg, lamp = self.indicator_pair()
+        feed = {
+            "ref": "J1",
+            "mpn": "TYPE-C-31-M-12",
+            "labels": {"A": "VBUS", "B": "GND"},
+            "pins": {"A": "VBUS", "B": "GND"},
+        }
+        for active in (0, 1):
+            rail = "GND" if active else "3V3"
+            pad = "1" if active else "2"
+            terminal = "D7." + pad
+            pins = {"1": "CTRL", "2": "X"} if active else {"1": "X", "2": "CTRL"}
+            parts = [
+                radio(),
+                reg,
+                dict(lamp, pins=pins),
+                resistor("R9", "X", rail),
+                feed,
+            ]
+            path = electrical.indicator_paths(parts)["D7"]
+            old = {
+                f"{p['ref']}.{n}": net for p in parts for n, net in p["pins"].items()
+            }
+            old[terminal] = "ISOLATED"
+            edits = {terminal: "CTRL"}
+
+            def trace(before, changes, current=path, terminal=terminal, parts=parts):
+                return indicator_repair.series_contact(
+                    current, terminal, parts[3], parts[0], before, changes
+                )
+
+            end = trace(old, edits)
+            self.assertEqual(end, {"series_pin": "2", "rail": rail})
+            contact = dict(
+                pin=terminal,
+                output="U8.7",
+                to="CTRL",
+                net="CTRL",
+                series="R9",
+                source="U2",
+                **end,
+            )
+            graph = {
+                "nets": [
+                    {"name": "CTRL", "pins": ["U8.7", terminal]},
+                    {"name": rail, "pins": ["R9.2", "U2.1" if active else "U2.2"]},
+                ]
+            }
+            bound = indicator_repair.bind({"D7": contact}, graph)
+            # The compiler normalizes the numeric-leading supply net to N3V3.
+            compiled = deepcopy(parts)
+            for component in compiled:
+                for n, name in component["pins"].items():
+                    if name == "3V3":
+                        component["pins"][n] = "N3V3"
+            indicator_repair.verify(compiled, bound)
+            self.assertIn(
+                "高电平" if active else "低电平", indicator_repair.summary(bound["D7"])
+            )
+            for before, changes, current in (
+                ({**old, "U1.5": "CTRL"}, edits, path),
+                ({**old, "R9.1": "OTHER"}, edits, path),
+                (old, {**edits, "R9.2": rail}, path),
+                (old, {**edits, "U8.7": "CTRL"}, path),
+                (old, edits, dict(path, screened=False)),
+            ):
+                with self.assertRaises(ValueError):
+                    trace(before, changes, current)
+            for bad in (
+                {"series_pin": "1"},
+                {"rail": "3V3" if active else "GND"},
+                {"source": "J1"},
+            ):
+                with self.assertRaises(ValueError):
+                    indicator_repair.verify(parts, {"D7": {**contact, **bad}})
+            with self.assertRaises(ValueError):
+                indicator_repair.verify([*parts, resistor("R1", "X", "GND")], bound)
+            graph["nets"][0]["pins"].append("R1.1")
+            with self.assertRaises(ValueError):
+                indicator_repair.bind({"D7": contact}, graph)
 
 
 class SourceManifest(unittest.TestCase):

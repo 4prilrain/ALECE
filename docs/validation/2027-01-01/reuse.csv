@@ -1,0 +1,13 @@
+case,model,reopen,calls,design_hint
+sel-builtin-4,0603WAF1002T5E,True,0,True
+sel-c6-3,ESP32-C6-WROOM-1-N8,True,0,
+sel-lux-1,OPT3001DNPR,True,0,True
+sel-lux-3,OPT3001DNPR,True,0,True
+sel-power-3,TLV1117LV33DCYR,True,0,True
+sel-preferred-3,OPT3001DNPR,True,0,True
+sel-tmp-1,TMP102AIDRLR,True,0,True
+sel-tmp-3,TMP102AIDRLR,True,0,True
+selection-controller-pro-05,ESP32-C6-WROOM-1-N8,True,0,True
+selection-light-pro-05,OPT3001DNPR,True,0,True
+selection-regulator-pro-05,TLV1117LV33DCYR,True,0,True
+selection-temperature-pro-05,TMP102AIDRLR,True,0,True

@@ -1471,11 +1471,22 @@ function systemReview(d) {
   const design = d.system_design;
   if (!design) return '';
   const count = design.catalog?.length || 0;
+  const stages = { system_bom: "物料", pin_allocation: "引脚分配", system_wiring: "接线", system_review: "独立复核" };
+  const calls = d.design_calls?.map(c => (stages[c.stage] || c.stage) + (c.status === "ok" ? "" : "（未采纳）")) || [];
+  const proposed = Object.entries(design.pin_allocation?.suggested || {}).map(([pin, net]) => {
+    const [ref, pad] = pin.split(".");
+    const connected = design.devices?.[ref]?.pins?.[pad];
+    const actual = connected === undefined ? "底稿未完成" : connected === null ? "NC" : connected;
+    return `${pin} · 建议 ${net} · 底稿 ${actual}`;
+  });
   const modules = Object.entries(design.external_ports || {}).map(([ref,p]) => `${p.sku} · ${p.lcsc_code ? `立创 ${p.lcsc_code}（库存待核）` : "采购渠道待核"} · ${p.module} → ${ref} (${p.header}) · ${p.nets.join(" / ")} · ${p.note}`);
   const parts = design.assignments?.map(p => `${p.refs.join('、')} · ${p.mpn} · ${p.reason}`) || [];
   const lines = Object.entries(design.signals || {}).map(([pin, value]) => `${pin} → ${value.net} · ${value.role}`);
   const access = Object.entries(design.mechanical || {}).map(([ref, value]) => `${ref} · ${value}`);
   return `<section class="payload"><b>整机设计底稿</b><p>${esc(d.message)}</p>
+    ${calls.length && (workMode === "pro" || workMode === "super") ? `<p>本轮整机请求 ${calls.length} 次 · ${esc(calls.join(' → '))}</p>` : ''}
+    ${proposed.length ? `<details><summary>引脚建议与底稿实接对照</summary><ul>${serialList(proposed)}</ul></details>` : ''}
+    ${design.pin_allocation?.note ? `<p>${esc(design.pin_allocation.note)}</p>` : ''}
     ${billReview(design.bill_reviews)}
     ${originalModelReview(design.model_reviews)}
     ${design.core_review ? `<p>${esc(design.core_review)}</p>` : ''}
